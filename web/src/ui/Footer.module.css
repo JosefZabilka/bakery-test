@@ -1,0 +1,8 @@
+.footer { background: var(--bg-rye); color: var(--text-on-dark); }
+.inner { display: grid; gap: 24px; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 40px var(--page-margin); font: 400 14px/21px var(--font-sans); }
+.brand { display: flex; align-items: center; gap: 12px; }
+.name { margin: 0; font: 400 22px/28px var(--font-serif); }
+.col { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-style: normal; }
+.col a { color: var(--text-on-dark); min-height: 24px; }
+.footer :global(svg) { --accent-crust: var(--accent-wheat); --text-on-primary: var(--bg-rye); }
+@media (min-width: 1024px) { .inner { grid-template-columns: 2fr 1fr 1fr 1fr; } }

@@ -3,3 +3,4 @@ vendor/
 .env
 .env.local
 dist/
+.DS_Store

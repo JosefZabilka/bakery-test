@@ -1,0 +1,19 @@
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-ink);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font: 600 14px/20px var(--font-sans);
+  cursor: pointer;
+}
+/* 44 px touch target */
+.chip::before { content: ''; position: absolute; inset: -2px 0; }
+.on { background: var(--text-ink); color: var(--bg-paper); box-shadow: none; }
+.chip:focus-visible { box-shadow: var(--focus-ring); }
