@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCzk, formatDay, formatPieces } from './format';
+import { formatCzk, formatDay, formatItems, formatPieces } from './format';
 
 const NBSP = '\u00a0';
 
@@ -15,6 +15,12 @@ describe('Czech formats', () => {
     expect(formatPieces(5)).toBe(`5${NBSP}kusů`);
     expect(formatPieces(0)).toBe(`0${NBSP}kusů`);
     expect(formatPieces(12, true)).toBe(`12${NBSP}ks`);
+  });
+
+  it('uses položka / položky / položek', () => {
+    expect(formatItems(1)).toBe('1 položka');
+    expect(formatItems(2)).toBe('2 položky');
+    expect(formatItems(0)).toBe('0 položek');
   });
 
   it('formats a business date as "so 28. 11."', () => {

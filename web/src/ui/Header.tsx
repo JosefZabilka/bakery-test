@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatItems } from '../lib/format';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import styles from './Header.module.css';
@@ -40,7 +41,7 @@ export function Header({ links, cartCount, cartHref, phone, announcement }: Prop
             </li>
           </ul>
         </nav>
-        <a href={cartHref} className={styles.cart} aria-label={`Košík, ${cartCount} položek`}>
+        <a href={cartHref} className={styles.cart} aria-label={`Košík, ${formatItems(cartCount)}`}>
           <Icon name="cart" size={24} />
           {cartCount > 0 ? <span className={styles.count} aria-hidden="true">{cartCount}</span> : null}
         </a>

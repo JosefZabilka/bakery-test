@@ -52,10 +52,11 @@ seed: ## Seed settings, roles, owner account and mock products/windows
 reset-db: ## Roll back everything, migrate and seed again
 	cd api && vendor/bin/phinx rollback -t 0 && vendor/bin/phinx migrate && vendor/bin/phinx seed:run
 
-check: check-api check-web check-admin ## Everything CI runs
+check: ## Everything CI runs (scripts/ci.sh)
+	./scripts/ci.sh
 
 check-api: ## php-cs-fixer, PHPStan, PHPUnit
-	cd api && vendor/bin/php-cs-fixer fix --dry-run --diff && vendor/bin/phpstan analyse --memory-limit=512M --no-progress && vendor/bin/phpunit
+	cd api && vendor/bin/php-cs-fixer fix --dry-run --diff && vendor/bin/phpstan analyse --memory-limit=512M --no-progress && vendor/bin/phinx migrate -e test && vendor/bin/phpunit
 
 check-web: ## lint, typecheck, test, build of web/
 	npm run lint -w web && npm run typecheck -w web && npm run test -w web && npm run build -w web

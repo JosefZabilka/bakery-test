@@ -46,7 +46,7 @@ export function ProductCard({ name, note, priceCzk, photoUrl, photoAlt, remainin
           {inCart > 0 ? (
             <Stepper value={inCart} max={max} onChange={onChangeQty} label={name} />
           ) : (
-            <Button size="M" variant="secondary" icon="add" disabled={soldOut} onClick={onAdd} aria-label={`Přidat do košíku: ${name}`}>
+            <Button size="M" variant="secondary" icon="add" disabled={soldOut} onClick={onAdd} aria-label={soldOut ? `Vyprodáno: ${name}` : `Přidat do košíku: ${name}`}>
               {soldOut ? 'Vyprodáno' : 'Přidat'}
             </Button>
           )}

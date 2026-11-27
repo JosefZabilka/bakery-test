@@ -43,7 +43,7 @@ describe('web UI kit', () => {
 
   it('ProductCard: sold out disables adding, in-cart shows the stepper', () => {
     const { rerender } = render(<ProductCard name="Vánočka" priceCzk={129} remaining={0} inCart={0} onAdd={vi.fn()} onChangeQty={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Přidat do košíku: Vánočka' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Vyprodáno: Vánočka' })).toBeDisabled();
     expect(screen.getAllByText('Vyprodáno').length).toBeGreaterThan(0);
     rerender(<ProductCard name="Vánočka" priceCzk={129} remaining={4} inCart={2} onAdd={vi.fn()} onChangeQty={vi.fn()} />);
     expect(screen.getByRole('group', { name: 'Počet: Vánočka' })).toBeInTheDocument();

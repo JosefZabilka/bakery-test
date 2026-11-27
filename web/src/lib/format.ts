@@ -22,3 +22,9 @@ export function formatDay(isoDate: string): string {
   const date = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12));
   return `${weekday.format(date)} ${d}.${NBSP}${m}.`;
 }
+
+const ITEMS: Record<string, string> = { one: 'položka', few: 'položky', many: 'položky', other: 'položek' };
+
+export function formatItems(count: number): string {
+  return `${count} ${ITEMS[plural.select(count)] ?? 'položek'}`;
+}
