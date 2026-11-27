@@ -32,8 +32,8 @@
     "scripts": {
         "test": "phpunit",
         "stan": "phpstan analyse --memory-limit=512M",
-        "lint": "PHP_CS_FIXER_IGNORE_ENV=1 php-cs-fixer fix --dry-run --diff",
-        "fix": "PHP_CS_FIXER_IGNORE_ENV=1 php-cs-fixer fix",
+        "lint": "php-cs-fixer fix --dry-run --diff",
+        "fix": "php-cs-fixer fix",
         "migrate": "phinx migrate",
         "seed": "phinx seed:run"
     }

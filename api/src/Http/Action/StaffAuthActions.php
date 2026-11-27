@@ -41,15 +41,21 @@ final class StaffAuthActions
             Json::ip($request),
             $request->getHeaderLine('User-Agent'),
         );
-        $session = $this->sessions->find($result['token']);
+
+        return $this->signedIn($response, $result['token'], $csrf, $remember, $result['expiresAt']);
+    }
+
+    private function signedIn(ResponseInterface $response, string $token, string $csrf, bool $remember, \DateTimeImmutable $expiresAt): ResponseInterface
+    {
+        $session = $this->sessions->find($token);
         $maxAge = $remember ? SessionStore::REMEMBER_SECONDS : null;
-        $response = $this->cookies->set($response, Cookies::SESSION, $result['token'], $maxAge, true, 'Lax');
+        $response = $this->cookies->set($response, Cookies::SESSION, $token, $maxAge, true, 'Lax');
         $response = $this->cookies->set($response, Cookies::CSRF, $csrf, $maxAge, false, 'Strict');
 
         return Json::respond($response->withHeader('X-CSRF-Rotated', '1'), [
             'user' => $session?->toArray(),
             'csrfToken' => $csrf,
-            'expiresAt' => $result['expiresAt']->format(DATE_ATOM),
+            'expiresAt' => $expiresAt->format(DATE_ATOM),
         ]);
     }
 
@@ -90,12 +96,15 @@ final class StaffAuthActions
     public function resetPassword(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $body = Json::body($request);
-        $this->auth->resetPassword(
+        $csrf = Tokens::random();
+        $result = $this->auth->resetPassword(
             Json::string($body, 'token', 200),
             is_string($body['password'] ?? null) ? $body['password'] : '',
+            $csrf,
             Json::ip($request),
+            $request->getHeaderLine('User-Agent'),
         );
 
-        return Json::respond($response, ['ok' => true]);
+        return $this->signedIn($response, $result['token'], $csrf, false, $result['expiresAt']);
     }
 }

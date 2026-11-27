@@ -55,7 +55,7 @@ reset-db: ## Roll back everything, migrate and seed again
 check: check-api check-web check-admin ## Everything CI runs
 
 check-api: ## php-cs-fixer, PHPStan, PHPUnit
-	cd api && PHP_CS_FIXER_IGNORE_ENV=1 vendor/bin/php-cs-fixer fix --dry-run --diff && vendor/bin/phpstan analyse --memory-limit=512M --no-progress && vendor/bin/phpunit
+	cd api && vendor/bin/php-cs-fixer fix --dry-run --diff && vendor/bin/phpstan analyse --memory-limit=512M --no-progress && vendor/bin/phpunit
 
 check-web: ## lint, typecheck, test, build of web/
 	npm run lint -w web && npm run typecheck -w web && npm run test -w web && npm run build -w web

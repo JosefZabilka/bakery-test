@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Bakery\Tests\Integration;
 
+use Bakery\Support\Database;
+
 final class PasswordResetTest extends DatabaseTestCase
 {
     public function testUnknownEmailGetsTheSameAnswerAndNoMail(): void
@@ -33,29 +35,37 @@ final class PasswordResetTest extends DatabaseTestCase
         $token = $this->tokenFrom($mail->text);
         self::assertStringContainsString('Nastavit nové heslo', $mail->html);
 
-        $short = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => 'kratke']);
-        self::assertSame(422, $short->getStatusCode());
+        foreach (['kratke1', 'bez-cislic-heslo', '1234567890'] as $weak) {
+            $response = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => $weak]);
+            self::assertSame(422, $response->getStatusCode(), $weak);
+            self::assertSame('Heslo musí mít aspoň 8 znaků, písmeno a číslici.', $this->json($response)['error']['fields']['password']);
+        }
 
-        $ok = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => 'nove-dlouhe-heslo']);
+        $oldSession = Database::run($this->pdo, 'SELECT id FROM staff_sessions')->fetchColumn();
+        $ok = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => 'nove-heslo-2026']);
         self::assertSame(200, $ok->getStatusCode());
-        self::assertSame(0, $this->countRows('SELECT COUNT(*) FROM staff_sessions'), 'a new password signs out every device');
+        self::assertSame(self::OWNER_EMAIL, $this->json($ok)['user']['email'], 'signed in right away');
+        self::assertSame(0, $this->countRows("SELECT COUNT(*) FROM staff_sessions WHERE id = {$oldSession}"), 'other devices are signed out');
+        self::assertSame(200, $this->request('GET', '/api/v1/admin/auth/me')->getStatusCode());
         self::assertSame(1, $this->countRows("SELECT COUNT(*) FROM audit_log WHERE action = 'staff.password_reset'"));
 
+        $this->cookies = [];
         self::assertSame(401, $this->login()->getStatusCode(), 'old password no longer works');
-        self::assertSame(200, $this->login(password: 'nove-dlouhe-heslo')->getStatusCode());
+        self::assertSame(200, $this->login(password: 'nove-heslo-2026')->getStatusCode());
 
-        $again = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => 'jeste-jine-heslo']);
+        $again = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => 'jine-heslo-2027']);
         self::assertSame(410, $again->getStatusCode(), 'links are single-use');
     }
 
-    public function testLinkExpiresAfterSixtyMinutes(): void
+    public function testLinkExpiresAfterThirtyMinutes(): void
     {
         $this->request('POST', '/api/v1/admin/auth/forgot-password', ['email' => self::OWNER_EMAIL]);
         $this->services->mailWorker()->runOnce();
         $token = $this->tokenFrom($this->mailer->sent[0]->text);
 
-        $this->clock->advance('+61 minutes');
-        $response = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => 'nove-dlouhe-heslo']);
+        $this->clock->advance('+29 minutes');
+        $this->clock->advance('+2 minutes');
+        $response = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => $token, 'password' => 'nove-heslo-2026']);
 
         self::assertSame(410, $response->getStatusCode());
         self::assertSame('reset_link_invalid', $this->json($response)['error']['code']);
@@ -72,7 +82,7 @@ final class PasswordResetTest extends DatabaseTestCase
 
     public function testInvalidTokenIsRefused(): void
     {
-        $response = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => 'neplatny', 'password' => 'nove-dlouhe-heslo']);
+        $response = $this->request('POST', '/api/v1/admin/auth/reset-password', ['token' => 'neplatny', 'password' => 'nove-heslo-2026']);
 
         self::assertSame(410, $response->getStatusCode());
     }

@@ -17,9 +17,9 @@ use Bakery\Support\Tokens;
 /** Staff login, forgotten password and password reset (A01, U08, A02). */
 final class StaffAuthService
 {
-    public const RESET_TTL_MINUTES = 60;
+    public const RESET_TTL_MINUTES = 30;
     public const RESETS_PER_HOUR = 3;
-    public const MIN_PASSWORD = 10;
+    public const MIN_PASSWORD = 8;
     public const MAX_PASSWORD = 200;
     private const WRONG_CREDENTIALS = 'E-mail nebo heslo nesedí.';
 
@@ -139,17 +139,34 @@ final class StaffAuthService
         });
     }
 
-    public function resetPassword(string $token, string $password, string $ip): void
+    /** Rule from WA-D13 / admin reset: at least 8 characters, a letter and a digit. */
+    public static function passwordProblem(string $password): ?string
     {
         $length = mb_strlen($password);
-        if ($length < self::MIN_PASSWORD) {
-            throw ApiError::validation(['password' => 'Heslo musí mít alespoň ' . self::MIN_PASSWORD . ' znaků.']);
+        if ($length < self::MIN_PASSWORD || preg_match('/\\p{L}/u', $password) !== 1 || preg_match('/\\d/', $password) !== 1) {
+            return 'Heslo musí mít aspoň 8 znaků, písmeno a číslici.';
         }
         if ($length > self::MAX_PASSWORD) {
-            throw ApiError::validation(['password' => 'Heslo může mít nejvýše ' . self::MAX_PASSWORD . ' znaků.']);
+            return 'Heslo může mít nejvýše ' . self::MAX_PASSWORD . ' znaků.';
         }
 
-        Database::transaction($this->pdo, function () use ($token, $password, $ip): void {
+        return null;
+    }
+
+    /**
+     * Sets the new password, signs out every other device and signs this one in
+     * ("Po uložení vás přihlásíme a na ostatních zařízeních odhlásíme").
+     *
+     * @return array{token: string, expiresAt: \DateTimeImmutable, userId: int}
+     */
+    public function resetPassword(string $token, string $password, string $csrf, string $ip, string $userAgent): array
+    {
+        $problem = self::passwordProblem($password);
+        if ($problem !== null) {
+            throw ApiError::validation(['password' => $problem]);
+        }
+
+        return Database::transaction($this->pdo, function () use ($token, $password, $csrf, $ip, $userAgent): array {
             $now = $this->clock->nowDb();
             $stmt = $this->pdo->prepare('SELECT id, subject_id FROM password_resets
                 WHERE token_hash = ? AND purpose = \'staff\' AND used_at IS NULL AND expires_at > ? FOR UPDATE');
@@ -165,6 +182,8 @@ final class StaffAuthService
             // A new password signs out every device.
             $this->sessions->revokeAllFor($userId);
             $this->audit->record($userId, 'staff.password_reset', 'staff_user', $userId, null, null, $ip);
+
+            return $this->sessions->create($userId, false, $csrf, $ip, $userAgent) + ['userId' => $userId];
         });
     }
 
@@ -201,14 +220,14 @@ final class StaffAuthService
         $subject = 'Nové heslo do administrace';
         $rendered = $layout->render(
             $subject,
-            'Odkaz platí 60 minut a jde použít jen jednou.',
+            'Odkaz platí 30 minut a jde použít jen jednou.',
             'Nastavte si nové heslo',
             [
                 'Dobrý den, ' . $name . ',',
                 'někdo (nejspíš vy) požádal o nové heslo do administrace Pekárny U Lípy. Heslo nastavíte tlačítkem níže.',
             ],
             ['label' => 'Nastavit nové heslo', 'url' => $url],
-            'Odkaz platí 60 minut a jde použít jen jednou. Pokud jste o nové heslo nežádali, e-mail ignorujte, vaše heslo zůstává beze změny.',
+            'Odkaz platí 30 minut a jde použít jen jednou. Pokud jste o nové heslo nežádali, e-mail ignorujte, vaše heslo zůstává beze změny.',
         );
 
         return new EmailMessage('staff_password_reset', $email, $name, $subject, $rendered['html'], $rendered['text']);
