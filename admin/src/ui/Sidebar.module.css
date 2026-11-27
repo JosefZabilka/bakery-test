@@ -1,0 +1,6 @@
+.sidebar { display: flex; flex-direction: column; gap: 16px; width: 240px; min-height: 100vh; padding: 16px; background: var(--bg-surface); border-right: 1px solid var(--border-default); }
+.brand { display: flex; align-items: center; gap: 10px; height: 32px; }
+.action > * { width: 100%; }
+.nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.footer { border-top: 1px solid var(--border-default); padding-top: 12px; }
+@media print { .sidebar { display: none; } }

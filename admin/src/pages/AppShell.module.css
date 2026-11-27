@@ -1,0 +1,5 @@
+.shell { display: flex; min-height: 100vh; }
+.content { flex: 1; min-width: 0; padding: 24px 32px 32px; }
+.loading { max-width: 480px; margin: 80px auto; padding: 0 16px; }
+.user { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.userText { display: flex; flex-direction: column; min-width: 0; }

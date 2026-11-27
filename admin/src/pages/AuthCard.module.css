@@ -1,0 +1,8 @@
+.page { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px 16px; background: var(--bg-page); }
+.card { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 400px; padding: 32px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; height: 32px; }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.options { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.options > button { margin-right: -14px; }
+.footerRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.footerRow > button { margin-right: -14px; }

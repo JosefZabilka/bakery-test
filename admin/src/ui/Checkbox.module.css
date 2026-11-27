@@ -1,0 +1,16 @@
+.row { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font: 500 14px/20px var(--font-sans); color: var(--text-primary); }
+.input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.box { position: relative; display: grid; place-items: center; flex: none; background: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-input); color: var(--accent-on); }
+.sm .box { width: 18px; height: 18px; border-radius: 4px; }
+.lg { min-height: 44px; }
+.lg .box { width: 28px; height: 28px; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--border-input); }
+.check, .bar { display: none; }
+.bar { width: 9px; height: 2px; background: currentColor; border-radius: 1px; }
+.lg .bar { width: 14px; }
+.input:checked + .box, .input:indeterminate + .box { background: var(--accent-default); box-shadow: none; }
+.input:checked:not(:indeterminate) + .box .check { display: block; }
+.input:indeterminate + .box .bar { display: block; }
+.input:disabled + .box { background: var(--bg-subtle); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+.input:disabled ~ .label { color: var(--text-disabled); }
+.row:has(.input:disabled) { cursor: not-allowed; }
+.input:focus-visible + .box { box-shadow: var(--ring); }
