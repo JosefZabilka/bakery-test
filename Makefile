@@ -1,7 +1,7 @@
 # Pekárna U Lípy – local development. `make help` lists the targets.
 SHELL := /bin/bash
 ROOT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
-COMPOSER ?= composer
+COMPOSER_BIN ?= composer
 PHP ?= php
 API_PORT ?= 8180
 WEB_PORT ?= 5180
@@ -14,7 +14,7 @@ help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 install: ## Install PHP and Node dependencies
-	cd api && $(COMPOSER) install
+	cd api && $(COMPOSER_BIN) install
 	npm ci
 
 db: ## MariaDB 11.4 in Docker on 127.0.0.1:$(DB_PORT) (dev data in volume bakery-db-data)
