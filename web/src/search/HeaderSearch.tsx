@@ -38,8 +38,9 @@ export function HeaderSearch() {
         setOpen(true);
       }
       if (e.key === 'Escape' && open) {
-        setOpen(false);
+        // Focus first: the field's onFocus opens the dropdown, the close must win.
         input.current?.focus();
+        setOpen(false);
       }
     };
     document.addEventListener('keydown', onKey);

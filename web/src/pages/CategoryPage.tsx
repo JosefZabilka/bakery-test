@@ -167,7 +167,7 @@ export function CategoryPage() {
                 <CatalogCard key={p.id} product={p} date={data.date} add={add} priority={desktop ? false : i < 2} />
               ))}
             </div>
-            <p className={styles.small}>{desktop ? 'Rezervujete na zítřek, platíte až při vyzvednutí. Ceny jsou za kus.' : 'Rezervujete na zítřek, platíte až při vyzvednutí.'}</p>
+            <p className={styles.small}>{`Rezervujete na ${dayWord(data.date, today, true)}, platíte až při vyzvednutí.${desktop ? ' Ceny jsou za kus.' : ''}`}</p>
           </>
         ) : null}
         {!desktop && !data?.empty ? (
@@ -179,7 +179,7 @@ export function CategoryPage() {
 
       {category && category.tips.length > 0 ? (
         <section className={styles.tips} aria-labelledby="cat-tips">
-          <Picture name={copy.tips.photo} widths={[640, 1280]} sizes="(min-width: 1024px) 560px, 100vw" alt={copy.tips.alt} width={560} height={400} className={styles.tipsPhoto} />
+          <Picture name={copy.tips.photo} widths={copy.tips.widths} sizes="(min-width: 1024px) 560px, 100vw" alt={copy.tips.alt} width={560} height={400} className={styles.tipsPhoto} />
           <div className={styles.tipsText}>
             <p className={`t-overline ${styles.crust}`}>{copy.tips.overline}</p>
             <h2 id="cat-tips" className={styles.h2}>

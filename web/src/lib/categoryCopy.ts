@@ -12,7 +12,7 @@ export type CategoryCopy = {
   empty: string;
   /** Category for the empty state's secondary button. */
   fallback: { slug: string; label: string };
-  tips: { overline: string; title: string; photo: string; alt: string };
+  tips: { overline: string; title: string; photo: string; widths: number[]; alt: string };
 };
 
 export const CATEGORY_COPY: Record<string, CategoryCopy> = {
@@ -24,7 +24,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Chleby se nepodařilo načíst',
     empty: 'Chleba teď nepečeme',
     fallback: { slug: 'pecivo', label: 'Pečivo' },
-    tips: { overline: 'Z pekárny', title: 'Jak chleba skladovat', photo: 'flour', alt: 'Mouka a chléb na dřevěném stole' },
+    tips: { overline: 'Z pekárny', title: 'Jak chleba skladovat', photo: 'flour', widths: [580], alt: 'Mouka a chléb na dřevěném stole' },
   },
   pecivo: {
     gen: 'pečiva',
@@ -34,7 +34,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Pečivo se nepodařilo načíst',
     empty: 'Pečivo teď nepečeme',
     fallback: { slug: 'chleb', label: 'Chléb' },
-    tips: { overline: 'Pro firmy a oslavy', title: 'Pečivo na snídani pro víc lidí', photo: 'shop', alt: 'Bochníky a pečivo v regálu prodejny' },
+    tips: { overline: 'Pro firmy a oslavy', title: 'Pečivo na snídani pro víc lidí', photo: 'shop', widths: [640, 1280], alt: 'Bochníky a pečivo v regálu prodejny' },
   },
   sladke: {
     gen: 'sladkého',
@@ -44,7 +44,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Sladké se nepodařilo načíst',
     empty: 'Sladké teď nepečeme',
     fallback: { slug: 'pecivo', label: 'Pečivo' },
-    tips: { overline: 'Z pekárny', title: 'Croissanty jsou nejlepší ráno', photo: 'dough', alt: 'Pekař hněte těsto' },
+    tips: { overline: 'Z pekárny', title: 'Croissanty jsou nejlepší ráno', photo: 'dough', widths: [640, 1280], alt: 'Pekař hněte těsto' },
   },
   vanocka: {
     gen: 'vánočky',
@@ -54,7 +54,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Vánočky se nepodařilo načíst',
     empty: 'Vánočky teď nepečeme',
     fallback: { slug: 'sladke', label: 'Sladké pečivo' },
-    tips: { overline: 'Před Vánoci', title: 'Vánočky na svátky', photo: 'dough', alt: 'Pekař hněte těsto' },
+    tips: { overline: 'Před Vánoci', title: 'Vánočky na svátky', photo: 'dough', widths: [640, 1280], alt: 'Pekař hněte těsto' },
   },
 };
 
@@ -67,7 +67,7 @@ export const copyOf = (slug: string, name: string): CategoryCopy =>
     error: `${name} se nepodařilo načíst`,
     empty: `${name} teď nepečeme`,
     fallback: { slug: 'chleb', label: 'Chléb' },
-    tips: { overline: 'Z pekárny', title: 'Rady z pekárny', photo: 'flour', alt: '' },
+    tips: { overline: 'Z pekárny', title: 'Rady z pekárny', photo: 'flour', widths: [580], alt: '' },
   };
 
 const plural = new Intl.PluralRules('cs-CZ');
