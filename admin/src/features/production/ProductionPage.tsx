@@ -21,6 +21,8 @@ import { sendTick, useLargeOrders, useProduction, useRefreshProduction, useTickS
 import { bakedPieces, GROUP_LABEL, GROUP_TONE, nextDue, partDueTimes, rowStage, subRows, WEEKDAY_GENITIVE_PLURAL, withItemStages, type SubRow } from './model';
 import styles from './ProductionPage.module.css';
 
+const without = <T,>(o: Record<number, T>, key: number): Record<number, T> => Object.fromEntries(Object.entries(o).filter(([k]) => Number(k) !== key));
+
 type PublicDay = { date: string; open: boolean; orderDeadline: string };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const COLS = 9;
@@ -63,7 +65,8 @@ export function ProductionPage() {
     setFieldErrors({});
     setOpen(new Set());
   }
-  const dropDraft = (id: number) => setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => Number(k) !== id)));
+  const dropDraft = (id: number) => setDrafts((d) => without(d, id));
+  const dropError = (id: number) => setFieldErrors((f) => without(f, id));
 
   useEffect(() => {
     document.title = 'Výroba · Pekárna U Lípy';
@@ -113,7 +116,7 @@ export function ProductionPage() {
       setFieldErrors((f) => ({ ...f, [row.productId]: 'Zadejte celé číslo 0–9 999.' }));
       return;
     }
-    setFieldErrors(({ [row.productId]: _drop, ...rest }) => rest);
+    dropError(row.productId);
     if (qty === row.estimate && row.estimateSource === 'manual') {
       dropDraft(row.productId);
       return;
@@ -410,7 +413,7 @@ export function ProductionPage() {
                                         onTick={() => tickSub(r, sub)}
                                         onDraft={(v) => {
                                           setDrafts((d) => ({ ...d, [r.productId]: v }));
-                                          setFieldErrors(({ [r.productId]: _drop, ...rest }) => rest);
+                                          dropError(r.productId);
                                         }}
                                         onCommit={() => commit(r)}
                                         onReset={() => void saveEstimate(r, null)}
