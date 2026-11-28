@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptsLeft, changesUnsaved, changesWaiting, countdown, dayTitle, overlayOrder, overlayRow, progressOf, relativeDay, remaining, shownStatus, syncView, tickToast } from './model';
+import { allPacked, attemptsLeft, changesUnsaved, changesWaiting, countdown, dayTitle, overlayOrder, overlayRow, progressOf, relativeDay, remaining, shownStatus, syncView, tickToast } from './model';
 import { detail, item, part, row, tick } from './test/fixtures';
 
 describe('progress and status', () => {
@@ -73,6 +73,9 @@ describe('labels', () => {
     expect(changesUnsaved(7)).toBe('7 změn neuloženo');
     expect(attemptsLeft(4)).toBe('Zbývají 4 pokusy');
     expect(attemptsLeft(1)).toBe('Zbývá 1 pokus');
+    expect(allPacked(1)).toBe('Položka je zabalená.');
+    expect(allPacked(4)).toBe('Všechny 4 položky jsou zabalené.');
+    expect(allPacked(6)).toBe('Všech 6 položek je zabaleno.');
     expect(remaining(1)).toBe('zbývá 1 položka');
     expect(remaining(3)).toBe('zbývají 3 položky');
     expect(remaining(6)).toBe('zbývá 6 položek');

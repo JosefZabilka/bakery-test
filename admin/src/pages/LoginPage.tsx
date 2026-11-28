@@ -9,6 +9,9 @@ import { Input } from '../ui/Input';
 import { AuthCard } from './AuthCard';
 import styles from './AuthCard.module.css';
 
+/** The workshop app (phase 5c) on the same host; a dev setup on another port sets VITE_WORKSHOP_URL. */
+const WORKSHOP_URL = (import.meta.env.VITE_WORKSHOP_URL as string | undefined) ?? '/dilna/';
+
 const timeFmt = new Intl.DateTimeFormat('cs-CZ', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Prague' });
 
 type Problem = { title: string; message: string };
@@ -127,6 +130,12 @@ export function LoginPage() {
           Přihlásit se
         </Button>
       </form>
+      <div className={styles.footerRow}>
+        <span className="t-body t-secondary">Tablet v dílně?</span>
+        <a className={styles.textLink} href={WORKSHOP_URL}>
+          Přihlásit PINem
+        </a>
+      </div>
     </AuthCard>
   );
 }

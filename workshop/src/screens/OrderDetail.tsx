@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { workshopApi } from '../api/workshop';
 import type { Layout } from '../hooks';
-import { allItems, clock, firstName, itemsWord, overlayOrder, relativeDay, remaining, shortTime, sortParts, STATUS_BADGE, type ViewItem, type ViewOrder, type ViewPart } from '../model';
+import { allItems, allPacked, clock, firstName, itemsWord, overlayOrder, relativeDay, remaining, shortTime, sortParts, STATUS_BADGE, type ViewItem, type ViewOrder, type ViewPart } from '../model';
 import type { Problem } from '../sync/queue';
 import { useSync, useSyncQueue } from '../sync/SyncContext';
 import { Notice } from './Notice';
@@ -131,7 +131,7 @@ export function OrderDetail({ id, layout, today, labelOf, onOpen, onBack }: Prop
       {ready ? (
         <>
           <Notice tone="success" large={!phone} bordered={phone} title={`Objednávka je připravená k ${order.fulfilment === 'delivery' ? 'doručení' : 'vyzvednutí'}`}>
-            Všech {items.length} {itemsWord(items.length)} je zabaleno.{' '}
+            {allPacked(items.length)}{' '}
             {order.queuedCount > 0 ? 'Zákazník dostane e-mail, až se změny odešlou.' : 'Zákazník dostal e-mail, že objednávka je připravená.'}
           </Notice>
           {phone ? (
@@ -374,7 +374,7 @@ function ItemRow({ item, phone, disabled, ticks }: { item: ViewItem; phone: bool
       Zabaleno
     </Button>
   ) : (
-    <Button variant="text" size="lg" icon="undo" disabled={disabled} onClick={() => ticks.tick(item, 'undo')}>
+    <Button variant="text" size="lg" icon={phone ? undefined : 'undo'} className={phone ? styles.undoPhone : undefined} disabled={disabled} onClick={() => ticks.tick(item, 'undo')}>
       Vrátit
     </Button>
   );

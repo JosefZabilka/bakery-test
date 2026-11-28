@@ -34,6 +34,8 @@
 .queuedLine svg, .conflictLine svg { flex: none; }
 .conflict { background: var(--danger-bg); }
 .next { align-self: flex-start; }
+/* TM07: Text LG «Vrátit» 72 wide at the right of a done row. */
+.undoPhone.undoPhone { flex: none; padding: 0 10px; }
 
 .skeletonPart { height: 72px; display: flex; align-items: center; gap: 16px; padding: 0 20px; }
 .skeletonCol { display: flex; flex-direction: column; gap: 8px; }

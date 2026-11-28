@@ -107,6 +107,12 @@ export const firstName = (name: string | null | undefined) => (name ?? '').trim(
 
 export const itemsWord = (n: number) => plural(n, 'položka', 'položky', 'položek');
 
+/** «Všech 6 položek je zabaleno.», «Všechny 4 položky jsou zabalené.», «Položka je zabalená.» */
+export function allPacked(n: number): string {
+  if (n === 1) return 'Položka je zabalená.';
+  return n >= 2 && n <= 4 ? `Všechny ${n} položky jsou zabalené.` : `Všech ${n} položek je zabaleno.`;
+}
+
 /** «zbývá 1 položka», «zbývají 3 položky», «zbývá 5 položek». */
 export function remaining(n: number): string {
   return `${n >= 2 && n <= 4 ? 'zbývají' : 'zbývá'} ${n} ${itemsWord(n)}`;
