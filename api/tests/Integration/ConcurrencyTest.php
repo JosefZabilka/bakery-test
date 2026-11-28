@@ -19,7 +19,7 @@ final class ConcurrencyTest extends ShopTestCase
         ]));
 
         $statuses = array_count_values(array_column($results, 'status'));
-        self::assertSame(5, $statuses[201] ?? 0, 'bread limit is 5: ' . json_encode($statuses));
+        self::assertSame(5, $statuses[201] ?? 0, 'bread limit is 5: ' . print_r($statuses, true));
         self::assertSame(7, $statuses[409] ?? 0);
         foreach ($results as $r) {
             if ($r['status'] === 409) {
@@ -42,7 +42,7 @@ final class ConcurrencyTest extends ShopTestCase
         ]));
 
         $statuses = array_count_values(array_column($results, 'status'));
-        self::assertSame(3, $statuses[201] ?? 0, 'window 7–9 holds 3: ' . json_encode($statuses));
+        self::assertSame(3, $statuses[201] ?? 0, 'window 7–9 holds 3: ' . print_r($statuses, true));
         self::assertSame(7, $statuses[409] ?? 0);
         self::assertSame(['window_full'], array_values(array_unique(array_map(
             static fn(array $r): string => $r['body']['error']['code'],
@@ -56,7 +56,7 @@ final class ConcurrencyTest extends ShopTestCase
         $body = $this->body();
         $results = $this->parallel(6, static fn(): array => $body, 'double-submit-key-1');
 
-        self::assertSame([201], array_values(array_unique(array_column($results, 'status'))), json_encode($results));
+        self::assertSame([201], array_values(array_unique(array_column($results, 'status'))), print_r($results, true));
         self::assertCount(1, array_unique(array_map(static fn(array $r): int => $r['body']['reservation']['number'], $results)));
         self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM reservations'));
         self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM email_outbox'));
@@ -87,7 +87,9 @@ final class ConcurrencyTest extends ShopTestCase
             proc_close($proc);
             $decoded = json_decode($out, true);
             self::assertIsArray($decoded, "child failed: {$out} {$err}");
-            $results[] = $decoded;
+            self::assertIsInt($decoded['status'] ?? null);
+            self::assertIsArray($decoded['body'] ?? null);
+            $results[] = ['status' => $decoded['status'], 'body' => $decoded['body']];
         }
 
         return $results;

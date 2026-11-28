@@ -22,8 +22,9 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 date_default_timezone_set('Europe/Prague');
 ini_set('error_log', '/dev/null');
 
-[, $start, $now, $body] = $argv;
-$key = $argv[4] ?? '';
+$args = array_map('strval', (array) ($_SERVER['argv'] ?? []));
+[, $start, $now, $body] = $args + [1 => '0', 2 => '', 3 => '{}'];
+$key = $args[4] ?? '';
 $config = Config::load(dirname(__DIR__, 2))->with([
     'APP_ENV' => 'test',
     'ALLOWED_ORIGINS' => 'http://localhost:5180',

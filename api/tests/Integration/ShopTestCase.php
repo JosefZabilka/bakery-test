@@ -84,7 +84,10 @@ abstract class ShopTestCase extends DatabaseTestCase
         return $this->request('POST', '/api/v1/public/reservations', $this->body($override), $key === null ? [] : ['Idempotency-Key' => $key]);
     }
 
-    /** @return array<string, mixed> the created reservation (public view) */
+    /**
+     * @param array<string, mixed> $override
+     * @return array<string, mixed> the created reservation (public view)
+     */
     protected function reserve(array $override = []): array
     {
         $response = $this->submit($override);
