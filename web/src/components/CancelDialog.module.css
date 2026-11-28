@@ -1,0 +1,4 @@
+.summary { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: var(--radius); background: var(--bg-sunken); }
+.strong { margin: 0; font: 600 16px/26px var(--font-sans); }
+.small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.text { margin: 0; font: 400 16px/26px var(--font-sans); }

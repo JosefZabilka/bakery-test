@@ -1,0 +1,35 @@
+.page { display: flex; flex-direction: column; gap: 24px; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 16px var(--page-margin) 40px; }
+.heading { display: flex; flex-direction: column; gap: 8px; }
+.titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.h1 { font: 600 32px/35px var(--font-serif); }
+.small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.columns { display: flex; flex-direction: column; gap: 24px; }
+.left, .right { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.note { display: flex; gap: 8px; margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.note svg { flex: none; }
+.skelTitle, .skelLine, .skelBlock { display: block; border-radius: var(--radius); background: var(--bg-sunken); animation: pulse 1.4s ease-in-out infinite; }
+.skelTitle { width: 60%; height: 35px; }
+.skelLine { width: 80%; height: 16px; }
+.skelBlock { height: 240px; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+.problem { padding: 48px var(--page-margin) 64px; }
+.message { display: flex; flex-direction: column; gap: 16px; max-width: 560px; margin: 0 auto; }
+.iconCircle { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 32px; background: var(--accent-crust-subtle); color: var(--accent-crust); }
+.lead { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
+.actions { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 24px; border-radius: var(--radius); font: 600 16px/24px var(--font-sans); text-decoration: none; }
+.primary { background: var(--accent-crust); color: var(--text-on-primary); }
+.primary:hover { background: var(--accent-crust-dark); }
+.ghost { color: var(--accent-crust); }
+.ghost:hover { background: var(--bg-sunken); }
+@media (min-width: 1024px) {
+  .page { gap: 32px; padding: 48px var(--page-margin) 96px; }
+  .h1 { font: 600 40px/44px var(--font-serif); }
+  .columns { display: grid; grid-template-columns: minmax(0, 816px) 416px; grid-template-areas: 'left right' 'note right'; gap: 32px 48px; align-items: start; }
+  .left { grid-area: left; }
+  .right { grid-area: right; }
+  .note { grid-area: note; }
+  .left { gap: 32px; }
+  .problem { padding: 96px var(--page-margin) 120px; }
+  .lead { font: 400 18px/27px var(--font-sans); }
+}

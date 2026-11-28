@@ -1,0 +1,13 @@
+.panel { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--line-default); border-radius: var(--radius); background: var(--bg-surface); }
+.title { font: 400 20px/25px var(--font-serif); color: var(--text-ink); }
+.deadline { display: flex; align-items: flex-start; gap: 8px; margin: 0; font: 600 16px/26px var(--font-sans); color: var(--text-ink); }
+.deadline svg { margin-top: 3px; }
+.small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 24px; border-radius: var(--radius); font: 600 16px/24px var(--font-sans); text-decoration: none; }
+.primary { background: var(--accent-crust); color: var(--text-on-primary); }
+.primary:hover { background: var(--accent-crust-dark); }
+.secondary { background: var(--bg-surface); color: var(--text-ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.secondary:hover { background: var(--bg-sunken); }
+.ghost { background: transparent; color: var(--accent-crust); }
+.ghost:hover { background: var(--bg-sunken); }
+.secondary:focus-visible { box-shadow: inset 0 0 0 1px var(--line-strong), var(--focus-ring); }

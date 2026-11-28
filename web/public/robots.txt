@@ -1,2 +1,8 @@
 User-agent: *
 Disallow: /admin/
+# Private pages: order links carry a secret token; confirmation and checkout are per visitor.
+Disallow: /o/
+Disallow: /potvrzeni
+Disallow: /kosik
+Disallow: /vyzvednuti
+Disallow: /kontakt

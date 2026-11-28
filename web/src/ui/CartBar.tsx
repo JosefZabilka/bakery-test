@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { formatCzk, formatPieces } from '../lib/format';
 import { Icon } from './Icon';
 import styles from './CartBar.module.css';
@@ -13,9 +14,9 @@ export function CartBar({ count, totalCzk, href }: { count: number; totalCzk: nu
           {formatPieces(count)} · <strong>{formatCzk(totalCzk)}</strong>
         </span>
       </span>
-      <a className={styles.cta} href={href}>
+      <Link className={styles.cta} to={href}>
         Do košíku
-      </a>
+      </Link>
     </div>
   );
 }

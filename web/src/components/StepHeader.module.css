@@ -1,0 +1,9 @@
+.head { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 16px; border-bottom: 1px solid var(--line-default); }
+.row { display: flex; align-items: center; gap: 8px; }
+.back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: -10px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-ink); cursor: pointer; }
+.back:hover { background: var(--bg-sunken); }
+.title { flex: 1; font: 400 24px/28px var(--font-serif); }
+.step { font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.bars li { height: 4px; border-radius: 2px; background: var(--bg-sunken); }
+.bars li.done { background: var(--accent-crust); }

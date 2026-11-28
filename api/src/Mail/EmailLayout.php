@@ -6,8 +6,8 @@ namespace Bakery\Mail;
 
 /**
  * The v6 HTML e-mail layout (outputs/t941/coder-notes.md): 600 px table, inline CSS,
- * preheader, Georgia/Arial, bulletproof button with VML for Outlook, color-scheme meta +
- * one dark-mode media query, plain-text alternative. No images needed: the header
+ * preheader, Georgia/Arial, bulletproof button with VML for Outlook, light-only colour scheme
+ * (stops clients from auto-inverting), plain-text alternative. No images needed: the header
  * uses a text wordmark so the e-mail reads the same with images off.
  *
  * Blocks (rows of the v6 layout, "tr souhrn" / "tr položky" / "tr odkaz"):
@@ -64,12 +64,11 @@ HTML;
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
 <title>{$e($subject)}</title>
 <style>
 @media (max-width:620px){.px{padding-left:20px!important;padding-right:20px!important}.h1{font-size:26px!important;line-height:34px!important}.btn-table{width:100%!important}.btn-a{display:block!important}}
-@media (prefers-color-scheme:dark){.paper{background:#1B1511!important}.surface{background:#241C17!important}.sunken{background:#2E241D!important}.ink,.h1{color:#F3ECE2!important}.muted{color:#B9A898!important}.btn{background:#D98C5A!important}.btn-a{color:#1B1511!important}.lnk{color:#D98C5A!important}.line{border-color:#3A2F27!important}a{color:#D98C5A}}
 </style>
 </head>
 <body class="paper" style="margin:0;padding:0;background:#F5EFE4;">

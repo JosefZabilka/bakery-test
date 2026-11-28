@@ -9,9 +9,9 @@ type Props = {
   onSelect: (value: string) => void;
 };
 
-const NOTE = { free: 'volno', selected: 'vybráno', full: 'plno' } as const;
+const NOTE = { free: 'Volno', selected: 'Vybráno', full: 'Plno' } as const;
 
-/** Web · Time slot – a radio in a group of pickup windows. */
+/** Web · Time slot 15:257 – a radio in a group of pickup windows (Volno / Vybráno / Plno). */
 export function TimeSlot({ name, label, state, value, onSelect }: Props) {
   return (
     <label className={`${styles.slot} ${styles[state]}`}>
