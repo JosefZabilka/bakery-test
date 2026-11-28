@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useCancelMine, useReorder, useStartEdit } from '../account/actions';
 import { auth, ME_KEY, updateMe, useFavourites, useMe, useMyPast, useMyUpcoming, type ProfilePatch } from '../account/api';
-import { formatPhone, STATUS } from '../account/orderStatus';
+import { formatPhone, statusOf } from '../account/orderStatus';
 import { loginPath } from '../account/returnTo';
 import { ApiError } from '../api/client';
 import { useDays, useSettings } from '../api/queries';
@@ -269,7 +269,7 @@ type CardProps = {
 
 /** Order card «objednavka 2481» (W-M26 / W-D08). */
 export function OrderCard({ reservation: r, photos, shop, readOnly = false, editing = false, error = null, onEdit, onCancel }: CardProps) {
-  const status = STATUS[r.status];
+  const status = statusOf(r);
   const active = r.status === 'new' || r.status === 'confirmed';
   const thumbs = r.items.slice(0, r.items.length > 4 ? 4 : r.items.length);
   const more = r.items.length - thumbs.length;
@@ -328,7 +328,7 @@ function PastSection({ past, page, setPage, readOnly, again }: { past: ReturnTyp
       </h2>
       <ul className={styles.rows} aria-busy={past.isFetching || undefined}>
         {data.reservations.map((r) => {
-          const status = STATUS[r.status];
+          const status = statusOf(r);
           return (
             <li key={r.number} className={styles.row}>
               <Link to={`/ucet/objednavky/${r.number}`} className={styles.rowText}>

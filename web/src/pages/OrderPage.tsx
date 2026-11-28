@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useMe } from '../account/api';
+import { statusOf } from '../account/orderStatus';
 import { loginPath, registerPath } from '../account/returnTo';
 import { cancelReservation, useGuestReservation, useSettings } from '../api/queries';
 import type { Reservation, ReservationResponse, Shop } from '../api/types';
@@ -20,12 +21,6 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import styles from './OrderPage.module.css';
 
-const STATUS: Record<Reservation['status'], { label: string; type: 'neutral' | 'warn' }> = {
-  new: { label: 'Přijatá', type: 'neutral' },
-  confirmed: { label: 'Přijatá', type: 'neutral' },
-  picked_up: { label: 'Vyzvednutá', type: 'neutral' },
-  cancelled: { label: 'Zrušená', type: 'warn' },
-};
 
 /** Reads the token once, then drops it (and «zrusit») from the address bar; it lives in memory only. */
 function useTokenFromUrl(number: string): { token: string | null; openCancel: boolean } {
@@ -115,7 +110,7 @@ function OrderDetail({ reservation: r, shop, token, number, openCancel }: { rese
     }
   };
 
-  const status = STATUS[r.status];
+  const status = statusOf(r);
   const state = panelState(r, { justCancelled, failed });
   const email = lastOrder.get()?.reservation.number === r.number ? lastOrder.get()?.email : null;
 
