@@ -430,8 +430,9 @@ export function ProductionPage() {
                                           onChange={() => tickSub(r, sub)}
                                         />
                                       </td>
-                                      <td className={styles.subSource}>{sub.reservationId ? <Link to={`/rezervace/${sub.reservationId}`}>{sub.source}</Link> : sub.source}</td>
-                                      <td />
+                                      <td className={styles.subSource} colSpan={2}>
+                                        {sub.reservationId ? <Link to={`/rezervace/${sub.reservationId}`}>{sub.source}</Link> : sub.source}
+                                      </td>
                                       <td className={`${styles.num} ${styles.due}`}>{sub.due}</td>
                                       <td />
                                       <td className={styles.num}>{sub.qty}&nbsp;ks</td>
@@ -510,8 +511,14 @@ function EstimateRow(props: {
           onChange={props.onTick}
         />
       </td>
-      <td className={styles.subSource}>{source}</td>
-      <td />
+      <td className={styles.subSource} colSpan={2}>
+        <span className={styles.sourceStack}>
+          <span>{source}</span>
+          <span id={`${inputId}-hint`} className={error ? styles.fieldError : 't-small t-muted'}>
+            {error ?? hint}
+          </span>
+        </span>
+      </td>
       <td className={`${styles.num} ${styles.due}`}>{sub.due}</td>
       <td />
       <td className={styles.num}>
@@ -535,9 +542,6 @@ function EstimateRow(props: {
               }}
             />
             {saving ? <Icon name="progress_activity" size={16} spin className={styles.estimateSpin} /> : <span className={styles.suffix}>ks</span>}
-          </span>
-          <span id={`${inputId}-hint`} className={error ? styles.fieldError : 't-small t-muted'}>
-            {error ?? hint}
           </span>
         </span>
       </td>
