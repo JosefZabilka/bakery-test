@@ -1,0 +1,3 @@
+.banner { display: flex; flex-direction: column; gap: 4px; }
+.link { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; color: var(--accent-crust); font: 600 14px/20px var(--font-sans); text-decoration: none; }
+.link:hover, .link:focus-visible { text-decoration: underline; }

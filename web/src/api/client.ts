@@ -72,18 +72,21 @@ async function request<T>(method: string, path: string, body?: unknown, csrf?: s
   return data as T;
 }
 
+async function write<T>(method: 'POST' | 'PATCH', path: string, body: unknown, headers: Record<string, string>): Promise<T> {
+  const csrf = await ensureCsrf();
+  try {
+    return await request<T>(method, path, body ?? {}, csrf, headers);
+  } catch (e) {
+    // The token cookie may have been replaced meanwhile (another tab): retry once.
+    if (e instanceof ApiError && e.code === 'csrf_failed' && readCookie('bakery_csrf') !== csrf) {
+      return request<T>(method, path, body ?? {}, readCookie('bakery_csrf') ?? '', headers);
+    }
+    throw e;
+  }
+}
+
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  async post<T>(path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
-    const csrf = await ensureCsrf();
-    try {
-      return await request<T>('POST', path, body ?? {}, csrf, headers);
-    } catch (e) {
-      // The token cookie may have been replaced meanwhile (another tab): retry once.
-      if (e instanceof ApiError && e.code === 'csrf_failed' && readCookie('bakery_csrf') !== csrf) {
-        return request<T>('POST', path, body ?? {}, readCookie('bakery_csrf') ?? '', headers);
-      }
-      throw e;
-    }
-  },
+  post: <T>(path: string, body?: unknown, headers: Record<string, string> = {}) => write<T>('POST', path, body, headers),
+  patch: <T>(path: string, body?: unknown) => write<T>('PATCH', path, body, {}),
 };

@@ -62,6 +62,10 @@ describe('static routes (vite preview, .htaccess)', () => {
     expect(answer('/nabidka/novy-chleb')).toEqual({ file: 'spa.html', status: 200 });
     expect(answer('/o/123')).toEqual({ file: 'spa.html', status: 200 });
     expect(answer('/kosik')).toEqual({ file: 'spa.html', status: 200 });
+    for (const path of ['/prihlaseni', '/registrace', '/zapomenute-heslo', '/ucet', '/ucet/overeni-emailu', '/ucet/nove-heslo', '/ucet/objednavky/2481']) {
+      expect(answer(path)).toEqual({ file: 'spa.html', status: 200 });
+    }
+    expect(answer('/ucet/neco')).toEqual({ file: '404.html', status: 404 });
     expect(answer('/neexistuje')).toEqual({ file: '404.html', status: 404 });
     expect(answer('/nabidka/a/b')).toEqual({ file: '404.html', status: 404 });
   });

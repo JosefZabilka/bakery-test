@@ -1,0 +1,11 @@
+.menu { display: none; }
+@media (min-width: 1024px) {
+  .menu { display: block; position: sticky; top: 24px; align-self: start; width: 240px; flex: none; }
+  .list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .item {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px; border: 0; border-radius: var(--radius);
+    background: transparent; color: var(--text-ink); font: 600 14px/20px var(--font-sans); text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .item:hover { background: var(--bg-sunken); }
+  .active, .active:hover { background: var(--accent-crust-subtle); color: var(--accent-crust); }
+}

@@ -13,4 +13,5 @@
 .menuInfo { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .menuInfo a { color: inherit; }
 .desktopOnly { display: none; }
+.hidden { display: none; }
 @media (min-width: 1024px) { .desktopOnly { display: block; } }

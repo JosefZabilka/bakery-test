@@ -83,6 +83,7 @@ final class AppFactory
                 }
             };
             $v1->group('/auth', function (RouteCollectorProxy $g) use ($customer, $customerOnly): void {
+                $g->get('/session', static fn($rq, $rs) => $customer()->session($rq, $rs));
                 $g->post('/register', static fn($rq, $rs) => $customer()->register($rq, $rs));
                 $g->post('/login', static fn($rq, $rs) => $customer()->login($rq, $rs));
                 $g->post('/logout', static fn($rq, $rs) => $customer()->logout($rq, $rs))->add($customerOnly);
@@ -99,6 +100,7 @@ final class AppFactory
                 $g->get("/reservations/{$number}", static fn($rq, $rs, $a) => $customer()->reservation($rq, $rs, $a));
                 $g->patch("/reservations/{$number}", static fn($rq, $rs, $a) => $customer()->updateReservation($rq, $rs, $a));
                 $g->post("/reservations/{$number}/cancel", static fn($rq, $rs, $a) => $customer()->cancel($rq, $rs, $a));
+                $g->post("/reservations/{$number}/validate", static fn($rq, $rs, $a) => $customer()->validateEdit($rq, $rs, $a));
                 $g->post("/reservations/{$number}/reorder", static fn($rq, $rs, $a) => $customer()->reorder($rq, $rs, $a));
                 $g->get('/favourites', static fn($rq, $rs) => $customer()->favourites($rq, $rs));
             })->add($customerOnly);

@@ -31,6 +31,14 @@ import personadd from '@material-symbols/svg-400/outlined/person_add.svg?raw';
 import calendartoday from '@material-symbols/svg-400/outlined/calendar_today.svg?raw';
 import search from '@material-symbols/svg-400/outlined/search.svg?raw';
 import history from '@material-symbols/svg-400/outlined/history.svg?raw';
+import markemailunread from '@material-symbols/svg-400/outlined/mark_email_unread.svg?raw';
+import radiobuttonunchecked from '@material-symbols/svg-400/outlined/radio_button_unchecked.svg?raw';
+import person from '@material-symbols/svg-400/outlined/person.svg?raw';
+import logout from '@material-symbols/svg-400/outlined/logout.svg?raw';
+import edit from '@material-symbols/svg-400/outlined/edit.svg?raw';
+import favorite from '@material-symbols/svg-400/outlined/favorite.svg?raw';
+import receiptlong from '@material-symbols/svg-400/outlined/receipt_long.svg?raw';
+import homepin from '@material-symbols/svg-400/outlined/home_pin.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -66,6 +74,14 @@ export const icons = {
   calendar_today: pathOf(calendartoday),
   search: pathOf(search),
   history: pathOf(history),
+  mark_email_unread: pathOf(markemailunread),
+  radio_button_unchecked: pathOf(radiobuttonunchecked),
+  person: pathOf(person),
+  logout: pathOf(logout),
+  edit: pathOf(edit),
+  favorite: pathOf(favorite),
+  receipt_long: pathOf(receiptlong),
+  home_pin: pathOf(homepin),
 } as const;
 
 export type IconName = keyof typeof icons;

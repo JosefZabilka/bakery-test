@@ -84,6 +84,18 @@ final class CustomerActions
         return Json::respond($response, ['customer' => $this->services->account()->profile(self::customer($request))]);
     }
 
+    /**
+     * GET /auth/session: who is signed in on this device, `customer: null` when nobody (200 either way,
+     * so the website's session check on every page doesn't log a 401 for each visitor).
+     */
+    public function session(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $token = $request->getCookieParams()[Cookies::CUSTOMER_SESSION] ?? '';
+        $session = $this->services->customerSessions()->find(is_string($token) ? $token : '');
+
+        return Json::respond($response->withHeader('Cache-Control', 'no-store'), ['customer' => $session === null ? null : $this->services->account()->profile($session)]);
+    }
+
     public function updateMe(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $profile = $this->services->account()->updateProfile(self::customer($request), Json::body($request), Json::ip($request));
@@ -138,6 +150,12 @@ final class CustomerActions
         $body = $request->getParsedBody();
 
         return Json::respond($response, $this->services->account()->reorder(self::customer($request), (int) $args['number'], is_array($body) ? $body : []));
+    }
+
+    /** @param array<string, string> $args */
+    public function validateEdit(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, $this->services->account()->validateEdit(self::customer($request), (int) $args['number'], Json::body($request)));
     }
 
     public function favourites(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

@@ -11,6 +11,7 @@
 .iconBtn:hover { background: var(--bg-sunken); }
 .count { position: absolute; top: 6px; left: 28px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent-crust); color: var(--text-on-primary); font: 600 11px/18px var(--font-sans); text-align: center; }
 .cta { display: none; }
+.accountDesktop { display: none; }
 .menu { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: var(--menu-top, 92px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg-paper); }
 
 @media (min-width: 1024px) {
@@ -19,6 +20,7 @@
   .bar { display: flex; gap: 40px; min-height: 80px; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 0 var(--page-margin); border-bottom: 0; }
   .header { border-bottom: 1px solid var(--line-default); }
   .left { display: none; }
+  .accountDesktop { display: grid; }
   .logo { --logo-h: 46px; }
   .nav { display: block; margin-right: auto; }
   .links { display: flex; gap: 32px; margin: 0 0 0 16px; padding: 0; list-style: none; }

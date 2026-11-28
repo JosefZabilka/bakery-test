@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes } from 'react';
+import { useId, useState, type InputHTMLAttributes, type Ref } from 'react';
 import { Icon } from './Icon';
 import styles from './Input.module.css';
 
@@ -39,7 +39,7 @@ export function Input({ label, helper, error, id, className, disabled, ...rest }
   );
 }
 
-type PasswordProps = Omit<Props, 'type'>;
+type PasswordProps = Omit<Props, 'type'> & { ref?: Ref<HTMLInputElement> };
 
 /** Web · Password input 68:9891 – eye button 44×44 «Zobrazit heslo» / «Skrýt heslo». */
 export function PasswordInput({ label, helper, error, id, className, ...rest }: PasswordProps) {

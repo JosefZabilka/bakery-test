@@ -29,8 +29,9 @@ export function useChangeDay() {
       }
       setChecking(true);
       try {
-        const result = await validateCart(date, cartItems(current), null);
-        queryClient.setQueryData(['cart-check', date, result.cart.items, null], result);
+        const editing = current.editing?.number ?? null;
+        const result = await validateCart(date, cartItems(current), null, editing);
+        queryClient.setQueryData(['cart-check', date, result.cart.items, null, editing], result);
         cart.applyCheck(result.cart.lines);
         const changed = result.cart.lines.filter((l) => l.issue !== null);
         setChanges(changed.length > 0 ? { date, lines: changed } : null);

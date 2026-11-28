@@ -1,0 +1,62 @@
+/* Profil W-M26–W-M28 / W-D08. */
+.page { display: flex; flex-direction: column; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 24px var(--page-margin) 40px; }
+.main { display: flex; flex-direction: column; gap: 16px; min-width: 0; flex: 1; }
+.greeting { display: flex; flex-direction: column; gap: 4px; }
+.h1 { margin: 0; font: 600 32px/35px var(--font-serif); color: var(--text-ink); }
+.h2 { margin: 0; font: 400 24px/28px var(--font-serif); color: var(--text-ink); }
+.h3 { margin: 0; font: 400 20px/25px var(--font-serif); color: var(--text-ink); }
+.small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.body { font: 400 16px/26px var(--font-sans); color: var(--text-ink); overflow-wrap: anywhere; }
+.muted { margin: 0; color: var(--text-muted); font: 400 16px/26px var(--font-sans); }
+.strong { margin: 0; font: 600 16px/26px var(--font-sans); color: var(--text-ink); }
+.section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 24px; }
+.section + .section { padding-top: 8px; }
+.banner { display: flex; flex-direction: column; gap: 4px; }
+.cards { display: flex; flex-direction: column; gap: 16px; }
+.card { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--bg-surface); border: 1px solid var(--line-default); border-radius: var(--radius); min-width: 0; }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.cardText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.thumbs { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.thumb { display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 2px; background: var(--bg-sunken); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.more { font: 600 14px/21px var(--font-sans); color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.link {
+  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--accent-crust); font: 600 14px/20px var(--font-sans); text-decoration: none; cursor: pointer;
+}
+.link:hover, .link:focus-visible { text-decoration: underline; }
+.empty { display: flex; flex-direction: column; gap: 12px; padding: 24px 16px; background: var(--bg-surface); border: 1px solid var(--line-default); border-radius: var(--radius); }
+.rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-default); }
+.rowText { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+a.rowText:hover .strong { text-decoration: underline; }
+.rowHead { display: flex; align-items: center; gap: 8px; }
+.rowError { flex-basis: 100%; margin: 0; font: 400 14px/21px var(--font-sans); color: var(--status-warn); }
+.rowEdit { padding: 12px 0; border-bottom: 1px solid var(--line-default); }
+.editForm { display: flex; flex-direction: column; gap: 12px; }
+.editBtn { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: var(--radius); background: transparent; color: var(--accent-crust); cursor: pointer; }
+.editBtn:hover { background: var(--bg-sunken); }
+.pager { display: flex; justify-content: space-between; gap: 16px; }
+.favourites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+/* Mobile shows the top 2, desktop up to 4 (W-M26 / W-D08). */
+.favourites > :nth-child(n + 3) { display: none; }
+.toastArea { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: center; }
+.skelTitle, .skelLine, .skelCard { display: block; border-radius: var(--radius); background: var(--bg-sunken); animation: pulse 1.4s ease-in-out infinite; }
+.skelTitle { width: 220px; height: 35px; }
+.skelLine { width: 280px; max-width: 100%; height: 21px; }
+.skelCard { height: 190px; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .skelTitle, .skelLine, .skelCard { animation: none; } }
+@media (min-width: 1024px) {
+  .page { flex-direction: row; gap: 64px; padding: 48px var(--page-margin) 96px; }
+  .main { gap: 24px; }
+  .h1 { font: 600 40px/44px var(--font-serif); }
+  .h2 { font: 400 32px/37px var(--font-serif); }
+  .section + .section { padding-top: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .row { flex-wrap: nowrap; }
+  .favourites { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+  .favourites > :nth-child(n + 3) { display: block; }
+  .toastArea { left: auto; right: 24px; bottom: 24px; }
+}

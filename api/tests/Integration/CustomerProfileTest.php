@@ -13,6 +13,7 @@ final class CustomerProfileTest extends CustomerTestCase
     {
         foreach ([['GET', '/api/v1/me'], ['PATCH', '/api/v1/me'], ['GET', '/api/v1/me/reservations'], ['GET', '/api/v1/me/reservations/2401'],
             ['PATCH', '/api/v1/me/reservations/2401'], ['POST', '/api/v1/me/reservations/2401/cancel'], ['POST', '/api/v1/me/reservations/2401/reorder'],
+            ['POST', '/api/v1/me/reservations/2401/validate'],
             ['GET', '/api/v1/me/favourites']] as [$method, $path]) {
             $response = $this->request($method, $path, $method === 'GET' ? null : []);
             self::assertSame(401, $response->getStatusCode(), "{$method} {$path}");
@@ -81,6 +82,13 @@ final class CustomerProfileTest extends CustomerTestCase
         self::assertSame('web', $first['channel']);
         self::assertStringStartsWith('http://localhost:5180/o/' . $guest['number'] . '?t=', (string) $first['orderUrl']);
         self::assertSame('phone', $upcoming['reservations'][1]['channel']);
+        // Card photos: one map for the list, only products that have a photo.
+        self::assertSame([], $upcoming['photos']);
+        $firstItem = $first['items'][0]['productId'];
+        Database::run($this->pdo, "UPDATE products SET photo_path = 'mock/x.jpg', photo_variants = NULL WHERE id = ?", [$firstItem]);
+        $photos = $this->json($this->request('GET', '/api/v1/me/reservations?scope=upcoming'))['photos'];
+        self::assertSame([(string) $firstItem], array_map('strval', array_keys($photos)));
+        self::assertStringEndsWith('mock/x.jpg', $photos[(string) $firstItem]);
 
         $pastList = $this->json($this->request('GET', '/api/v1/me/reservations?scope=past'));
         self::assertSame([$past['number']], array_column($pastList['reservations'], 'number'));
@@ -230,6 +238,45 @@ final class CustomerProfileTest extends CustomerTestCase
         self::assertSame(200, $sunday->getStatusCode(), (string) $sunday->getBody());
         self::assertSame('2026-11-29', $this->json($sunday)['reservation']['pickupDate']);
         self::assertStringStartsWith('2026-11-28T18:00:00', (string) $this->json($sunday)['reservation']['editUntil']);
+    }
+
+    public function testEditCheckCountsTheOrdersOwnPiecesAndWindowPlaceAsFree(): void
+    {
+        $this->registered();
+        $nine = $this->windowId(self::SAT, '09:00');
+        $r = $this->reserve(['windowId' => $nine, 'items' => [['productId' => $this->bread, 'qty' => 2]]]);
+        $this->reserveAsOther(['windowId' => $nine, 'items' => [['productId' => $this->roll, 'qty' => 1]]]);
+        $this->reserveAsOther(['items' => [['productId' => $this->bread, 'qty' => 2]]]);
+        $url = "/api/v1/me/reservations/{$r['number']}/validate";
+
+        // The public check sees bread at 1 left and the 9–11 window full (own order counted).
+        $public = $this->json($this->request('POST', '/api/v1/public/cart/validate', ['date' => self::SAT, 'items' => [['productId' => $this->bread, 'qty' => 2]], 'windowId' => $nine]));
+        self::assertSame('reduced', $public['cart']['lines'][0]['issue']);
+
+        $own = $this->request('POST', $url, ['date' => self::SAT, 'items' => [['productId' => $this->bread, 'qty' => 3]], 'windowId' => $nine]);
+        self::assertSame(200, $own->getStatusCode(), (string) $own->getBody());
+        $body = $this->json($own);
+        self::assertNull($body['cart']['lines'][0]['issue'], 'own 2 + 1 left = 3');
+        self::assertSame(3, $body['cart']['lines'][0]['remaining']);
+        self::assertFalse($body['cart']['windowFull'], 'the order keeps its own window place');
+        $window = array_values(array_filter($body['windows'], static fn(array $w): bool => $w['id'] === $nine))[0];
+        self::assertSame('free', $window['state']);
+
+        $more = $this->json($this->request('POST', $url, ['date' => self::SAT, 'items' => [['productId' => $this->bread, 'qty' => 5]]]));
+        self::assertSame('reduced', $more['cart']['lines'][0]['issue']);
+        self::assertSame([['productId' => $this->bread, 'qty' => 3]], $more['cart']['items']);
+
+        // Products off the web offer can't be added; the order's own hidden items could (phone orders).
+        $hidden = $this->json($this->request('POST', $url, ['date' => self::SAT, 'items' => [['productId' => $this->hidden, 'qty' => 1]]]));
+        self::assertSame('unavailable', $hidden['cart']['lines'][0]['issue']);
+
+        // Someone else's order is a 404; a picked-up one can't be edited.
+        $other = $this->reserveAsOther(['items' => [['productId' => $this->roll, 'qty' => 1]]]);
+        self::assertSame(404, $this->request('POST', "/api/v1/me/reservations/{$other['number']}/validate", ['date' => self::SAT, 'items' => []])->getStatusCode());
+        Database::run($this->pdo, "UPDATE reservations SET status = 'picked_up' WHERE number = ?", [$r['number']]);
+        $done = $this->request('POST', $url, ['date' => self::SAT, 'items' => [['productId' => $this->bread, 'qty' => 1]]]);
+        self::assertSame(409, $done->getStatusCode());
+        self::assertSame('not_editable', $this->json($done)['error']['code']);
     }
 
     public function testEditAfterTheDeadlineOrOfAPickedUpOrderIsRefused(): void

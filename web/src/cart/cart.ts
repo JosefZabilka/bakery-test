@@ -5,9 +5,13 @@ import type { CartItem, CartLineCheck } from '../api/types';
 // Quantities here are only a wish: the server checks stock on every validate and on submit.
 
 export type CartLine = { productId: number; name: string; unitPriceCzk: number; qty: number; photo?: string | null };
-export type CartState = { date: string | null; windowId: number | null; lines: CartLine[] };
+/** «Upravit» (Q7): the cart holds a signed-in customer's order until it is saved or given up. */
+export type CartEditing = { number: number; editUntil: string | null; note: string | null };
+export type CartState = { date: string | null; windowId: number | null; lines: CartLine[]; editing?: CartEditing | null };
 
 const KEY = 'bakery_cart_v1';
+/** The cart the customer had before «Upravit», put back when the edit ends. */
+const STASH = 'bakery_cart_stash_v1';
 const EMPTY: CartState = { date: null, windowId: null, lines: [] };
 
 let state: CartState = load();
@@ -21,7 +25,9 @@ function load(): CartState {
     const lines = Array.isArray(parsed.lines)
       ? parsed.lines.filter((l): l is CartLine => typeof l?.productId === 'number' && typeof l.qty === 'number' && l.qty > 0 && typeof l.name === 'string' && typeof l.unitPriceCzk === 'number')
       : [];
-    return { date: typeof parsed.date === 'string' ? parsed.date : null, windowId: typeof parsed.windowId === 'number' ? parsed.windowId : null, lines };
+    const e = parsed.editing;
+    const editing = e && typeof e.number === 'number' ? { number: e.number, editUntil: typeof e.editUntil === 'string' ? e.editUntil : null, note: typeof e.note === 'string' ? e.note : null } : null;
+    return { date: typeof parsed.date === 'string' ? parsed.date : null, windowId: typeof parsed.windowId === 'number' ? parsed.windowId : null, lines, ...(editing ? { editing } : {}) };
   } catch {
     return EMPTY;
   }
@@ -84,6 +90,46 @@ export const cart = {
   },
   clear(): void {
     set({ ...EMPTY, date: state.date });
+  },
+  /** «Objednat znovu»: a new cart for that day with the lines the server said fit (ends an open edit). */
+  replace(date: string, lines: CartLine[]): void {
+    if (state.editing) {
+      try {
+        localStorage.removeItem(STASH);
+      } catch {
+        // nothing kept
+      }
+    }
+    set({ date, windowId: null, lines });
+  },
+  /** Open an order for editing: its lines, day and window go into the cart; the old cart waits aside. */
+  startEdit(editing: CartEditing, date: string, windowId: number | null, lines: CartLine[]): void {
+    try {
+      if (!state.editing) localStorage.setItem(STASH, JSON.stringify(state));
+    } catch {
+      // No storage: the old cart is simply not kept.
+    }
+    set({ date, windowId, lines, editing });
+  },
+  setEditNote(note: string): void {
+    if (state.editing) set({ ...state, editing: { ...state.editing, note } });
+  },
+  /** Saved or given up: put the cart from before back. */
+  endEdit(): void {
+    if (!state.editing) return;
+    let previous: CartState = { ...EMPTY, date: state.date };
+    try {
+      const raw = localStorage.getItem(STASH);
+      localStorage.removeItem(STASH);
+      if (raw) {
+        localStorage.setItem(KEY, raw);
+        const loaded = load();
+        previous = { ...loaded, editing: null };
+      }
+    } catch {
+      // Keep the empty cart.
+    }
+    set({ date: previous.date, windowId: previous.windowId, lines: previous.lines });
   },
   /** Tests only. */
   reset(): void {

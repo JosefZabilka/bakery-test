@@ -21,14 +21,20 @@
 .primary { background: var(--accent-crust); color: var(--text-on-primary); }
 .primary:hover { background: var(--accent-crust-dark); }
 .ghost { color: var(--accent-crust); }
+.secondary { background: var(--bg-surface); color: var(--text-ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.secondary:hover { background: var(--bg-sunken); }
+.accountCard { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--bg-surface); border: 1px solid var(--line-default); border-radius: var(--radius); }
+.strong { margin: 0; font: 600 16px/26px var(--font-sans); color: var(--text-ink); }
+.btnM { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: var(--radius); font: 600 14px/20px var(--font-sans); text-decoration: none; }
 .ghost:hover { background: var(--bg-sunken); }
 @media (min-width: 1024px) {
   .page { gap: 32px; padding: 48px var(--page-margin) 96px; }
   .h1 { font: 600 40px/44px var(--font-serif); }
-  .columns { display: grid; grid-template-columns: minmax(0, 816px) 416px; grid-template-areas: 'left right' 'note right'; gap: 32px 48px; align-items: start; }
+  .columns { display: grid; grid-template-columns: minmax(0, 816px) 416px; grid-template-areas: 'left right' 'account right' 'note right'; gap: 32px 48px; align-items: start; }
   .left { grid-area: left; }
   .right { grid-area: right; }
   .note { grid-area: note; }
+  .accountCard { grid-area: account; }
   .left { gap: 32px; }
   .problem { padding: 96px var(--page-margin) 120px; }
   .lead { font: 400 18px/27px var(--font-sans); }

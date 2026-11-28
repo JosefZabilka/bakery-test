@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useCartCheck, useDays, useSettings, useWindows } from '../api/queries';
+import { useMe } from '../account/api';
+import { loginPath } from '../account/returnTo';
+import type { Customer } from '../api/types';
+import { useCartCheck, useDayWindows, useDays, useSettings } from '../api/queries';
 import type { Shop } from '../api/types';
 import { cart, cartItems, cartPieces, cartTotal, useCart } from '../cart/cart';
 import { useChangeDay } from '../cart/useChangeDay';
@@ -10,6 +13,7 @@ import { errorSummaryTitle, validateContact, validateField, type Contact, type C
 import { CancelDeadline } from '../components/CancelDeadline';
 import { CartChanges } from '../components/CartChanges';
 import { DayTabs } from '../components/DayTabs';
+import { EditBanner } from '../components/EditBanner';
 import { StepHeader } from '../components/StepHeader';
 import { dayAcc, dayAdj, onDay } from '../lib/czechDays';
 import { formatCzk, formatDay, formatPieces, formatTime, formatWindow } from '../lib/format';
@@ -32,7 +36,7 @@ export function CheckoutPage({ step }: { step: Step }) {
   const state = useCart();
   if (state.lines.length === 0) return <Navigate to="/kosik" replace />;
   if (desktop) return <DesktopCheckout />;
-  if (step === 'contact' && state.windowId === null) return <Navigate to="/vyzvednuti" replace />;
+  if (step === 'contact' && (state.windowId === null || state.editing)) return <Navigate to="/vyzvednuti" replace />;
   return step === 'pickup' ? <PickupStep /> : <ContactStep />;
 }
 
@@ -61,7 +65,7 @@ function WhenSection({ desktop }: { desktop: boolean }) {
   const { changeDay, changes, error } = useChangeDay();
   const tabs = useMemo(() => offerDays(days.data?.days ?? []).filter((d) => d.bookable), [days.data]);
   const date = state.date;
-  const windows = useWindows(date);
+  const windows = useDayWindows(date, state.editing?.number ?? null, cartItems(state));
   const hours = settings.data?.openingHours.find((h) => h.weekday === tabs.find((d) => d.date === date)?.weekday);
 
   // A window that is full now (or gone) can't stay selected.
@@ -151,6 +155,7 @@ function PickupStep() {
   const state = useCart();
   const shop = useShop();
   const message = (useLocation().state as { message?: string } | null)?.message;
+  if (state.editing) return <EditPickupStep />;
   return (
     <div className={styles.narrow}>
       <StepHeader step={2} backTo="/kosik" />
@@ -179,6 +184,13 @@ function PickupStep() {
 function useContactForm(serverErrors: ContactErrors) {
   const [contact, setContact] = useState<Contact>(() => contactDraft.get());
   const [errors, setErrors] = useState<ContactErrors>({});
+  // Signed-in customer: empty fields take the account's name, e-mail and phone (still editable, this order only).
+  const me = useMe().data ?? null;
+  const [prefilledFor, setPrefilledFor] = useState<number | null>(null);
+  if (me && prefilledFor !== me.id) {
+    setPrefilledFor(me.id);
+    setContact((c) => prefill(c, me));
+  }
   const [summary, setSummary] = useState(false);
   // Server field errors (422) join the form's own, adjusted during render.
   const [seenServer, setSeenServer] = useState(serverErrors);
@@ -276,7 +288,7 @@ function useSubmitFlow() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (sub.sending) return;
-    if (!form.check()) {
+    if (!cart.get().editing && !form.check()) {
       requestAnimationFrame(() => summaryRef.current?.focus());
       return;
     }
@@ -288,7 +300,8 @@ function useSubmitFlow() {
   return { sub, form, summaryRef, problemRef, onSubmit };
 }
 
-function submitLabel(problem: SubmitProblem | null): { label: string; icon?: 'refresh' } {
+function submitLabel(problem: SubmitProblem | null, editing = false): { label: string; icon?: 'refresh' } {
+  if (editing) return problem?.kind === 'network' ? { label: 'Zkusit uložit znovu', icon: 'refresh' } : { label: 'Uložit změny' };
   if (problem?.kind === 'network') return { label: 'Zkusit odeslat znovu', icon: 'refresh' };
   if (problem?.kind === 'stock') return { label: 'Odeslat s upraveným košíkem' };
   return { label: 'Odeslat rezervaci' };
@@ -297,7 +310,7 @@ function submitLabel(problem: SubmitProblem | null): { label: string; icon?: 're
 function ContactStep() {
   const state = useCart();
   const shop = useShop();
-  const windows = useWindows(state.date);
+  const windows = useDayWindows(state.date, state.editing?.number ?? null, cartItems(state));
   const navigate = useNavigate();
   const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow();
   const w = windows.data?.windows.find((x) => x.id === state.windowId);
@@ -319,6 +332,7 @@ function ContactStep() {
           </div>
         ) : null}
         <h2 className={styles.h3}>Komu pečivo připravíme?</h2>
+        <AccountBox returnTo="/kontakt" />
         <ContactFields form={form} disabled={sub.sending} />
       </div>
       <div className={styles.summaryWrap}>
@@ -352,19 +366,20 @@ function ContactStep() {
 function DesktopCheckout() {
   const state = useCart();
   const shop = useShop();
-  const windows = useWindows(state.date);
-  const check = useCartCheck(state.date, cartItems(state), null);
+  const windows = useDayWindows(state.date, state.editing?.number ?? null, cartItems(state));
+  const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
   const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow();
   const w = windows.data?.windows.find((x) => x.id === state.windowId);
   const cancelUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : null;
-  const label = submitLabel(sub.problem);
+  const label = submitLabel(sub.problem, Boolean(state.editing));
   return (
     <form className={styles.desktop} onSubmit={onSubmit} noValidate aria-busy={sub.sending || undefined}>
       <div className={styles.formCol}>
         <Link to="/nabidka" className={styles.backLink}>
           <Icon name="arrow_back" size={20} /> Zpět do nabídky
         </Link>
-        <h1 className={styles.h1}>Dokončení rezervace</h1>
+        <h1 className={styles.h1}>{state.editing ? `Úprava objednávky č. ${state.editing.number}` : 'Dokončení rezervace'}</h1>
+        <EditBanner />
         {form.errorCount > 0 ? <ErrorSummary count={form.errorCount} summaryRef={summaryRef} /> : null}
         {sub.problem ? (
           <div ref={problemRef} tabIndex={-1} className={styles.focusTarget}>
@@ -382,9 +397,16 @@ function DesktopCheckout() {
         <WhenSection desktop />
         <section className={styles.section} aria-labelledby="kontakt-d">
           <h2 id="kontakt-d" className={styles.h3l}>
-            {'3\u00a0\u00a0Komu pečivo připravíme?'}
+            {state.editing ? '3\u00a0\u00a0Poznámka' : '3\u00a0\u00a0Komu pečivo připravíme?'}
           </h2>
-          <ContactFields form={form} disabled={sub.sending} />
+          {state.editing ? (
+            <EditNote disabled={sub.sending} />
+          ) : (
+            <>
+              <AccountBox returnTo="/vyzvednuti" />
+              <ContactFields form={form} disabled={sub.sending} />
+            </>
+          )}
         </section>
       </div>
       <aside className={styles.summaryCol} aria-label="Vaše rezervace">
@@ -414,7 +436,7 @@ function DesktopCheckout() {
             <span className={styles.price}>{formatCzk(cartTotal(state))}</span>
           </div>
           <Button type="submit" fullWidth loading={sub.sending} disabled={state.windowId === null} icon={label.icon}>
-            {sub.sending ? 'Odesíláme…' : label.label}
+            {sub.sending ? (state.editing ? 'Ukládáme…' : 'Odesíláme…') : label.label}
           </Button>
           {state.windowId === null ? <p className={styles.small}>Vyberte čas vyzvednutí.</p> : null}
           <p className={styles.small}>
@@ -423,6 +445,85 @@ function DesktopCheckout() {
           {shop && check.data ? <CancelDeadline cancelUntil={cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} /> : null}
         </div>
       </aside>
+    </form>
+  );
+}
+
+/** Account fields fill only what the customer hasn't typed in this tab. */
+export function prefill(c: Contact, me: Customer): Contact {
+  return {
+    ...c,
+    name: c.name.trim() ? c.name : me.name,
+    email: c.email.trim() ? c.email : me.email,
+    phone: c.phone.trim() ? c.phone : (me.phone ?? ''),
+  };
+}
+
+/**
+ * WA-M16 «Máte účet?» box for guests (desktop: same box, Bragi's proposal); signed in: one line
+ * «Přihlášeni jako …». Nothing while the session check runs (no flash of the box).
+ */
+function AccountBox({ returnTo }: { returnTo: string }) {
+  const me = useMe();
+  if (me.isPending) return null;
+  if (me.data) return <p className={styles.small}>{`Přihlášeni jako ${me.data.email}. Rezervaci uvidíte v profilu.`}</p>;
+  return (
+    <div className={styles.accountBox}>
+      <Alert type="info" title="Máte účet?">
+        Přihlaste se a jméno s e-mailem vyplníme za vás. Rezervovat můžete i bez účtu.
+      </Alert>
+      <Link to={loginPath(returnTo)} className={styles.accountLink}>
+        Přihlásit se
+      </Link>
+    </div>
+  );
+}
+
+/** Note of an order being edited (PATCH sends it with the rest). */
+function EditNote({ disabled }: { disabled: boolean }) {
+  const { editing } = useCart();
+  return (
+    <div className={styles.fields}>
+      <Input label="Poznámka (nepovinné)" placeholder="Např. chléb nakrájet" maxLength={500} disabled={disabled} value={editing?.note ?? ''} onChange={(e) => cart.setEditNote(e.target.value)} />
+    </div>
+  );
+}
+
+/** Mobile step 2 while editing an order: the day, window and note, then «Uložit změny» (contact stays as ordered). */
+function EditPickupStep() {
+  const state = useCart();
+  const shop = useShop();
+  const { sub, problemRef, onSubmit } = useSubmitFlow();
+  const label = submitLabel(sub.problem, true);
+  return (
+    <form className={styles.narrow} onSubmit={onSubmit} noValidate aria-busy={sub.sending || undefined}>
+      <StepHeader step={2} backTo="/kosik" />
+      <div className={styles.block}>
+        <EditBanner />
+      </div>
+      {sub.problem ? (
+        <div ref={problemRef} tabIndex={-1} className={`${styles.block} ${styles.focusTarget}`}>
+          <ProblemAlert problem={sub.problem} shop={shop} />
+        </div>
+      ) : null}
+      <section className={styles.section} aria-labelledby="zpusob-h">
+        <h2 id="zpusob-h" className={styles.h3}>
+          Jak si pečivo převezmete?
+        </h2>
+        <PickupCard shop={shop} />
+      </section>
+      <WhenSection desktop={false} />
+      <section className={styles.section} aria-labelledby="pozn-h">
+        <h2 id="pozn-h" className="visually-hidden">
+          Poznámka
+        </h2>
+        <EditNote disabled={sub.sending} />
+      </section>
+      <div className={styles.actions}>
+        <Button type="submit" fullWidth loading={sub.sending} disabled={state.windowId === null} icon={label.icon}>
+          {sub.sending ? 'Ukládáme…' : label.label}
+        </Button>
+      </div>
     </form>
   );
 }

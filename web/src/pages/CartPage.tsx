@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import type { ReorderNote } from '../account/actions';
 import { useCartCheck, useDays, useSettings } from '../api/queries';
 import { cart, cartItems, cartPieces, cartTotal, useCart, type CartLine } from '../cart/cart';
 import { CancelDeadline } from '../components/CancelDeadline';
 import { CartChanges } from '../components/CartChanges';
+import { EditBanner } from '../components/EditBanner';
 import { StepHeader } from '../components/StepHeader';
 import { dayAcc, dayGen } from '../lib/czechDays';
 import { formatCzk, formatPieces, formatTime } from '../lib/format';
@@ -19,14 +21,18 @@ export function CartPage() {
   const state = useCart();
   const settings = useSettings();
   const days = useDays();
-  const check = useCartCheck(state.date, cartItems(state), null);
+  const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
   const [removed, setRemoved] = useState<CartLine | null>(null);
+  // «Objednat znovu» from the profile: what didn't fit is listed, a full match gets a toast.
+  const reorderNote = (useLocation().state as { reorder?: ReorderNote } | null)?.reorder;
+  const [reorderToast, setReorderToast] = useState(() => (reorderNote && reorderNote.missing.length === 0 ? 'Položky z objednávky jsme dali do košíku.' : null));
   const shop = settings.data?.shop;
 
   // The server lowered something since it went into the cart: take its numbers and say so.
   const changedLines = check.data?.cart.changed ? check.data.cart.lines.filter((l) => l.issue !== null) : [];
   // Keep the message after the cart took the new numbers (the next check is unchanged).
-  const [shownChanges, setShownChanges] = useState<typeof changedLines>([]);
+  const [shownChanges, setShownChanges] = useState<typeof changedLines>(() => reorderNote?.missing ?? []);
+  const changesTitle = reorderNote && reorderNote.missing.length > 0 && shownChanges === reorderNote.missing ? reorderTitle(reorderNote) : undefined;
   const [seenCheck, setSeenCheck] = useState(check.data);
   if (check.data !== seenCheck) {
     setSeenCheck(check.data);
@@ -49,6 +55,11 @@ export function CartPage() {
   return (
     <div className={styles.narrow}>
       <StepHeader step={1} backTo="/nabidka" />
+      {state.editing ? (
+        <div className={styles.block}>
+          <EditBanner />
+        </div>
+      ) : null}
       {pieces === 0 ? (
         <div className={styles.emptyCart}>
           <h2 className={styles.h2}>Košík je zatím prázdný</h2>
@@ -60,7 +71,7 @@ export function CartPage() {
           <Link to="/nabidka" className={styles.primary}>
             Vybrat pečivo
           </Link>
-          {shownChanges.length > 0 ? <CartChanges lines={shownChanges} /> : null}
+          {shownChanges.length > 0 ? <CartChanges lines={shownChanges} title={changesTitle} /> : null}
         </div>
       ) : (
         <>
@@ -71,7 +82,7 @@ export function CartPage() {
           ) : null}
           {shownChanges.length > 0 ? (
             <div className={styles.block}>
-              <CartChanges lines={shownChanges} />
+              <CartChanges lines={shownChanges} title={changesTitle} />
             </div>
           ) : null}
           <ul className={styles.lines} aria-label="Položky v košíku">
@@ -111,6 +122,11 @@ export function CartPage() {
           </div>
         </>
       )}
+      {reorderToast && !removed ? (
+        <div className={styles.toastArea}>
+          <Toast message={reorderToast} onClose={() => setReorderToast(null)} />
+        </div>
+      ) : null}
       {removed ? (
         <div className={styles.toastArea}>
           <Toast message={`Odebráno z košíku: ${removed.name}`} actionLabel="Vrátit" onAction={() => cart.setQty(removed, removed.qty)} onClose={() => setRemoved(null)} />
@@ -118,4 +134,10 @@ export function CartPage() {
       ) : null}
     </div>
   );
+}
+
+/** «Přidali jsme 2 ze 3 položek» (Bragi's proposal for «Objednat znovu» with unavailable items). */
+export function reorderTitle(note: ReorderNote): string {
+  const z = [2, 3, 4, 7].includes(note.of) ? 'ze' : 'z';
+  return note.added === 0 ? 'Z objednávky teď nemůžeme nic nabídnout' : `Přidali jsme ${note.added} ${z} ${note.of} položek`;
 }

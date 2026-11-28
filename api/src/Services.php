@@ -132,6 +132,7 @@ final class Services
             $this->products(),
             $this->shop(),
             $this->audit(),
+            $this->media(),
         );
     }
 

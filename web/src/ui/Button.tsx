@@ -39,11 +39,13 @@ type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
   size?: 'L' | 'M';
   icon?: IconName;
   fullWidth?: boolean | 'mobile';
+  /** Router state for in-app links (e.g. the e-mail typed so far). */
+  state?: unknown;
   children: ReactNode;
 };
 
 /** A link that looks like Button (navigation is a link, not a button). */
-export function ButtonLink({ to, variant = 'primary', size = 'L', icon, fullWidth = false, className, children, ...rest }: LinkProps) {
+export function ButtonLink({ to, variant = 'primary', size = 'L', icon, fullWidth = false, className, state, children, ...rest }: LinkProps) {
   const cls = [styles.button, styles[variant], styles[`size${size}`], widthClass(fullWidth), className ?? ''].join(' ').trim();
   const content = (
     <>
@@ -59,7 +61,7 @@ export function ButtonLink({ to, variant = 'primary', size = 'L', icon, fullWidt
     );
   }
   return (
-    <Link to={to} className={cls} {...rest}>
+    <Link to={to} state={state} className={cls} {...rest}>
       {content}
     </Link>
   );
