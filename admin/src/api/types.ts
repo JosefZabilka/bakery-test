@@ -71,11 +71,11 @@ export type Product = {
   bakesToday: boolean;
   photo: Photo | null;
   deletedAt: string | null;
-  /** Today's stock, when the API sends it. */
-  today?: { limit: number | null; reserved: number; remaining: number | null } | null;
+  /** Stock of the requested day (default today); null for deleted products. */
+  stock: { date: string; baked: boolean; limit: number | null; reserved: number; remaining: number | null; override: boolean } | null;
 };
 
-export type ProductList = { products: Product[]; categories: (Category & { count: number })[]; total: number };
+export type ProductList = { date: string; products: Product[]; categories: (Category & { count: number })[]; total: number };
 
 export type OfferProduct = {
   id: number;

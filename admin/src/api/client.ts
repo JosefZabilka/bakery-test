@@ -36,8 +36,8 @@ async function ensureCsrf(): Promise<string> {
   return data.csrfToken;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, csrf?: string): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+async function request<T>(method: string, path: string, body?: unknown, csrf?: string, extraHeaders: Record<string, string> = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders };
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (csrf) headers['X-CSRF-Token'] = csrf;
@@ -84,7 +84,7 @@ async function withCsrf<T>(send: (csrf: string) => Promise<T>): Promise<T> {
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('POST', path, body ?? {}, csrf)),
+  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => withCsrf((csrf) => request<T>('POST', path, body ?? {}, csrf, headers)),
   put: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('PUT', path, body ?? {}, csrf)),
   patch: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('PATCH', path, body ?? {}, csrf)),
   delete: <T>(path: string) => withCsrf((csrf) => request<T>('DELETE', path, undefined, csrf)),

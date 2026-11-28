@@ -1,12 +1,13 @@
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useLogout, useMe } from '../auth/auth';
 import { Alert } from '../ui/Alert';
-import { Button } from '../ui/Button';
+import { Button, ButtonLink } from '../ui/Button';
+import { NavItem } from '../ui/NavItem';
 import { Sidebar } from '../ui/Sidebar';
 import { SkeletonRows } from '../ui/Skeleton';
 import styles from './AppShell.module.css';
 
-/** Signed-in layout: sidebar (only live items; phase 1 adds Rezervace, Výroba, Produkty, Časy) + content. */
+/** Signed-in layout: sidebar with the live phase 1 items (later phases add theirs) + content. */
 export function AppShell() {
   const me = useMe();
   const logout = useLogout();
@@ -37,6 +38,11 @@ export function AppShell() {
   return (
     <div className={styles.shell}>
       <Sidebar
+        action={
+          <ButtonLink to="/rezervace/nova" icon="add" fullWidth>
+            Nová rezervace
+          </ButtonLink>
+        }
         footer={
           <div className={styles.user}>
             <span className={styles.userText}>
@@ -48,10 +54,17 @@ export function AppShell() {
             </Button>
           </div>
         }
-      />
-      <div className={styles.content}>
+      >
+        <p className={styles.section}>Provoz</p>
+        <NavItem to="/rezervace" icon="receipt_long" label="Rezervace" />
+        <NavItem to="/vyroba" icon="bakery_dining" label="Výroba" />
+        <NavItem to="/produkty" icon="inventory_2" label="Produkty" />
+        <p className={styles.section}>Nastavení</p>
+        <NavItem to="/casy-vyzvednuti" icon="schedule" label="Časy vyzvednutí" />
+      </Sidebar>
+      <main className={styles.content}>
         <Outlet />
-      </div>
+      </main>
     </div>
   );
 }
