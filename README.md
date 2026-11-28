@@ -180,6 +180,20 @@ Try it: den services `api-t1060` (:8260) + `mail-worker-t1060` + `mailpit`, then
 `API=http://127.0.0.1:8260 OWNER_EMAIL=… OWNER_PASSWORD=… bash outputs/t1060/smoke.sh` (owner sets PIN 2580, the device
 packs the seeded large order twice, E04 lands in Mailpit http://localhost:8025 after ~2 min).
 
+## Phase 6 API (delivery requests, 6a)
+
+Delivery is a request: the website reads the rules (minimum, fee, free from, area, deadline, arrival window, reply
+time, pause with «Do kdy» / «Do odvolání»), checks the address against the owner's list of postcodes/streets (Q18, no
+geocoding) and offers 1-hour slots with a capacity (Q19). A delivery reservation is Nová with a pending request until
+staff accept (E03), decline «jen osobně» (stays as pickup, E07), mark «Na cestě» (E05 with the arrival window) and
+«Doručeno» (E08). Rezervace rows, the detail and the workshop list carry a delivery tag. Details:
+[`api/docs/phase6-api.md`](api/docs/phase6-api.md). Existing DB: `make migrate`, then
+`cd api && vendor/bin/phinx seed:run -s A9DemoDeliverySeeder`.
+
+Try it: den services `api-t1068` (:8268) + `mail-worker-t1068` + `mailpit`, then
+`API=http://127.0.0.1:8268 API_DIR=$PWD/api OWNER_EMAIL=… OWNER_PASSWORD=… bash outputs/t1068/smoke.sh` (two requests,
+accept / decline, «Na cestě» and «Doručeno»; E02, E03, E05, E07, E08 land in Mailpit http://localhost:8025).
+
 ## Phase 5 admin and website stage (5b)
 
 Admin (`admin/src/features/production`, `features/reservations`):
@@ -469,6 +483,8 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 | Q15 | "Velká" threshold | The phase 4 setting (Q22) is used for the flag too. |
 | Q16 | Part of one line in another part | Splitting takes `{itemId, qty}`: one line can go into two parts (two rows of the same product; customers still see one line). |
 | Q17 | "Nevyzvednutá" | Phase 5: staff mark it after the pickup window (stored as cancelled + `cancel_source no_show`, no e-mail, undo 15 min). No automatic marking. |
+| Q18 | Delivery distance check | No geocoding: the owner keeps a list of postcodes (or streets of a postcode) with their distance from the shop; the radius setting decides which are in. |
+| Q19 | Who delivers, payment | The shop delivers; payment on delivery; 1-hour slots with a capacity per weekday. Delivery fee is kept on the request (`totalCzk` stays the goods total). |
 | Q20 | SMTP account | PHPMailer → Mailpit (127.0.0.1:1025) only. Real SMTP = set `MAIL_*` in `.env` after the decision. |
 | Q21 | Photos | Pixabay stand-ins from `outputs/t922/photos` (seed paths `mock/<name>.jpg`), placeholders otherwise. |
 | – | Third parties | All faked: no SMS, no one-time codes, no payments, no maps. |
