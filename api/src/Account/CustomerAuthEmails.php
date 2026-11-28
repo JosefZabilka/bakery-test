@@ -68,7 +68,7 @@ final class CustomerAuthEmails
 
     private function layout(): EmailLayout
     {
-        return new EmailLayout($this->settings->shop(), $this->webUrl);
+        return new EmailLayout($this->settings->emailShop(), $this->webUrl);
     }
 
     private function footerNote(): string

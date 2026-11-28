@@ -48,7 +48,8 @@ abstract class DatabaseTestCase extends TestCase
         }
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
         RoleSync::run($this->pdo);
-        $this->pdo->exec("INSERT INTO settings (`key`, `value`) VALUES ('shop_name', 'Pekárna U Lípy'), ('address', 'Lipová 12'), ('phone', '+420 601 234 567'), ('web_url', 'https://pekarnaulipy.cz')");
+        $this->pdo->exec("INSERT INTO settings (`key`, `value`) VALUES ('shop_name', 'Pekárna U Lípy'), ('address', 'Lipová 12'), ('phone', '+420 601 234 567'), ('web_url', 'https://pekarnaulipy.cz'),
+            ('shop_name_genitive', 'Pekárny U Lípy'), ('shop_name_locative', 'Pekárně U Lípy')");
 
         $this->clock = new FrozenClock('2026-11-27 10:00:00');
         $this->mailer = new FakeMailer();

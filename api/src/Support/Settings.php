@@ -28,17 +28,28 @@ final class Settings
     public function shop(): array
     {
         return [
-            'shopName' => $this->get('shop_name', 'Pekárna U Lípy'),
+            'shopName' => $this->get('shop_name'),
             // address_street is the registry key; phase 0 installs only have `address`.
             'address' => $this->get('address_street', $this->get('address')),
             'phone' => $this->get('phone'),
-            'webUrl' => $this->get('web_url', 'https://pekarnaulipy.cz'),
+            'webUrl' => $this->get('web_url'),
         ];
     }
 
     /**
-     * Declined shop name for Czech copy ("na webu Pekárny U Lípy", "v Pekárně U Lípy"); a short
-     * one-letter word in the name is bound to the next one with a no-break space.
+     * shop() plus the brand colour, for EmailLayout (kept out of shop(): that one is public JSON).
+     *
+     * @return array{shopName: string, address: string, phone: string, webUrl: string, accent: string}
+     */
+    public function emailShop(): array
+    {
+        return $this->shop() + ['accent' => $this->get('brand_accent')];
+    }
+
+    /**
+     * Declined shop name for Czech copy ("na webu Pekárny U Mostu", "v Pekárně U Mostu"); a short
+     * one-letter word in the name is bound to the next one with a no-break space. Without the
+     * declined forms (Nastavení › Pekárna) the plain name stands in.
      *
      * @return array{genitive: string, locative: string}
      */
@@ -46,9 +57,12 @@ final class Settings
     {
         $bind = static fn(string $s): string => (string) preg_replace('/(?<=^|\s)([AIKOSUVZaikosuvz]) /u', "\$1\u{00A0}", $s);
 
+        $name = $this->get('shop_name');
+        $form = fn(string $key): string => $bind(trim($this->get($key)) !== '' ? $this->get($key) : $name);
+
         return [
-            'genitive' => $bind($this->get('shop_name_genitive', 'Pekárny U Lípy')),
-            'locative' => $bind($this->get('shop_name_locative', 'Pekárně U Lípy')),
+            'genitive' => $form('shop_name_genitive'),
+            'locative' => $form('shop_name_locative'),
         ];
     }
 
