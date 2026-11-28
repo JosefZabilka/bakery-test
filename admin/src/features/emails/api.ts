@@ -7,8 +7,8 @@ export type EmailTemplatesResponse = { templates: EmailTemplate[]; allOptionalOf
 
 const key = ['emails', 'templates'] as const;
 
-export function useEmailTemplates() {
-  return useQuery({ queryKey: key, queryFn: () => api.get<EmailTemplatesResponse>('/admin/email-templates') });
+export function useEmailTemplates(enabled = true) {
+  return useQuery({ queryKey: key, queryFn: () => api.get<EmailTemplatesResponse>('/admin/email-templates'), enabled });
 }
 
 /** Instant save; the cached list is patched right away so the switch never jumps back. */

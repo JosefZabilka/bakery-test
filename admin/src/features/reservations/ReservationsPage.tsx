@@ -39,11 +39,13 @@ export function ReservationsPage() {
   const view: View = (['dnes', 'zitra', 'tyden'] as const).find((v) => v === params.get('den')) ?? 'dnes';
   // Search comes from the top bar (global search) via ?q=.
   const query = params.get('q') ?? '';
+  // ?zakaznik=<id> from the customer detail («Zobrazit všech … objednávek»).
+  const customerId = /^\d+$/.test(params.get('zakaznik') ?? '') ? Number(params.get('zakaznik')) : null;
   const [filter, setFilter] = useState<ReservationStatus | 'all'>('all');
   const today = pragueToday();
   const date = view === 'zitra' ? addDays(today, 1) : today;
-  const range = view === 'tyden' ? 'week' : 'day';
-  const list = useReservations({ date, range, q: query });
+  const range = view === 'tyden' || customerId ? 'week' : 'day';
+  const list = useReservations({ date, range, q: query, customerId });
   const status = useStatusAction();
   const toast = useToast();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export function ReservationsPage() {
   const clearSearch = () => {
     const next = new URLSearchParams(params);
     next.delete('q');
+    next.delete('zakaznik');
     setParams(next, { replace: true });
   };
 
@@ -87,8 +90,10 @@ export function ReservationsPage() {
   const dayName = (d: string) => `${WEEKDAYS_LONG[isoWeekday(d) - 1]} ${shortDate(d).split(' ').slice(1).join(' ')}`;
   const waiting = data ? data.counts.new + data.counts.confirmed : 0;
   const summary = data ? ` · ${data.counts.total} ${plural(data.counts.total, 'rezervace', 'rezervace', 'rezervací')}, ${waiting} čeká na vyzvednutí` : '';
-  const lead =
-    view === 'tyden' ? `Týden ${shortDate(today)} – ${shortDate(addDays(today, 6))}${summary}` : `${view === 'dnes' ? 'Dnes' : 'Zítra'} ${dayName(date)}${summary}`;
+  const customerName = customerId ? data?.reservations[0]?.customer.name : undefined;
+  const lead = customerId
+    ? `Všechny objednávky zákazníka${customerName ? ` ${customerName}` : ''}${data ? ` · ${data.counts.total} ${plural(data.counts.total, 'objednávka', 'objednávky', 'objednávek')}` : ''}`
+    : view === 'tyden' ? `Týden ${shortDate(today)} – ${shortDate(addDays(today, 6))}${summary}` : `${view === 'dnes' ? 'Dnes' : 'Zítra'} ${dayName(date)}${summary}`;
   const updatedAt = list.dataUpdatedAt ? timeFmt.format(new Date(list.dataUpdatedAt)) : '';
   const stale = list.isError && Boolean(data);
 
@@ -110,7 +115,7 @@ export function ReservationsPage() {
       />
       <p className={styles.printTitle}>Rezervace – {view === 'tyden' ? lead.split(' · ')[0] : longDate(date)}</p>
 
-      <Tabs label="Den" idPrefix="rezervace" tabs={VIEWS} value={view} onChange={setView} />
+      {customerId ? null : <Tabs label="Den" idPrefix="rezervace" tabs={VIEWS} value={view} onChange={setView} />}
 
       <div className={styles.filters}>
         <label className={styles.selectWrap}>
@@ -125,7 +130,14 @@ export function ReservationsPage() {
           </select>
           <Icon name="keyboard_arrow_down" className={styles.chevron} />
         </label>
-        {query ? (
+        {customerId ? (
+          <span className={styles.searchChip}>
+            Zákazník č. {customerId}
+            <button type="button" onClick={clearSearch} aria-label="Zobrazit všechny rezervace">
+              <Icon name="close" size={16} />
+            </button>
+          </span>
+        ) : query ? (
           <span className={styles.searchChip}>
             Hledáte „{query}“
             <button type="button" onClick={clearSearch} aria-label="Zrušit hledání">
@@ -162,12 +174,14 @@ export function ReservationsPage() {
         </div>
       ) : null}
 
-      <div id="rezervace-panel" role="tabpanel" aria-labelledby={`rezervace-tab-${view}`} className={stale ? styles.stale : undefined}>
+      <div id="rezervace-panel" role={customerId ? undefined : 'tabpanel'} aria-labelledby={customerId ? undefined : `rezervace-tab-${view}`} className={stale ? styles.stale : undefined}>
         {list.isPending ? (
           <TableSkeleton />
         ) : !data ? null : data.reservations.length === 0 ? (
           <div className={styles.tableWrap}>
-            {query ? (
+            {customerId ? (
+              <EmptyState icon="receipt_long" title="Zákazník zatím nemá žádné objednávky" />
+            ) : query ? (
               <EmptyState icon="search" title={`Nic jsme nenašli pro „${query}“`} action={<Button variant="secondary" icon="close" onClick={clearSearch}>Zrušit hledání</Button>}>
                 Hledá se v čísle rezervace, jménu, telefonu a e-mailu.
               </EmptyState>

@@ -28,10 +28,10 @@ export type EmailLog = {
 };
 
 export const MESSAGE_STATUS: Record<MessageStatus, { label: string; tone: Tone }> = {
-  queued: { label: 'Ve frontě', tone: 'info' },
+  queued: { label: 'Čeká', tone: 'warning' },
   sent: { label: 'Odesláno', tone: 'success' },
   simulated: { label: 'Simulace', tone: 'neutral' },
-  failed: { label: 'Chyba', tone: 'danger' },
+  failed: { label: 'Nedoručeno', tone: 'danger' },
   cancelled: { label: 'Zrušeno', tone: 'neutral' },
 };
 

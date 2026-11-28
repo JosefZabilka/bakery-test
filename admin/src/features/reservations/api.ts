@@ -8,16 +8,17 @@ export const STATUS_LABEL: Record<ReservationStatus, string> = { new: 'Nová', c
 export const STATUS_TONE: Record<ReservationStatus, Tone> = { new: 'warning', confirmed: 'neutral', picked_up: 'neutral', cancelled: 'danger' };
 export const CHANNEL_LABEL = { web: 'Web', phone: 'Telefon' } as const;
 
-export type ListParams = { date: string; range: 'day' | 'week'; q: string };
+export type ListParams = { date: string; range: 'day' | 'week'; q: string; customerId?: number | null };
 
 /** Refresh every 30 s so web reservations show up without reloading (R01). */
 export const LIST_REFRESH_MS = 30_000;
 
-export function useReservations({ date, range, q }: ListParams) {
-  const params = new URLSearchParams({ date, range });
-  if (q.trim()) params.set('q', q.trim());
+export function useReservations({ date, range, q, customerId = null }: ListParams) {
+  // «Zobrazit všechny» from Zákazníci: every order of one customer instead of a day/week.
+  const params = customerId ? new URLSearchParams({ customer_id: String(customerId) }) : new URLSearchParams({ date, range });
+  if (!customerId && q.trim()) params.set('q', q.trim());
   return useQuery({
-    queryKey: ['reservations', 'list', date, range, q.trim()],
+    queryKey: customerId ? ['reservations', 'list', 'customer', customerId] : ['reservations', 'list', date, range, q.trim()],
     queryFn: () => api.get<ReservationList>(`/admin/reservations?${params.toString()}`),
     placeholderData: keepPreviousData,
     refetchInterval: LIST_REFRESH_MS,

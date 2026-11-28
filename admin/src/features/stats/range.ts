@@ -10,6 +10,24 @@ export const PRESETS: { id: Preset; label: string }[] = [
   { id: 'custom', label: 'Vlastní období' },
 ];
 
+/** S01: «Tento měsíc» is the default tab. */
+export const DEFAULT_PRESET: Exclude<Preset, 'custom'> = 'month';
+
+/** Quick picks of the S02 popover; the ones that match a tab select that tab, the rest are a custom range. */
+export function quickRanges(today: string): { id: string; label: string; from: string; to: string; preset: Preset }[] {
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const lastMonthEnd = addDays(monthStart, -1);
+  return [
+    { id: 'today', label: 'Dnes', from: today, to: today, preset: 'custom' },
+    { id: 'yesterday', label: 'Včera', from: addDays(today, -1), to: addDays(today, -1), preset: 'custom' },
+    { id: '7', label: 'Posledních 7 dní', ...presetRange('7', today), preset: '7' },
+    { id: '30', label: 'Posledních 30 dní', ...presetRange('30', today), preset: '30' },
+    { id: 'month', label: 'Tento měsíc', ...presetRange('month', today), preset: 'month' },
+    { id: 'last-month', label: 'Minulý měsíc', from: `${lastMonthEnd.slice(0, 7)}-01`, to: lastMonthEnd, preset: 'custom' },
+    { id: 'year', label: 'Tento rok', ...presetRange('year', today), preset: 'year' },
+  ];
+}
+
 /** Range of a preset ending today (inclusive), Prague dates. */
 export function presetRange(preset: Exclude<Preset, 'custom'>, today: string): { from: string; to: string } {
   if (preset === '7') return { from: addDays(today, -6), to: today };
@@ -30,8 +48,8 @@ export function daysBetween(from: string, to: string): number {
  * same view. Unknown or broken values fall back to the 30-day default.
  */
 export function readFilters(search: URLSearchParams, today: string): { preset: Preset; filters: StatsFilters } {
-  const raw = search.get('obdobi') ?? '30';
-  const preset: Preset = PRESETS.some((p) => p.id === raw) ? (raw as Preset) : '30';
+  const raw = search.get('obdobi') ?? DEFAULT_PRESET;
+  const preset: Preset = PRESETS.some((p) => p.id === raw) ? (raw as Preset) : DEFAULT_PRESET;
   const fulfilment = (['pickup', 'delivery'].includes(search.get('zpusob') ?? '') ? search.get('zpusob') : 'all') as Fulfilment;
   const category = search.get('kategorie') ?? '';
   if (preset === 'custom') {
@@ -40,14 +58,14 @@ export function readFilters(search: URLSearchParams, today: string): { preset: P
     if (DATE_RE.test(from) && DATE_RE.test(to) && from <= to && daysBetween(from, to) <= MAX_DAYS) {
       return { preset, filters: { from, to, fulfilment, category } };
     }
-    return { preset: '30', filters: { ...presetRange('30', today), fulfilment, category } };
+    return { preset: DEFAULT_PRESET, filters: { ...presetRange(DEFAULT_PRESET, today), fulfilment, category } };
   }
   return { preset, filters: { ...presetRange(preset, today), fulfilment, category } };
 }
 
 export function writeFilters(preset: Preset, f: StatsFilters): URLSearchParams {
   const p = new URLSearchParams();
-  if (preset !== '30') p.set('obdobi', preset);
+  if (preset !== DEFAULT_PRESET) p.set('obdobi', preset);
   if (preset === 'custom') {
     p.set('od', f.from);
     p.set('do', f.to);
