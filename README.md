@@ -114,6 +114,36 @@ own reservations (`/me/reservations`, incl. phone orders with the same e-mail), 
 deadline, "Objednat znovu" and favourites. Blocked/closed accounts can't log in or reserve on the web.
 Details: [`api/docs/phase3-api.md`](api/docs/phase3-api.md). Existing DB: `make migrate`.
 
+## Phase 3 e-mails
+
+All customer e-mails go into `email_outbox` inside the transaction of the change; `make worker` sends them with
+PHPMailer to Mailpit (http://localhost:8025), nothing leaves the machine. v6 layout, Czech, light mode only
+(`color-scheme: light only`); logo and photos come from `web/public/email/` under `WEB_URL`.
+
+| E-mail | When | Link |
+|---|---|---|
+| E01 Ověřte svůj e-mail | sign-up (welcome + photo), «Poslat znovu» (short) | `WEB_URL/ucet/overeni-emailu#token=…`, 24 h |
+| E06 Nové heslo k účtu | «Zapomenuté heslo» | `WEB_URL/ucet/nove-heslo#token=…`, 60 min, single use |
+| E02 / E07 | reservation made / changed (web, profile, staff) | «Zobrazit / Zrušit objednávku» = signed link `/o/{n}?t=…` for guests **and** account holders (T-963: no sign-in needed; the page offers the account) |
+| E07b | cancelled by the customer (link or profile) or the shop | «Objednat znovu» → `/nabidka` |
+| E08 Děkujeme | staff «Vydat» | «Objednat znovu» → `/nabidka` |
+
+E08 is optional: setting `email_e08_enabled` (on; the admin toggle comes in phase 4). It waits until «Vydat» can no
+longer be undone (`E08_DELAY_MINUTES`, default 15); an undo withdraws it (`email_outbox.status = cancelled`). A
+seasonal paragraph + photo come from the settings `email_e08_promo`, `email_e08_promo_image` (file in
+`web/public/email/`) and `email_e08_promo_alt`; empty = left out. Declined shop name for the copy:
+`shop_name_genitive`, `shop_name_locative`.
+
+### Demo of phase 3
+
+1. `make migrate` (adds `email_outbox.ref`), services running (db, mailpit, api, worker, web, admin).
+2. For an instant E08 put `E08_DELAY_MINUTES=0` into `api/.env` (restart the API).
+3. On the website (http://localhost:5180): «Registrace» → E01; «Zapomenuté heslo» → E06; reserve while signed in → E02;
+   in «Můj účet» change the order → E07, cancel it → E07b. In the admin (http://localhost:5181/admin) «Vydat» on
+   a reservation with an e-mail → E08 (undo within 15 min withdraws it).
+4. Or all at once from the shell: `OWNER_EMAIL=… OWNER_PASSWORD=… scripts/demo-phase3.sh` (owner login from
+   `api/.env`); it prints the Mailpit subjects. Its accounts are `demo-…@example.cz`.
+
 ## Phase 1 website (`web/`)
 
 Guest reservation for pickup, light mode only (Figma frames W-M03–W-M16, W-D03–W-D05, WA-M16, G-M/G-D 01–10,

@@ -3,8 +3,8 @@
 All paths under `/api/v1`. Errors, CSRF and the reservation rules as in [`phase1-api.md`](phase1-api.md): every
 POST/PATCH needs the `bakery_csrf` cookie echoed in `X-CSRF-Token` and an allowed `Origin`. Errors are
 `{error: {code, message, fields?}}`; Czech `message`s are meant to be shown. Times are ISO 8601 with the Prague
-offset. Not in this part: web UI, final E01/E06/E08 copy (the e-mails go out in the v6 layout with short copy),
-codes/SMS (none anywhere).
+offset. Codes/SMS: none anywhere. The e-mails (E01, E06, E08 and the links in E02/E07/E07b) are described in the
+README, "Phase 3 e-mails".
 
 ## Session
 

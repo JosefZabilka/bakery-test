@@ -53,7 +53,7 @@ the server; the clients only display it.
 | GET | `/admin/reservations/{id}` | reservations.view | + `history[]` {action, from, to, actor `staff\|customer\|system`, staffName, at}, `cancelState`, `cancelUntil`, `cancelSource` |
 | POST | `/admin/reservations` | reservations.manage | phone order: `{date, windowId, items, customer: {name, phone?, email?}, note?, allowWindowOverbook?}` → 201, status `confirmed`. Same 409s as the web. |
 | PATCH | `/admin/reservations/{id}` | reservations.manage | any of `items`, `date`, `windowId`, `note`, `customer`, `allowWindowOverbook`; 409 `not_editable` for picked up/cancelled |
-| POST | `/admin/reservations/{id}/confirm` · `/hand-over` · `/cancel` `{reason?}` · `/restore` · `/undo` | reservations.manage | undo reverts the last confirm / hand-over / cancel within 15 min (409 `nothing_to_undo`); restore needs the pieces still free (409 `stock_unavailable`) |
+| POST | `/admin/reservations/{id}/confirm` · `/hand-over` · `/cancel` `{reason?}` · `/restore` · `/undo` | reservations.manage | undo reverts the last confirm / hand-over / cancel within 15 min (409 `nothing_to_undo`); hand-over queues E08 (phase 3), held back for those 15 min and withdrawn by the undo; restore needs the pieces still free (409 `stock_unavailable`) |
 | GET | `/admin/customers/lookup?phone=\|email=` | reservations.view | known customers for prefill |
 | GET | `/admin/production?date=` | production.view | default tomorrow; `products[]` {productId, name, category, reserved, estimate, total, orders[]}, `totals` |
 | PUT | `/admin/production/{date}/estimates` | production.manage | `{items: [{productId, qty}]}`, qty 0 removes |
