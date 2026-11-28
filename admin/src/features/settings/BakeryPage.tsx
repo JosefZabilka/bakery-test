@@ -165,7 +165,7 @@ function BakeryForm({ saved }: { saved: GroupResponse<BakeryValues> }) {
         </div>
 
         <div className={styles.column}>
-          <Card title="Kde se údaje ukazují">
+          <Card className={styles.phoneCard} title="Kde se údaje ukazují">
             <ul className={styles.whereList}>
               <WhereRow icon="language" title="Web" text="Záhlaví, patička, Kontakt, obchodní podmínky" />
               <WhereRow icon="mail" title="E-maily" text="Hlavička, patička, odesílatel" />
@@ -198,7 +198,7 @@ function OpeningHoursCard() {
   const hours = useOpeningHours();
   if (!hours.data) return null;
   return (
-    <Card title="Otevírací doba">
+    <Card className={styles.phoneCard} title="Otevírací doba">
       <dl className={styles.hours}>
         {openingRows(hours.data).map((r) => (
           <div key={r.days} className={styles.hoursRow}>

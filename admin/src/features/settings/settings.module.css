@@ -42,11 +42,11 @@
 .markRow { display: flex; align-items: center; gap: 12px; }
 .mark { width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0; }
 .swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
-.swatch { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 2px solid transparent; border-radius: 16px; color: var(--text-inverse); cursor: pointer; box-shadow: inset 0 0 0 2px var(--bg-surface); }
-.swatch[aria-pressed='true'], .previewDot[data-ring='true'] { border-color: var(--text-primary); }
+.swatch { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 2px solid transparent; border-radius: 16px; color: var(--text-inverse); cursor: pointer; }
+.swatch[aria-pressed='true'], .previewDot[data-ring='true'] { border-color: var(--text-primary); box-shadow: inset 0 0 0 2px var(--bg-surface); }
 .swatch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .divider { width: 1px; height: 24px; background: var(--border-default); }
-.previewDot { width: 32px; height: 32px; border: 2px solid transparent; border-radius: 16px; box-shadow: inset 0 0 0 2px var(--bg-surface); flex-shrink: 0; }
+.previewDot { width: 32px; height: 32px; border: 2px solid transparent; border-radius: 16px; flex-shrink: 0; }
 .hex { width: 120px; }
 .hex > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .photoRow { display: flex; gap: 16px; align-items: flex-start; }

@@ -234,7 +234,7 @@ function AppearanceForm({ saved, shopName }: { saved: GroupResponse<AppearanceVa
         </div>
 
         <div className={styles.column}>
-          <Card title={<CardTitle title="Náhled" sub="Takhle uvidí barvu a logo zákazník." />}>
+          <Card className={styles.phoneCard} title={<CardTitle title="Náhled" sub="Takhle uvidí barvu a logo zákazník." />}>
             <div className={styles.mini}>
               <span className={styles.miniLabel}>Web</span>
               <BrandMark logo={logo} name={shopName} />
