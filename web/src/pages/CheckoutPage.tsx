@@ -426,3 +426,11 @@ function DesktopCheckout() {
     </form>
   );
 }
+
+export function PickupRoute() {
+  return <CheckoutPage step="pickup" />;
+}
+
+export function ContactRoute() {
+  return <CheckoutPage step="contact" />;
+}

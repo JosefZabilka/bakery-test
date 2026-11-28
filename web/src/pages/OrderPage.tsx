@@ -130,10 +130,6 @@ function OrderDetail({ reservation: r, shop, token, number, openCancel }: { rese
         <div className={styles.left}>
           <OrderFacts reservation={r} shop={shop} />
           <OrderItems reservation={r} />
-          <p className={styles.note}>
-            <Icon name="info" size={20} />
-            Stránku otevřete jen odkazem z e-mailu, přihlášení nepotřebujete. Odkaz nikomu neposílejte: kdo ho má, může objednávku zrušit.
-          </p>
         </div>
         <div className={styles.right} ref={panelRef}>
           <CancelPanel
@@ -149,6 +145,10 @@ function OrderDetail({ reservation: r, shop, token, number, openCancel }: { rese
           />
           {shop ? <CancelTerms phone={shop.phone} phoneHref={shop.phoneHref} /> : null}
         </div>
+        <p className={styles.note}>
+          <Icon name="info" size={20} />
+          Stránku otevřete jen odkazem z e-mailu, přihlášení nepotřebujete. Odkaz nikomu neposílejte: kdo ho má, může objednávku zrušit.
+        </p>
       </div>
       <CancelDialog open={dialog} reservation={r} address={shop?.address ?? ''} busy={busy} onConfirm={() => void confirm()} onClose={() => setDialog(false)} />
     </div>

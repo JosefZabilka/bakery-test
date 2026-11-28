@@ -12,3 +12,5 @@
 .menuCta { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 24px; border-radius: var(--radius); background: var(--accent-crust); color: var(--text-on-primary); font: 600 16px/24px var(--font-sans); text-decoration: none; }
 .menuInfo { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .menuInfo a { color: inherit; }
+.desktopOnly { display: none; }
+@media (min-width: 1024px) { .desktopOnly { display: block; } }

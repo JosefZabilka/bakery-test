@@ -12,6 +12,7 @@ import { bakingDaysLabel } from '../lib/bakingDays';
 import { dayAcc, dayShort, onDay } from '../lib/czechDays';
 import { formatCzk, formatDay, formatPieces, formatTime } from '../lib/format';
 import { photoProps } from '../lib/photo';
+import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -93,6 +94,7 @@ export function OfferPage() {
   const loadError = (days.isError && !days.data) || (products.isError && !products.data);
   const deadlineLead = day ? `Na ${dayAcc(day.date)} objednáte do ${dayShort(day.orderDeadline.slice(0, 10))} ${formatTime(day.orderDeadline.slice(11, 16))}.` : null;
   const pieces = cartPieces(state);
+  const desktop = useMediaQuery(DESKTOP);
 
   return (
     <div className={styles.layout}>
@@ -226,9 +228,11 @@ export function OfferPage() {
         )}
       </div>
 
-      <aside className={styles.sidebar} aria-label="Košík" id="kosik">
-        <CartSidebar day={day ?? null} shop={shop ?? null} productsById={new Map((products.data?.products ?? []).map((p) => [p.id, p]))} />
-      </aside>
+      {desktop ? (
+        <aside className={styles.sidebar} aria-label="Košík" id="kosik">
+          <CartSidebar day={day ?? null} shop={shop ?? null} productsById={new Map((products.data?.products ?? []).map((p) => [p.id, p]))} />
+        </aside>
+      ) : null}
 
       {pieces > 0 ? (
         <Link to="/kosik" className={styles.cartBar} aria-label={`Do košíku: ${formatPieces(pieces)}, ${formatCzk(cartTotal(state))}`}>

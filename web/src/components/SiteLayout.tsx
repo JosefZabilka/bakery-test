@@ -93,6 +93,8 @@ export function SiteLayout() {
       <main id="obsah" tabIndex={-1} className={styles.main}>
         <Outlet />
       </main>
+      {/* No footer on the mobile checkout steps (W-M07–W-M15). */}
+      <div className={['/kosik', '/vyzvednuti', '/kontakt'].includes(pathname) ? styles.desktopOnly : undefined}>
       <Footer
         address={shop?.address ?? ''}
         phone={shop?.phone ?? ''}
@@ -105,6 +107,7 @@ export function SiteLayout() {
           { href: '/ochrana-osobnich-udaju', label: 'Ochrana osobních údajů' },
         ]}
       />
+      </div>
     </div>
   );
 }

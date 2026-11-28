@@ -33,7 +33,7 @@ export const contactDraft = {
   clearNote: () => write(CONTACT, { ...contactDraft.get(), note: '' }),
 };
 
-export type LastOrder = { reservation: Reservation; email: string };
+export type LastOrder = { reservation: Reservation; email: string; cartCleared?: boolean };
 
 export const lastOrder = {
   get: () => read<LastOrder>(ORDER),

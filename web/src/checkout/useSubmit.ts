@@ -41,14 +41,15 @@ export function useSubmitReservation() {
     };
     try {
       const { reservation } = await createReservation(body, idempotencyKeyFor(body));
-      lastOrder.set({ reservation, email: body.customer.email });
+      lastOrder.set({ reservation, email: body.customer.email, cartCleared: false });
       forgetIdempotencyKey();
       contactDraft.clearNote();
-      cart.clear();
+      // The confirmation page empties the cart once it is on screen: emptying it here re-renders the
+      // checkout synchronously (redirect to /kosik) while the router still navigates in a transition.
+      void navigate('/potvrzeni', { replace: true });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['windows'] });
       void queryClient.invalidateQueries({ queryKey: ['days'] });
-      navigate('/potvrzeni');
     } catch (e) {
       if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) {
         setProblem({ kind: 'network' });

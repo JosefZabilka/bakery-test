@@ -25,7 +25,10 @@
 @media (min-width: 1024px) {
   .page { gap: 32px; padding: 48px var(--page-margin) 96px; }
   .h1 { font: 600 40px/44px var(--font-serif); }
-  .columns { display: grid; grid-template-columns: minmax(0, 816px) 416px; gap: 48px; align-items: start; }
+  .columns { display: grid; grid-template-columns: minmax(0, 816px) 416px; grid-template-areas: 'left right' 'note right'; gap: 32px 48px; align-items: start; }
+  .left { grid-area: left; }
+  .right { grid-area: right; }
+  .note { grid-area: note; }
   .left { gap: 32px; }
   .problem { padding: 96px var(--page-margin) 120px; }
   .lead { font: 400 18px/27px var(--font-sans); }

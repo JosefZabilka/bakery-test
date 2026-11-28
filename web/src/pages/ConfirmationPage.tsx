@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { useSettings } from '../api/queries';
+import { cart } from '../cart/cart';
 import { lastOrder } from '../checkout/session';
 import { CancelDeadline } from '../components/CancelDeadline';
 import { OrderFacts, OrderItems } from '../components/OrderBlocks';
@@ -25,6 +26,12 @@ export function ConfirmationPage() {
   const headRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     headRef.current?.focus();
+    // The order is in: empty the cart once (a reload must not clear a new cart).
+    const o = lastOrder.get();
+    if (o && !o.cartCleared) {
+      cart.clear();
+      lastOrder.set({ ...o, cartCleared: true });
+    }
   }, []);
 
   if (!order || !r) {
