@@ -120,7 +120,7 @@ final class SettingsService
             foreach ($changes as $key => $value) {
                 $def = SettingsSchema::get($key);
                 \assert($def !== null);
-                $old = $this->settings->get($key);
+                $old = $this->current($key);
                 $isSecret = $def['type'] === 'secret';
                 if (!$isSecret && $old === $value) {
                     continue;
@@ -146,13 +146,13 @@ final class SettingsService
      */
     public function brand(): array
     {
-        $get = fn(string $key): string => $this->settings->get($key);
+        $get = fn(string $key): string => $this->current($key);
         $media = fn(string $key): ?array => $get($key) === '' ? null : ['url' => $this->media->url($get($key))];
 
         return [
             'name' => $get('shop_name'),
             'aboutShort' => $get('about_short'),
-            'address' => ['street' => $this->settings->get('address_street', $this->settings->get('address')), 'city' => $get('address_city'), 'zip' => $get('address_zip')],
+            'address' => ['street' => $get('address_street'), 'city' => $get('address_city'), 'zip' => $get('address_zip')],
             'phone' => $get('phone'),
             'contactEmail' => $get('contact_email'),
             'legal' => ['operator' => $get('legal_operator'), 'ico' => $get('legal_ico'), 'dic' => $get('legal_dic'), 'address' => $get('legal_address')],
@@ -195,7 +195,7 @@ final class SettingsService
     /** @param Def $def */
     private function value(string $key, array $def): mixed
     {
-        $raw = $this->settings->get($key);
+        $raw = $this->current($key);
 
         return match ($def['type']) {
             'secret' => ['set' => $raw !== '', 'readable' => $raw === '' || $this->secrets->decrypt($raw) !== null],
@@ -204,6 +204,14 @@ final class SettingsService
             'media' => $raw === '' ? null : ['path' => $raw, 'url' => $this->media->url($raw)],
             default => $raw,
         };
+    }
+
+    /** Stored value, else the phase 0 key's, else the registry default. */
+    public function current(string $key): string
+    {
+        $legacy = SettingsSchema::LEGACY[$key] ?? null;
+
+        return $legacy === null ? $this->settings->get($key) : $this->settings->get($key, $this->settings->get($legacy));
     }
 
     /** @return list<string> */

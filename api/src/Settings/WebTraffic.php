@@ -45,10 +45,9 @@ final class WebTraffic
 
         return [
             'mode' => $mode,
-            // shipped = the bundled web on this install's own domain: nothing to connect.
+            // shipped = the bundled web on this install's own domain: nothing to connect unless keys exist.
             'state' => match (true) {
-                $mode === 'shipped' => 'not_needed',
-                $activeKeys === 0 || SettingsService::list($this->settings->get('allowed_origins')) === [] => 'not_set_up',
+                $activeKeys === 0 || SettingsService::list($this->settings->get('allowed_origins')) === [] => $mode === 'shipped' ? 'not_needed' : 'not_set_up',
                 $last === false => 'waiting',
                 default => 'connected',
             },

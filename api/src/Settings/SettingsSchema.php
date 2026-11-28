@@ -18,6 +18,9 @@ final class SettingsSchema
 {
     public const GROUPS = ['bakery', 'appearance', 'email', 'web'];
 
+    /** Phase 0 key read when the registry key isn't stored yet (installs migrated before the seed). */
+    public const LEGACY = ['address_street' => 'address', 'mail_from_email' => 'sender_email', 'mail_from_name' => 'sender_name'];
+
     /** @return array<string, Def> */
     public static function all(): array
     {
