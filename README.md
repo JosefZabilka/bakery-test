@@ -172,12 +172,59 @@ two batches too), and the shared workshop device signs in with its 4-digit PIN a
 Připraveno k vyzvednutí goes through the outbox, held 2 minutes for the undo. Details:
 [`api/docs/phase5-api.md`](api/docs/phase5-api.md). Existing DB: `make migrate`, then
 `cd api && vendor/bin/phinx seed:run -s A8DemoProductionSeeder` (demo PIN `2580` if none is set, free baker names,
-a large order split into two parts). The website keeps showing «Potvrzená» for orders being baked (`stage` in the API);
-admin and workshop screens come next.
+a large order split into two parts). The website reads `stage` since phase 5b (below).
 
 Try it: den services `api-t1060` (:8260) + `mail-worker-t1060` + `mailpit`, then
 `API=http://127.0.0.1:8260 OWNER_EMAIL=… OWNER_PASSWORD=… bash outputs/t1060/smoke.sh` (owner sets PIN 2580, the device
 packs the seeded large order twice, E04 lands in Mailpit http://localhost:8025 after ~2 min).
+
+## Phase 5 admin and website stage (5b)
+
+Admin (`admin/src/features/production`, `features/reservations`):
+- **Výroba** (P01–P05): per product Rezervace + Velké obj. + Do prodejny = Celkem upéct, Upečeno x / y with a bar and
+  a status badge, four metric cards (Celkem upéct, Upečeno, Zbývá with the nearest due time, Velké objednávky). A row
+  expands into one line per large-order part, one summed line for the regular reservations and the shop estimate.
+  Ticks: the product checkbox bakes everything open (packed items stay Zabaleno), each line ticks on its own, every
+  tick has «Vrátit». The estimate is edited per day in its line (empty = 4-week average, «Vrátit průměr»).
+  Print = A4 with the large-order parts and a pen box.
+- **Režim pro dílnu** (P02, `/vyroba/dilna`): full screen for a tablet, rows per part / pickup window, due-time
+  buttons, «Peče: …», Upečeno → Zabaleno, toast with Vrátit.
+- **Rezervace**: statuses Ve výrobě / Připravená / Nevyzvednutá (filters, counts, muted rows), «Velká» badge,
+  «400 ks · 6 položek · části 1/3» or «nerozděleno», «3 z 6 hotovo», tab «Velké objednávky N» (today + 7 days),
+  row menu: Vydat (Ve výrobě), Označit jako připravenou, Nevyzvednuto (after the window), Vrátit stav / Obnovit.
+- **Detail**: normal orders get «Označit jako připravenou» and «Nevyzvednuto» (with «Označil(a) … · zákazníkovi se nic
+  neposílá»). Large (or split) orders open as V01: progress card, part cards (Část je hotová / Vrátit do výroby,
+  item checkbox = Zabaleno, «Označit: Upečeno/Zabaleno», who and when), conflict «Mezitím se změnil počet na N ks» +
+  «Označit znovu», V02 success alert + Vydat, V03 offline queue (ticks wait in the browser, «Čeká na odeslání»,
+  «Zkusit odeslat», sent on reconnect), V04 info band, V05 skeleton, «Tisk výrobního listu» (A4 per part).
+- **Rozdělit na části** (V06 side panel): parts with name / due time / baker, every item to one part, «Rozdělit
+  množství» splits one line into batches (sum check), validation as listed in the spec, «Zrušit rozdělení».
+
+API additions for it (`api/docs/phase5-api.md`): `PUT /admin/production/{date}/estimates/{productId}/baked`, `qty: null`
+= back to the average (0 is a real value now), `GET /admin/production/bakers`, list rows `parts {total, done}`;
+migration `20261128000008` (`make migrate`).
+
+Website: order badges read `stage` – «Pečeme» while baking, «Připravená k vyzvednutí» when packed (guest order page,
+profile cards, order detail); an API without `stage` still shows «Přijatá».
+
+### Demo of phase 5
+
+1. Services: `make db mailpit api worker admin web` (den: `db`, `mailpit`, `api-t1063` :8263, `mail-worker-t1063`,
+   `admin-t1063` → http://localhost:5263/admin, `web-t1063` → http://localhost:5363). `make migrate` once.
+2. Make a large order: on the web reserve ≥ 20 ks (or as the owner: Nová rezervace, e.g. 40 Kaiserka + 20 croissants +
+   12 koláčů) for the next open day.
+3. **Rezervace › Velké objednávky**: it shows «Velká» and «nerozděleno». Open it (V04) → **Rozdělit na části**: name two
+   parts, set times, move items, «Rozdělit množství» on one line → Uložit části.
+4. In V01 click «Označit: Upečeno», tick a checkbox (Zabaleno), «Část je hotová». Turn the network off in the browser's
+   dev tools and tick again: «Jste offline · Čeká 1 změna»; turn it on → «Zkusit odeslat». When everything is packed
+   the order is **Připravená** (V02) and E04 lands in Mailpit (http://localhost:8025) after 2 minutes.
+5. **Výroba** for that day: expand a product, type a shop estimate (Enter), tick the product, «Tisk». **Režim pro
+   dílnu**: pick «Peče: …», Upečeno → Zabaleno, switch the due-time buttons.
+6. A normal order: **Označit jako připravenou** → «Vrátit». A today's order whose window is over: **Nevyzvednuto**.
+7. Web: open the order's link from its e-mail (or the profile) → «Pečeme» / «Připravená k vyzvednutí».
+
+Live E2E: `OWNER_PASSWORD=… LARGE=<n> SMALL=<n> LARGE_URL=<order link> node outputs/t1063/e2e.mjs` (headless Chrome
+:9463, fresh orders; `outputs/t1063/cleanup.sql` removes them). Shots in `outputs/t1063/shots`.
 
 ## Settings layer (goal #32, `api/`)
 
