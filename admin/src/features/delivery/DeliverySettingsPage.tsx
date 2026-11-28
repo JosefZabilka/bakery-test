@@ -607,13 +607,16 @@ type SlotsProps = { form: DeliveryForm; errors: Record<string, string>; setForm:
 
 /** «Časy doručení» (proposal of T-1069 01 §4): 1-hour slots per weekday with a capacity. */
 function SlotsCard({ form, errors, setForm, setSlot }: SlotsProps) {
-  const slots = [...form.slots].sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start));
+  // One day at a time (same day chips as Časy vyzvednutí); a chip with an error is marked.
+  const [day, setDay] = useState<number>(() => form.slots.map((s) => s.weekday).sort()[0] ?? 2);
+  const slots = form.slots.filter((s) => s.weekday === day).sort((a, b) => a.start.localeCompare(b.start));
+  const dayHasError = (d: number) => form.slots.some((s) => s.weekday === d && errors[`slot:${s.key}`]);
   const add = () =>
     setForm((f) => {
-      const last = [...f.slots].sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start)).at(-1);
+      const last = f.slots.filter((s) => s.weekday === day).sort((a, b) => a.start.localeCompare(b.start)).at(-1);
       const start = last && last.end < '21:00' ? last.end : '09:00';
       const end = `${String(Number(start.slice(0, 2)) + 1).padStart(2, '0')}:00`;
-      return { ...f, slots: [...f.slots, { key: rowKey(), weekday: last?.weekday ?? 2, start, end, capacity: last?.capacity ?? '2' }] };
+      return { ...f, slots: [...f.slots, { key: rowKey(), weekday: day, start, end, capacity: last?.capacity ?? '2' }] };
     });
   const timeOpts = (v: string) => [...new Set([...SLOT_TIMES, v])].sort().map((t) => ({ value: t, label: t.replace(/^0/, '') }));
   return (
@@ -626,15 +629,26 @@ function SlotsCard({ form, errors, setForm, setSlot }: SlotsProps) {
         </Button>
       }
     >
+      <div className={styles.dayPicker} role="group" aria-label="Den">
+        {[1, 2, 3, 4, 5, 6, 7].map((d) => {
+          const n = form.slots.filter((s) => s.weekday === d).length;
+          return (
+            <button key={d} type="button" aria-pressed={d === day} className={`${styles.dayChip} ${dayHasError(d) ? styles.dayChipError : ''}`} onClick={() => setDay(d)} aria-label={`${WEEKDAY_TITLES[d]}: ${n} ${plural(n, 'čas', 'časy', 'časů')}${dayHasError(d) ? ' (chyba)' : ''}`}>
+              {WEEKDAY_SHORT_TITLES[d]}
+              <span className={styles.dayCount}>{n}</span>
+              {dayHasError(d) ? <Icon name="error" size={16} /> : null}
+            </button>
+          );
+        })}
+      </div>
       {slots.length === 0 ? (
-        <p className={`${styles.padded} t-muted`}>Žádné časy doručení. Bez nich web doručení nenabídne.</p>
+        <p className={`${styles.padded} t-muted`}>{form.slots.length === 0 ? 'Žádné časy doručení. Bez nich web doručení nenabídne.' : `${WEEKDAY_TITLES[day]}: nedoručujeme.`}</p>
       ) : (
         <div className={styles.tableScroll}>
           <table className={styles.table}>
-            <caption className="visually-hidden">Časy doručení</caption>
+            <caption className="visually-hidden">Časy doručení – {WEEKDAY_TITLES[day]}</caption>
             <thead>
               <tr>
-                <th scope="col">Den</th>
                 <th scope="col">Od</th>
                 <th scope="col">Do</th>
                 <th scope="col">Kapacita</th>
@@ -650,16 +664,7 @@ function SlotsCard({ form, errors, setForm, setSlot }: SlotsProps) {
                 return (
                   <tr key={s.key} className={err ? styles.withError : undefined}>
                     <td>
-                      <Select
-                        label={`${label}: den`}
-                        className={styles.cell}
-                        value={String(s.weekday)}
-                        onChange={(e) => setSlot(s.key, { weekday: Number(e.target.value) })}
-                        options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: WEEKDAY_SHORT_TITLES[d] ?? '' }))}
-                      />
-                    </td>
-                    <td>
-                      <Select label={`${label}: od`} className={styles.cell} value={s.start} aria-invalid={err ? true : undefined} onChange={(e) => setSlot(s.key, { start: e.target.value })} options={timeOpts(s.start)} />
+                      <Select label={`${label}: od`} className={styles.cell} value={s.start} onChange={(e) => setSlot(s.key, { start: e.target.value })} options={timeOpts(s.start)} />
                     </td>
                     <td>
                       <Select label={`${label}: do`} className={styles.cell} value={s.end} onChange={(e) => setSlot(s.key, { end: e.target.value })} options={timeOpts(s.end)} />

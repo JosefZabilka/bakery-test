@@ -82,14 +82,22 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     // Tento týden.
     const week = screen.getByRole('heading', { name: 'Tento týden' }).closest('section') as HTMLElement;
     expect(within(week).getByText('1 (mimo oblast)')).toBeInTheDocument();
-    // Slots and area lists.
-    expect(screen.getAllByRole('row').length).toBeGreaterThan(7);
+    // Slots one day at a time (day chips), and the area list.
+    expect(screen.getByRole('button', { name: 'Úterý: 1 čas' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Sobota: 1 čas' }));
+    expect(screen.getByLabelText('Sobota 8:00–9:00: od')).toHaveValue('08:00');
+    await userEvent.click(screen.getByRole('button', { name: 'Pondělí: 0 časů' }));
+    expect(screen.getByText('Pondělí: nedoručujeme.')).toBeInTheDocument();
     expect(screen.getByText('mimo okruh')).toBeInTheDocument();
     // Disabled save does nothing.
     const save = screen.getAllByRole('button', { name: 'Uložit změny' })[0] as HTMLElement;
     expect(save).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(save);
     expect(writes(calls, '/admin/settings/delivery')).toHaveLength(0);
+    // A new slot goes to the shown day and makes the form dirty.
+    await userEvent.click(screen.getByRole('button', { name: 'Přidat čas' }));
+    expect(screen.getByLabelText('Pondělí 9:00–10:00: od')).toHaveValue('09:00');
+    expect(save).not.toHaveAttribute('aria-disabled');
   });
 
   it('validates on blur and on save, counts the invalid fields and can go back to the saved values (D12)', async () => {
