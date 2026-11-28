@@ -46,6 +46,7 @@ make check    # = scripts/ci.sh: php-cs-fixer, PHPStan, PHPUnit, ESLint, tsc, Vi
 
 ```bash
 make package  # dist/www/ = website, /admin/, /dilna/ and the API (composer --no-dev), ready for FTP
+              # works on a fresh clone: runs npm ci itself when node_modules is missing or stale; needs Composer
 ```
 
 Steps for the hosting (Czech): `docs/install-ftp.md`. Migrations run from the browser
