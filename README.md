@@ -180,6 +180,53 @@ Try it: den services `api-t1060` (:8260) + `mail-worker-t1060` + `mailpit`, then
 `API=http://127.0.0.1:8260 OWNER_EMAIL=… OWNER_PASSWORD=… bash outputs/t1060/smoke.sh` (owner sets PIN 2580, the device
 packs the seeded large order twice, E04 lands in Mailpit http://localhost:8025 after ~2 min).
 
+## Phase 6 website (delivery, 6c)
+
+Website (`web/src/delivery`, `web/src/checkout/DeliveryStep.tsx`, light mode only, Bragi's specs `outputs/t1069` 03–07
+with the copy fixes). Everything reads the `delivery` block of `GET /public/settings`; switched off in admin, the site
+says nothing about delivery (phase 1/2 look).
+- **Delivery meter** in Košík (W-M07), the desktop cart sidebar (W-D03) and the checkout summary (W-D04): below the
+  minimum (progress, «Přidejte ještě zboží za …»), reached («Můžete požádat o doručení…», «Od 3 000 Kč vezeme
+  zdarma»), paused («…znovu vozíme od úterý 8. 12.», always a real delivery day) and off («Do odvolání»). Live with the
+  stepper (polite live region, progressbar). CTA «Pokračovat k převzetí» once delivery is possible.
+- **Krok 2 Převzetí**: radio cards «Vyzvednu v pekárně» / «Doručit na adresu» (aria-disabled with the reason when
+  below / paused / off). Delivery: «Kam vezeme» (street, PSČ, town, driver note; prefilled from the profile address),
+  area check on blur and before continuing (in area / too far with «Vyzvednu v pekárně» / unknown / check failed =
+  allowed), day tabs + 1-hour slots (loading, full, deadline passed, closed, error with «Zkusit znovu»), «Doručení je
+  žádost», «Doprava» and the total with the fee. Desktop: steps 1–4 in one page, summary switches to Doručení / Kam /
+  Doprava, «Odeslat žádost o doručení», delivery cancel line. Server conflicts (paused meanwhile, slot full, out of area,
+  below minimum) bring the customer back to step 2 with the message.
+- **Potvrzení W-M17** «Doručení čeká na potvrzení» (Kam / Kdy / Zaplatíte incl. the fee, «Sledovat v profilu»,
+  «Doručení zrušíte sami do …»).
+- **Profile, order detail, guest page**: badges and status lines Čeká na potvrzení / Doručení potvrzeno / Na cestě
+  (arrival window) / Doručeno / Jen k vyzvednutí; «Adresa pro doručení» row in the profile (the first delivery fills an
+  empty one). Cancel dialog names the delivery.
+- **Domů**: «Velké objednávky dovezeme» band with the facts from the rules; paused = badge, the owner's message,
+  «Znovu vozíme»; off = without that row. Announcement bar (desktop) «· Doručení od 1 500 Kč» / «· Doručení dočasně
+  nedostupné».
+
+API changes in 6c: customer views keep a declined request (`fulfilment: pickup`, `delivery.stage: declined`), a
+signed-in customer's first delivery saves the profile address when it is empty, «Vozíme do N km od pekárny».
+
+### Demo of phase 6
+
+Dev DB with `A9DemoDeliverySeeder` (area around Lipová 12: 120 00 = 1.5 km … 150 00 = 8 km). Den services
+`api-t1072` (:8272), `mail-worker-t1072`, `web-t1072` (http://localhost:5372), `mailpit` (http://localhost:8025); for
+the staff side also an admin Vite against :8272 (see 6b).
+1. Domů: the band «Velké objednávky dovezeme» and «· Doručení od 1 500 Kč» in the announcement bar.
+2. Put ~300 Kč into the cart: the meter says what is missing; add more until 1 500 Kč: it turns green and the button
+   says «Pokračovat k převzetí».
+3. Krok 2: «Doručit na adresu», type «Plzeňská 3, 150 00, Praha 5» (too far, «Vyzvednu v pekárně»), then «Vinohradská
+   12, 120 00, Praha 2» (1,5 km – sem vozíme), pick a slot, contact, «Odeslat žádost o doručení» → W-M17, E02 in Mailpit.
+4. Admin: «Přijmout doručení» → E03; on the delivery day «Na cestě» → E05; «Doručeno» → E08 (the guest page
+   `/o/{n}?t=…` from the e-mail shows each status). «Odmítnout, jen osobně» on another request → E07, «Jen k vyzvednutí».
+5. Nastavení › Doručení: pause until a date → Domů shows the paused band, the cart «znovu vozíme od …», step 2 the
+   disabled card; «Do odvolání» → off; switch delivery off → Domů has no delivery wording.
+
+Automated live run: `OWNER_EMAIL=… OWNER_PASSWORD=… node outputs/t1072/e2e.mjs 9472` with headless Chrome on :9472
+(all of the above, E02/E03/E05/E07/E08 in Mailpit, shots in `outputs/t1072/shots`, settings restored at the end);
+`outputs/t1072/cleanup.sql` removes its orders.
+
 ## Phase 6 admin (delivery screens, 6b)
 
 Admin (`admin/src/features/delivery`, light mode only, Bragi's specs `outputs/t1069` 01, 02, 07):
@@ -428,7 +475,7 @@ Light mode only; Figma W-M01/02/18–23/46–52/56, W-D01/02/06/07/15–19 (meas
   «Bez mléka» chip left out: search results carry no allergens.
 - Product cards everywhere link to the detail; adding outside the Nabídka moves the cart to that day first
   (server re-check, `useAddToCart`).
-- Velké objednávky: pickup copy, delivery «připravujeme» until phase 6 (Figma's delivery promise isn't live).
+- Velké objednávky: pickup copy while delivery is off in admin; phase 6 binds the band to the delivery rules.
   Category tips that promised delivery were reworded in the seeder.
 - Stand-in photos (Pixabay, Q21) in `web/public/img` as AVIF/WebP/JPEG at 640/1280 (`<Picture>`).
 
@@ -518,6 +565,23 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 | Q20 | SMTP account | PHPMailer → Mailpit (127.0.0.1:1025) only. Real SMTP = set `MAIL_*` in `.env` after the decision. |
 | Q21 | Photos | Pixabay stand-ins from `outputs/t922/photos` (seed paths `mock/<name>.jpg`), placeholders otherwise. |
 | – | Third parties | All faked: no SMS, no one-time codes, no payments, no maps. |
+
+Phase 6 website defaults (open points of `outputs/t1069`, until the owner decides):
+
+| Point | Default used |
+|---|---|
+| Delivery switched off in admin | The website hides delivery entirely (no meter, no card, phase 2 band, no announcement suffix). Admin's preview shows «off» for it; the website's «off» texts are for «Do odvolání». |
+| Address field | Three fields (Ulice a číslo / PSČ / Město) instead of Figma's one «Ulice a číslo, město»: the area list is by postcode (Q18). |
+| Delivery day | Same day tabs as pickup above the slots; a day the delivery can't make shows why (deadline passed / not delivering / full) instead of disabling the tab. |
+| «Upravit» of a delivery order | Not offered (the API refuses customer edits of delivery orders); «Zrušit objednávku» stays until the delivery cancel deadline. Edits of pickup orders stay pickup. |
+| Meter text below the minimum | Admin preview wording («…, nebo si objednávku vyzvedněte osobně.») so web and admin match (fix 8). |
+| W-M17 «Kdy» | «Út 1. 12., 9:00–10:00» (fix 13); e-mail line «Shrnutí jsme poslali na …» added (Bragi's proposal). |
+| Paused band | «Potvrzení» row dropped while paused; empty owner message → «Doručení je teď dočasně nedostupné. Objednávku si můžete vyzvednout v prodejně.» |
+| «převzetí» vs «vyzvednutí» | «Platíte až při převzetí» once delivery is on (fix 15); with delivery off the phase 1 «vyzvednutí» stays. Footer and legal texts unchanged. |
+| Profile address | Shown while delivery is on (or one is saved); the first delivery of a signed-in customer fills an empty one. |
+| Delivery cancel deadline in the checkout | Own rule (1 day before 12:00) or the general rule, whichever is earlier (same as the API). |
+| Driver note | Max 200 characters on the web (API allows 300). |
+| Mobile announcement bar | No delivery suffix (Phase 1 decision: short bar on phones). |
 
 Other choices made in Phase 0:
 
