@@ -1,7 +1,5 @@
 /*
- * Web color (Figma c9z2hwtSSV5xOypMwK7TLz, "Web – design system" 12:8), Light + Dark.
- * Dark follows the OS (prefers-color-scheme) unless <html class="light"> or class="dark" forces it.
- * Keep the light and dark blocks in sync: src/styles/tokens.test.ts checks the names match.
+ * Web color (Figma c9z2hwtSSV5xOypMwK7TLz, "Web – design system" 12:8). Light only.
  */
 :root {
   color-scheme: light;
@@ -28,57 +26,6 @@
   --overlay-scrim: #1b1511;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-    --bg-paper: #1b1511;
-    --bg-surface: #241c17;
-    --bg-sunken: #2e241d;
-    --bg-rye: #120e0b;
-    --line-default: #3a2f27;
-    --line-strong: #7a6a5c;
-    --text-ink: #f3ece2;
-    --text-muted: #b9a898;
-    --text-disabled: #6b5d51;
-    --text-on-dark: #f5efe4;
-    --text-on-primary: #1b1511;
-    --accent-crust: #d98c5a;
-    --accent-crust-dark: #e5a57b;
-    --accent-crust-subtle: #3a2619;
-    --accent-wheat: #d9a441;
-    --status-ok: #9dbf7f;
-    --status-ok-bg: #22301a;
-    --status-warn: #ee8c77;
-    --status-warn-bg: #3a1d16;
-    --status-wheat-bg: #3a2e14;
-    --overlay-scrim: #000000;
-  }
-}
-
-:root.dark {
-  color-scheme: dark;
-  --bg-paper: #1b1511;
-  --bg-surface: #241c17;
-  --bg-sunken: #2e241d;
-  --bg-rye: #120e0b;
-  --line-default: #3a2f27;
-  --line-strong: #7a6a5c;
-  --text-ink: #f3ece2;
-  --text-muted: #b9a898;
-  --text-disabled: #6b5d51;
-  --text-on-dark: #f5efe4;
-  --text-on-primary: #1b1511;
-  --accent-crust: #d98c5a;
-  --accent-crust-dark: #e5a57b;
-  --accent-crust-subtle: #3a2619;
-  --accent-wheat: #d9a441;
-  --status-ok: #9dbf7f;
-  --status-ok-bg: #22301a;
-  --status-warn: #ee8c77;
-  --status-warn-bg: #3a1d16;
-  --status-wheat-bg: #3a2e14;
-  --overlay-scrim: #000000;
-}
 
 /* Type (text styles Web/*), radius, spacing */
 :root {

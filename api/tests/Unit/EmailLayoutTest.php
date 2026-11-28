@@ -15,8 +15,8 @@ final class EmailLayoutTest extends TestCase
         $out = $layout->render('Předmět', 'Náhled', 'Nadpis', ['Dobrý den, <b>Jano</b>,'], ['label' => 'Nastavit nové heslo', 'url' => 'https://x.cz/a?b=1&c=2'], 'Poznámka');
 
         self::assertStringContainsString('<html lang="cs"', $out['html']);
-        self::assertStringContainsString('name="color-scheme" content="light dark"', $out['html']);
-        self::assertStringContainsString('@media (prefers-color-scheme:dark)', $out['html']);
+        self::assertStringContainsString('name="color-scheme" content="light only"', $out['html'], 'light only, no auto-invert');
+        self::assertStringNotContainsString('prefers-color-scheme', $out['html']);
         self::assertStringContainsString('v:roundrect', $out['html'], 'bulletproof button for Outlook');
         self::assertStringContainsString('max-width:600px', $out['html']);
         self::assertStringContainsString('Dobrý den, &lt;b&gt;Jano&lt;/b&gt;,', $out['html']);

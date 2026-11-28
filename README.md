@@ -68,9 +68,9 @@ script). GitHub Actions runs the same in `.github/workflows/ci.yml`.
 - **E-mail**: every e-mail goes into `email_outbox` in the transaction of the change; `api/bin/mail-worker.php`
   sends it with PHPMailer (5 attempts, back-off 1/5/15/60 min, `email_log` per attempt, `SKIP LOCKED` for
   parallel workers). The v6 layout (`api/src/Mail/EmailLayout.php`): 600 px tables, inline CSS, preheader,
-  bulletproof button with VML, dark-mode media query, plain-text part.
+  bulletproof button with VML, light-only colour scheme, plain-text part.
 - **Design tokens**: `web/src/styles/tokens.css` (Web color) and `admin/src/styles/tokens.css` (Admin color),
-  light + dark (`prefers-color-scheme`, or force with `<html class="light|dark">`).
+  light only.
 - **UI kits** from Figma c9z2hwtSSV5xOypMwK7TLz (specs `outputs/t957`): web Button, Input, Password input,
   Badge, Chip, Stepper, Alert, Toast, Product card, Line item, Time slot, Day tab, Cart bar, Header, Footer,
   Logo/Mark, favicon, apple-touch-icon (preview at `/`); admin Button, Badge, Checkbox, Toggle, Radio, Input,

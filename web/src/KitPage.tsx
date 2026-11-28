@@ -17,17 +17,8 @@ import { TimeSlot } from './ui/TimeSlot';
 import { Toast } from './ui/Toast';
 import styles from './KitPage.module.css';
 
-type Theme = 'auto' | 'light' | 'dark';
-
-function applyTheme(theme: Theme) {
-  const el = document.documentElement;
-  el.classList.remove('light', 'dark');
-  if (theme !== 'auto') el.classList.add(theme);
-}
-
-/** Phase 0 preview of the web UI kit (Web – design system 12:8), light and dark. */
+/** Phase 0 preview of the web UI kit (Web – design system 12:8). */
 export function KitPage() {
-  const [theme, setTheme] = useState<Theme>('auto');
   const [qty, setQty] = useState(2);
   const [chip, setChip] = useState('chleb');
   const [day, setDay] = useState('2026-11-28');
@@ -45,14 +36,6 @@ export function KitPage() {
       />
       <main className={styles.main}>
         <h1 className="t-h1-s">Design kit webu</h1>
-        <fieldset className={styles.row}>
-          <legend className="t-label">Barevný režim</legend>
-          {(['auto', 'light', 'dark'] as const).map((t) => (
-            <Chip key={t} selected={theme === t} onClick={() => { setTheme(t); applyTheme(t); }}>
-              {t === 'auto' ? 'Podle systému' : t === 'light' ? 'Světlý' : 'Tmavý'}
-            </Chip>
-          ))}
-        </fieldset>
 
         <section className={styles.section} aria-labelledby="k-logo">
           <h2 id="k-logo" className="t-h2-s">Logo</h2>
