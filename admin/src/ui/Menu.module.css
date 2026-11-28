@@ -1,0 +1,13 @@
+.root { position: relative; display: inline-flex; }
+.iconTrigger { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.iconTrigger:hover, .iconTrigger[aria-expanded='true'] { background: var(--bg-subtle); color: var(--text-primary); }
+.panel { position: absolute; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 2px; padding: 4px; max-width: calc(100vw - 32px); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; box-shadow: 0 8px 24px rgb(17 24 39 / 0.12); }
+.right { right: 0; }
+.left { left: 0; }
+.item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-primary); font: 400 14px/20px var(--font-sans); text-align: left; cursor: pointer; }
+.item:hover, .item:focus-visible { background: var(--bg-subtle); }
+.item:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.itemLabel { flex: 1; }
+.danger { color: var(--danger-fg); }
+.checked, .checked:hover { background: var(--accent-subtle); color: var(--accent-text); font-weight: 500; }
+.tick { color: var(--accent-text); }

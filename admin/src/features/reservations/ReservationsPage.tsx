@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useMe } from '../../auth/auth';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { Reservation, ReservationStatus } from '../../api/types';
@@ -35,15 +36,19 @@ export const windowLabel = (w: { start: string; end: string }) => `${w.start.rep
 
 /** R01–R04: Dnes / Zítra / Týden, status filter, table by pickup window, Potvrdit / Vydat with undo, print. */
 export function ReservationsPage() {
+  // Pekař sees the list read-only (no reservations.manage); the API refuses the writes anyway.
+  const canManage = useMe().data?.permissions.includes('reservations.manage') ?? false;
   const [params, setParams] = useSearchParams();
   const view: View = (['dnes', 'zitra', 'tyden'] as const).find((v) => v === params.get('den')) ?? 'dnes';
   // Search comes from the top bar (global search) via ?q=.
   const query = params.get('q') ?? '';
+  // ?zakaznik=<id> from the customer detail («Zobrazit všech … objednávek»).
+  const customerId = /^\d+$/.test(params.get('zakaznik') ?? '') ? Number(params.get('zakaznik')) : null;
   const [filter, setFilter] = useState<ReservationStatus | 'all'>('all');
   const today = pragueToday();
   const date = view === 'zitra' ? addDays(today, 1) : today;
-  const range = view === 'tyden' ? 'week' : 'day';
-  const list = useReservations({ date, range, q: query });
+  const range = view === 'tyden' || customerId ? 'week' : 'day';
+  const list = useReservations({ date, range, q: query, customerId });
   const status = useStatusAction();
   const toast = useToast();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -62,6 +67,7 @@ export function ReservationsPage() {
   const clearSearch = () => {
     const next = new URLSearchParams(params);
     next.delete('q');
+    next.delete('zakaznik');
     setParams(next, { replace: true });
   };
 
@@ -87,8 +93,10 @@ export function ReservationsPage() {
   const dayName = (d: string) => `${WEEKDAYS_LONG[isoWeekday(d) - 1]} ${shortDate(d).split(' ').slice(1).join(' ')}`;
   const waiting = data ? data.counts.new + data.counts.confirmed : 0;
   const summary = data ? ` · ${data.counts.total} ${plural(data.counts.total, 'rezervace', 'rezervace', 'rezervací')}, ${waiting} čeká na vyzvednutí` : '';
-  const lead =
-    view === 'tyden' ? `Týden ${shortDate(today)} – ${shortDate(addDays(today, 6))}${summary}` : `${view === 'dnes' ? 'Dnes' : 'Zítra'} ${dayName(date)}${summary}`;
+  const customerName = customerId ? data?.reservations[0]?.customer.name : undefined;
+  const lead = customerId
+    ? `Všechny objednávky zákazníka${customerName ? ` ${customerName}` : ''}${data ? ` · ${data.counts.total} ${plural(data.counts.total, 'objednávka', 'objednávky', 'objednávek')}` : ''}`
+    : view === 'tyden' ? `Týden ${shortDate(today)} – ${shortDate(addDays(today, 6))}${summary}` : `${view === 'dnes' ? 'Dnes' : 'Zítra'} ${dayName(date)}${summary}`;
   const updatedAt = list.dataUpdatedAt ? timeFmt.format(new Date(list.dataUpdatedAt)) : '';
   const stale = list.isError && Boolean(data);
 
@@ -102,15 +110,17 @@ export function ReservationsPage() {
             <Button variant="secondary" icon="print" onClick={() => window.print()} disabled={!data || rows.length === 0}>
               Tisk
             </Button>
-            <ButtonLink to="/rezervace/nova" icon="add">
-              Nová rezervace
-            </ButtonLink>
+            {canManage ? (
+              <ButtonLink to="/rezervace/nova" icon="add">
+                Nová rezervace
+              </ButtonLink>
+            ) : null}
           </>
         }
       />
       <p className={styles.printTitle}>Rezervace – {view === 'tyden' ? lead.split(' · ')[0] : longDate(date)}</p>
 
-      <Tabs label="Den" idPrefix="rezervace" tabs={VIEWS} value={view} onChange={setView} />
+      {customerId ? null : <Tabs label="Den" idPrefix="rezervace" tabs={VIEWS} value={view} onChange={setView} />}
 
       <div className={styles.filters}>
         <label className={styles.selectWrap}>
@@ -125,7 +135,14 @@ export function ReservationsPage() {
           </select>
           <Icon name="keyboard_arrow_down" className={styles.chevron} />
         </label>
-        {query ? (
+        {customerId ? (
+          <span className={styles.searchChip}>
+            Zákazník č. {customerId}
+            <button type="button" onClick={clearSearch} aria-label="Zobrazit všechny rezervace">
+              <Icon name="close" size={16} />
+            </button>
+          </span>
+        ) : query ? (
           <span className={styles.searchChip}>
             Hledáte „{query}“
             <button type="button" onClick={clearSearch} aria-label="Zrušit hledání">
@@ -162,12 +179,14 @@ export function ReservationsPage() {
         </div>
       ) : null}
 
-      <div id="rezervace-panel" role="tabpanel" aria-labelledby={`rezervace-tab-${view}`} className={stale ? styles.stale : undefined}>
+      <div id="rezervace-panel" role={customerId ? undefined : 'tabpanel'} aria-labelledby={customerId ? undefined : `rezervace-tab-${view}`} className={stale ? styles.stale : undefined}>
         {list.isPending ? (
           <TableSkeleton />
         ) : !data ? null : data.reservations.length === 0 ? (
           <div className={styles.tableWrap}>
-            {query ? (
+            {customerId ? (
+              <EmptyState icon="receipt_long" title="Zákazník zatím nemá žádné objednávky" />
+            ) : query ? (
               <EmptyState icon="search" title={`Nic jsme nenašli pro „${query}“`} action={<Button variant="secondary" icon="close" onClick={clearSearch}>Zrušit hledání</Button>}>
                 Hledá se v čísle rezervace, jménu, telefonu a e-mailu.
               </EmptyState>
@@ -177,9 +196,11 @@ export function ReservationsPage() {
                 title={view === 'tyden' ? 'Na tento týden zatím nikdo nerezervoval' : 'Na tento den zatím nikdo nerezervoval'}
                 action={
                   <span className={styles.emptyActions}>
-                    <ButtonLink to="/rezervace/nova" icon="add">
-                      Nová rezervace
-                    </ButtonLink>
+                    {canManage ? (
+                      <ButtonLink to="/rezervace/nova" icon="add">
+                        Nová rezervace
+                      </ButtonLink>
+                    ) : null}
                     {view === 'dnes' ? (
                       <Button variant="secondary" onClick={() => setView('zitra')}>
                         Zobrazit zítřek
@@ -197,16 +218,16 @@ export function ReservationsPage() {
             <EmptyState icon="search" title="V tomto stavu nic není" action={<Button variant="secondary" onClick={() => setFilter('all')}>Všechny stavy</Button>} />
           </div>
         ) : range === 'week' ? (
-          <WeekList rows={rows} onAction={run} pendingId={pendingId} />
+          <WeekList rows={rows} onAction={canManage ? run : null} pendingId={pendingId} />
         ) : (
-          <DayTable rows={rows} onAction={run} pendingId={pendingId} />
+          <DayTable rows={rows} onAction={canManage ? run : null} pendingId={pendingId} />
         )}
       </div>
     </div>
   );
 }
 
-type RowProps = { rows: Reservation[]; onAction: (r: Reservation, a: StatusAction) => void; pendingId: number | null };
+type RowProps = { rows: Reservation[]; onAction: ((r: Reservation, a: StatusAction) => void) | null; pendingId: number | null };
 
 function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   const map = new Map<string, T[]>();
@@ -312,7 +333,7 @@ function TableHead({ withTime = false }: { withTime?: boolean }) {
   );
 }
 
-function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reservation; onAction: (r: Reservation, a: StatusAction) => void; pending: boolean; withTime?: boolean }) {
+function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reservation; onAction: ((r: Reservation, a: StatusAction) => void) | null; pending: boolean; withTime?: boolean }) {
   const navigate = useNavigate();
   const muted = r.status === 'cancelled' || r.status === 'picked_up';
   const items = r.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
@@ -356,7 +377,7 @@ function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reserva
         <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
       </td>
       <td className={styles.colAction}>
-        {r.status === 'new' ? (
+        {!onAction ? null : r.status === 'new' ? (
           <Button variant="secondary" loading={pending} onClick={() => onAction(r, 'confirm')} aria-label={`Potvrdit rezervaci ${r.number}`}>
             Potvrdit
           </Button>

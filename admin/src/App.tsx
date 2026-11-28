@@ -1,6 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from 'react-router';
+import type { ComponentType } from 'react';
+import { useMe } from './auth/auth';
 import { AppShell } from './pages/AppShell';
+import { homePath } from './pages/nav';
+import { NoAccess, RequirePermission } from './pages/NoAccess';
 import { ForgotSentPage } from './pages/ForgotSentPage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
@@ -10,10 +14,11 @@ export const routes: RouteObject[] = [
   { path: '/prihlaseni', element: <LoginPage /> },
   { path: '/zapomenute-heslo', element: <ForgotSentPage /> },
   { path: '/nove-heslo', element: <ResetPasswordPage /> },
+  { path: '/pozvanka', lazy: async () => ({ Component: (await import('./pages/InvitePage')).InvitePage }) },
   {
     element: <AppShell />,
     children: [
-      { index: true, element: <Navigate to="/rezervace" replace /> },
+      { index: true, element: <HomeRedirect /> },
       // Each area is its own chunk; the login bundle stays small.
       { path: '/rezervace', lazy: async () => ({ Component: (await import('./features/reservations/ReservationsPage')).ReservationsPage }) },
       { path: '/rezervace/nova', lazy: async () => ({ Component: (await import('./features/reservations/ReservationFormPage')).ReservationFormPage }) },
@@ -23,12 +28,39 @@ export const routes: RouteObject[] = [
       { path: '/produkty', lazy: async () => ({ Component: (await import('./features/products/ProductsPage')).ProductsPage }) },
       { path: '/kategorie-webu', lazy: async () => ({ Component: (await import('./features/categories/CategoriesPage')).CategoriesPage }) },
       { path: '/casy-vyzvednuti', lazy: async () => ({ Component: (await import('./features/pickup/PickupSettingsPage')).PickupSettingsPage }) },
+      { path: '/zakaznici', lazy: guarded('customers.view', 'Zákazníci', async () => (await import('./features/customers/CustomersPage')).CustomersPage) },
+      { path: '/zakaznici/:id', lazy: guarded('customers.view', 'Zákazníci', async () => (await import('./features/customers/CustomerDetailPage')).CustomerDetailPage) },
+      { path: '/statistiky', lazy: guarded('stats.view', 'Statistiky objednávek', async () => (await import('./features/stats/StatsPage')).StatsPage) },
+      { path: '/zpravy', lazy: guarded('messages.view', 'Zprávy', async () => (await import('./features/messages/MessagesPage')).MessagesPage) },
+      { path: '/emaily', lazy: guarded('settings.manage', 'E-maily', async () => (await import('./features/emails/EmailsPage')).EmailsPage) },
+      { path: '/uzivatele', lazy: guarded('users.manage', 'Uživatelé a role', async () => (await import('./features/team/UsersPage')).UsersPage) },
+      { path: '/stav-systemu', lazy: guarded('system.view', 'Stav systému', async () => (await import('./features/system/SystemStatusPage')).SystemStatusPage) },
+      { path: '/bez-pristupu', element: <NoAccess area="Administrace" /> },
       { path: '*', element: <NotFound /> },
       // Design kit preview: own chunk, not in the login bundle.
       { path: '/kit', lazy: async () => ({ Component: (await import('./pages/KitPage')).KitPage }) },
     ],
   },
 ];
+
+/** Lazy page behind its permission: without it the page shows the NoAccess notice (the API refuses it too). */
+function guarded(permission: string, area: string, load: () => Promise<ComponentType>) {
+  return async () => {
+    const Page = await load();
+    return {
+      Component: () => (
+        <RequirePermission permission={permission} area={area}>
+          <Page />
+        </RequirePermission>
+      ),
+    };
+  };
+}
+
+function HomeRedirect() {
+  const me = useMe();
+  return <Navigate to={homePath(me.data?.permissions ?? [])} replace />;
+}
 
 function NotFound() {
   return (
