@@ -72,12 +72,18 @@ final class DeliveryRepository
         $to = PickupCalendar::parseDate($from)->modify('+6 days')->format('Y-m-d');
         $counts = ['pending' => 0, 'accepted' => 0, 'declined' => 0];
         foreach (Database::all($this->pdo, 'SELECT status, COUNT(*) AS n FROM delivery_requests WHERE delivery_date BETWEEN ? AND ? GROUP BY status', [$from, $to]) as $r) {
-            $counts[(string) $r['status']] = (int) $r['n'];
+            if (isset($counts[$r['status']])) {
+                $counts[$r['status']] = (int) $r['n'];
+            }
         }
         $reason = Database::run($this->pdo, "SELECT decline_reason FROM delivery_requests WHERE delivery_date BETWEEN ? AND ? AND status = 'declined'
             AND decline_reason IS NOT NULL AND decline_reason <> '' GROUP BY decline_reason ORDER BY COUNT(*) DESC, MAX(decided_at) DESC LIMIT 1", [$from, $to])->fetchColumn();
 
-        return ['from' => $from, 'to' => $to, 'requests' => array_sum($counts)] + $counts + ['topDeclineReason' => is_string($reason) ? $reason : null];
+        return [
+            'from' => $from, 'to' => $to, 'requests' => $counts['pending'] + $counts['accepted'] + $counts['declined'],
+            'pending' => $counts['pending'], 'accepted' => $counts['accepted'], 'declined' => $counts['declined'],
+            'topDeclineReason' => is_string($reason) ? $reason : null,
+        ];
     }
 
     /** @return list<array{id: int, weekday: int, start: string, end: string, capacity: int}> */

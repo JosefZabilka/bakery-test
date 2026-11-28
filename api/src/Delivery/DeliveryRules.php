@@ -162,9 +162,9 @@ final class DeliveryRules
     /**
      * What the website shows (meter, band, step 2, announcement bar).
      *
+     * @param (callable(\DateTimeImmutable): bool)|null $deliversOn see resumesOn()
      * @return array<string, mixed>
      */
-    /** @param (callable(\DateTimeImmutable): bool)|null $deliversOn see resumesOn() */
     public function publicArray(\DateTimeImmutable $today, ?callable $deliversOn = null): array
     {
         $pausedNow = $this->enabled && $this->pausedOn($today);
