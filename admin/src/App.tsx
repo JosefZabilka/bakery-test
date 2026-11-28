@@ -6,7 +6,6 @@ import { AppShell } from './pages/AppShell';
 import { homePath } from './pages/nav';
 import { NoAccess, RequirePermission } from './pages/NoAccess';
 import { ForgotSentPage } from './pages/ForgotSentPage';
-import { InvitePage } from './pages/InvitePage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { ToastProvider } from './ui/Toast';
@@ -15,7 +14,7 @@ export const routes: RouteObject[] = [
   { path: '/prihlaseni', element: <LoginPage /> },
   { path: '/zapomenute-heslo', element: <ForgotSentPage /> },
   { path: '/nove-heslo', element: <ResetPasswordPage /> },
-  { path: '/pozvanka', element: <InvitePage /> },
+  { path: '/pozvanka', lazy: async () => ({ Component: (await import('./pages/InvitePage')).InvitePage }) },
   {
     element: <AppShell />,
     children: [
