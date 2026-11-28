@@ -12,21 +12,19 @@ function block(selectorStart: string): Map<string, string> {
 
 describe('Admin color tokens', () => {
   const light = block(':root {');
-  const darkMedia = block(':root:not(.light) {');
-  const darkClass = block(':root.dark {');
 
-  it('defines every light token in both dark blocks', () => {
-    expect([...darkMedia.keys()]).toEqual([...light.keys()]);
-    expect([...darkClass.keys()]).toEqual([...light.keys()]);
+  it('is light only: no OS colour-scheme query, no forced theme class', () => {
+    expect(css).not.toMatch(/prefers-color-scheme|color-scheme:\s*dark|:root\.(dark|light)|:root:not/);
+    expect(css).toMatch(/color-scheme:\s*light;/);
   });
 
-  it('keeps the OS dark block and the .dark class identical', () => {
-    expect(Object.fromEntries(darkClass)).toEqual(Object.fromEntries(darkMedia));
+  it('defines every colour token once', () => {
+    expect(light.size).toBe(32);
+    expect(css.match(/--[\w-]+:/g)?.filter((n) => light.has(n.slice(0, -1))).length).toBe(32);
   });
 
   it('uses the Figma values (spot check)', () => {
     expect(light.get('--accent-default')).toBe('#2563eb');
-    expect(darkMedia.get('--accent-default')).toBe('#3b82f6');
     expect(light.get('--border-input')).toBe('#6b7280');
   });
 });

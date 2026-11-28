@@ -1,6 +1,6 @@
 import markSvg from './logo-mark.svg?raw';
 
-// Logo/Mark Default (Figma 38:6983, T-957). Colours via tokens so dark mode keeps ≥ 3:1.
+// Logo/Mark Default (Figma 38:6983, T-957). Colours via tokens.
 const mark = markSvg
   .replace(/<!--[\s\S]*?-->/g, '')
   .replace(/#8C4A22/gi, 'var(--logo-stamp)')
