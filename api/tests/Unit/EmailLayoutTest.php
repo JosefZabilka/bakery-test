@@ -26,4 +26,24 @@ final class EmailLayoutTest extends TestCase
         self::assertStringNotContainsString('<td', $out['text']);
         self::assertStringContainsString('Dobrý den, <b>Jano</b>,', $out['text'], 'plain text is not HTML-escaped');
     }
+
+    public function testImagesNeedAnAssetBaseAndStayOutOfThePlainText(): void
+    {
+        $shop = ['shopName' => 'Pekárna U Lípy', 'address' => 'Lipová 12', 'phone' => '+420 601 234 567', 'webUrl' => 'https://pekarnaulipy.cz'];
+        $hero = [['type' => 'image', 'file' => 'hero-bread.jpg', 'alt' => 'Chléb „na pultu“']];
+        $blocks = [['type' => 'text', 'text' => 'Druhý odstavec']];
+
+        $with = (new EmailLayout($shop, 'http://localhost:5180/'))->render('S', 'P', 'Nadpis', ['Text'], null, null, $blocks, [], $hero, 'Proč to přišlo.');
+        self::assertStringContainsString('<img src="http://localhost:5180/email/logo.png" width="156" height="52" alt="Pekárna U Lípy"', $with['html']);
+        self::assertStringContainsString('src="http://localhost:5180/email/hero-bread.jpg" width="600" height="260" alt="Chléb „na pultu“"', $with['html']);
+        self::assertLessThan(strpos($with['html'], '<h1'), strpos($with['html'], 'hero-bread.jpg'), 'hero above the heading');
+        self::assertStringContainsString('Proč to přišlo.<br>', $with['html']);
+        self::assertStringContainsString("Text\n\nDruhý odstavec", $with['text']);
+        self::assertStringContainsString("Proč to přišlo.\nhttps://pekarnaulipy.cz", $with['text']);
+        self::assertStringNotContainsString('hero-bread', $with['text']);
+
+        $without = (new EmailLayout($shop))->render('S', 'P', 'Nadpis', ['Text'], null, null, [], [], $hero);
+        self::assertStringNotContainsString('<img', $without['html'], 'no asset base: text wordmark, no photos');
+        self::assertStringContainsString('text-decoration:none;">Pekárna U Lípy</a>', $without['html']);
+    }
 }

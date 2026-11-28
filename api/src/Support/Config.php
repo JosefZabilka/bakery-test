@@ -46,6 +46,13 @@ final class Config
         return $value === null ? $default : filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
+    public function int(string $key, int $default): int
+    {
+        $value = $this->values[$key] ?? null;
+
+        return $value !== null && preg_match('/^\d+$/', trim($value)) === 1 ? (int) $value : $default;
+    }
+
     /** @return list<string> */
     public function list(string $key): array
     {

@@ -10,8 +10,9 @@ use Bakery\Mail\Outbox;
 use Bakery\Support\Settings;
 
 /**
- * E01 (verify e-mail) and E06 (new password) in the shared v6 layout. The final copy
- * from the Figma templates comes with the phase 3 e-mail task; the links are final.
+ * E01 Vítejte – ověření e-mailu and E06 Obnovení hesla: v6 templates (Figma 75:9993, 75:10513;
+ * texts in outputs/t1049/emails-spec.md). No automatic vocative, so no name in the greeting.
+ * E01 follows Q4: the account works at once, the link only confirms the e-mail.
  */
 final class CustomerAuthEmails
 {
@@ -34,38 +35,44 @@ final class CustomerAuthEmails
     public function verification(string $email, string $name, string $token, bool $welcome): void
     {
         $shop = $this->settings->shop();
-        $subject = $welcome ? 'Vítejte – ověřte prosím svůj e-mail' : 'Ověřte svůj e-mail';
-        $rendered = (new EmailLayout($shop))->render(
+        $subject = 'Ověřte svůj e-mail – ' . $shop['shopName'];
+        $rendered = $this->layout()->render(
             $subject,
-            'Odkaz platí 24 hodin.',
-            $welcome ? 'Vítejte, účet je připravený' : 'Ověřte svůj e-mail',
-            [
-                'Dobrý den, ' . $name . ',',
-                $welcome
-                    ? 'děkujeme za registraci. Účet můžete používat hned, jen prosím potvrďte, že e-mail patří vám.'
-                    : 'potvrďte prosím, že tento e-mail patří vám.',
-            ],
+            $welcome ? 'Jedno kliknutí a máte hotovo. Chléb si můžete rezervovat už teď.' : 'Jedno kliknutí a máte hotovo.',
+            $welcome ? 'Vítejte' : 'Ověřte svůj e-mail',
+            [$welcome
+                ? 'Děkujeme za registraci. Účet můžete používat hned, jen prosím potvrďte, že adresa patří vám.'
+                : "Dobrý den, potvrďte prosím, že adresa {$email} patří vám."],
             ['label' => 'Ověřit e-mail', 'url' => $this->verifyUrl($token)],
-            'Odkaz platí 24 hodin. Pokud jste si účet nezakládali, e-mail ignorujte.',
+            'Odkaz platí 24 hodin. Neregistrovali jste se? E-mail smažte, adresa zůstane neověřená.',
+            beforeHeading: $welcome ? [['type' => 'image', 'file' => 'hero-bread.jpg', 'alt' => 'Čerstvý kváskový chléb na pultu pekárny']] : [],
+            footerNote: $this->footerNote(),
         );
         $this->outbox->enqueue(new EmailMessage('E01', $email, $name, $subject, $rendered['html'], $rendered['text']));
     }
 
     public function passwordReset(string $email, string $name, string $token): void
     {
-        $shop = $this->settings->shop();
-        $subject = 'Nové heslo k účtu';
-        $rendered = (new EmailLayout($shop))->render(
+        $subject = 'Nové heslo k účtu v ' . $this->settings->shopNameForms()['locative'];
+        $rendered = $this->layout()->render(
             $subject,
-            'Odkaz platí 60 minut a jde použít jen jednou.',
+            'Odkaz platí 60 minut.',
             'Nastavte si nové heslo',
-            [
-                'Dobrý den, ' . $name . ',',
-                'někdo (nejspíš vy) požádal o nové heslo k vašemu účtu na webu ' . $shop['shopName'] . '. Heslo nastavíte tlačítkem níže.',
-            ],
+            ["Dobrý den, přišla nám žádost o\u{00A0}nové heslo k\u{00A0}účtu {$email}."],
             ['label' => 'Nastavit nové heslo', 'url' => $this->resetUrl($token)],
-            'Odkaz platí 60 minut a jde použít jen jednou. Pokud jste o nové heslo nežádali, e-mail ignorujte, heslo zůstává beze změny.',
+            "Odkaz platí 60 minut a\u{00A0}jen jednou. Nežádali jste o\u{00A0}něj? E-mail smažte, heslo zůstává.",
+            footerNote: $this->footerNote(),
         );
         $this->outbox->enqueue(new EmailMessage('E06', $email, $name, $subject, $rendered['html'], $rendered['text']));
+    }
+
+    private function layout(): EmailLayout
+    {
+        return new EmailLayout($this->settings->shop(), $this->webUrl);
+    }
+
+    private function footerNote(): string
+    {
+        return 'Tento e-mail jste dostali, protože máte účet na webu ' . $this->settings->shopNameForms()['genitive'] . '.';
     }
 }

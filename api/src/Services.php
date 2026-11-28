@@ -173,7 +173,14 @@ final class Services
 
     public function reservationEmails(): ReservationEmails
     {
-        return new ReservationEmails($this->outbox(), $this->settings(), $this->orderLinks());
+        return new ReservationEmails(
+            $this->outbox(),
+            $this->settings(),
+            $this->orderLinks(),
+            $this->clock,
+            $this->config->get('WEB_URL', 'http://localhost:5180'),
+            $this->config->int('E08_DELAY_MINUTES', ReservationStatusService::UNDO_MINUTES),
+        );
     }
 
     public function reservations(): ReservationService

@@ -8,12 +8,16 @@ use Bakery\Mail\EmailLayout;
 use Bakery\Mail\EmailMessage;
 use Bakery\Mail\Outbox;
 use Bakery\Pickup\PickupCalendar;
+use Bakery\Support\Clock;
 use Bakery\Support\CzechFormat;
 use Bakery\Support\Settings;
 
 /**
  * E02 Rezervace přijata, E07 Rezervace změněna, E07b Rezervace zrušena (v6 layout, short
- * copy per Q14). Only queued in the outbox, inside the caller's transaction.
+ * copy per Q14) and E08 Děkujeme po vyzvednutí (Figma 75:10777, outputs/t1049/emails-spec.md).
+ * Only queued in the outbox, inside the caller's transaction. «Zobrazit / Zrušit objednávku»
+ * are the signed links for everyone, with or without an account (T-963: no sign-in needed;
+ * the guest page offers the account to signed-up customers).
  *
  * @phpstan-import-type Block from EmailLayout
  */
@@ -21,11 +25,43 @@ final class ReservationEmails
 {
     private const STORNO = 'Storno podmínky: do lhůty zrušíte objednávku sami přes odkaz v tomto e-mailu, bez poplatku. Po lhůtě nám prosím zavolejte. Předem nic neplatíte, platíte až při vyzvednutí. Podrobnosti najdete v obchodních podmínkách.';
 
+    /** Settings key of the optional E08 (on by default; the admin toggle comes in phase 4). */
+    public const E08_SETTING = 'email_e08_enabled';
+
     public function __construct(
         private readonly Outbox $outbox,
         private readonly Settings $settings,
         private readonly OrderLinks $links,
+        private readonly Clock $clock,
+        private readonly string $webUrl,
+        private readonly int $thanksDelayMinutes = ReservationStatusService::UNDO_MINUTES,
     ) {}
+
+    /**
+     * E08 Děkujeme after «Vydat». Held back until the undo of «Vydat» has run out, so an
+     * undone hand-over withdraws it (thanksWithdrawn) before it ever leaves.
+     *
+     * @param array<string, mixed> $row reservation row (picked up)
+     */
+    public function thanks(array $row): void
+    {
+        $email = $row['customer_email'];
+        if (!is_string($email) || $email === '' || !$this->settings->bool(self::E08_SETTING, true)) {
+            return;
+        }
+        $rendered = $this->thanksContent($row);
+        $this->outbox->enqueue(
+            new EmailMessage('E08', $email, (string) $row['customer_name'], $rendered['subject'], $rendered['html'], $rendered['text']),
+            self::ref($row),
+            $this->thanksDelayMinutes,
+        );
+    }
+
+    /** @param array<string, mixed> $row */
+    public function thanksWithdrawn(array $row): int
+    {
+        return $this->outbox->withdraw(self::ref($row), 'E08');
+    }
 
     /**
      * @param array<string, mixed> $row reservation row
@@ -75,8 +111,7 @@ final class ReservationEmails
             $paragraphs[] = 'Důvod: ' . $row['cancel_reason'];
         }
         $paragraphs[] = 'Pokud jde o omyl, zavolejte nám a domluvíme se.';
-        $layout = new EmailLayout($this->settings->shop());
-        $rendered = $layout->render(
+        $rendered = $this->layout()->render(
             "Rezervace č. {$number} je zrušená",
             "Rezervace na {$day} je zrušená. Nic neplatíte.",
             'Rezervace je zrušená',
@@ -84,6 +119,7 @@ final class ReservationEmails
             ['label' => 'Objednat znovu', 'url' => $this->links->menuUrl()],
             null,
             [['type' => 'items', 'rows' => $this->itemRows($items), 'total' => CzechFormat::money((int) $row['total_czk'])]],
+            footerNote: $this->footerNote(),
         );
         $this->outbox->enqueue(new EmailMessage('E07b', $email, (string) $row['customer_name'], "Rezervace č. {$number} je zrušená", $rendered['html'], $rendered['text']));
     }
@@ -125,7 +161,7 @@ final class ReservationEmails
         ];
         $after = $canCancel ? [['type' => 'link', 'label' => 'Zrušit objednávku', 'url' => $this->links->cancelUrl($number, $token)]] : [];
 
-        $rendered = (new EmailLayout($shop))->render(
+        $rendered = $this->layout()->render(
             $subject,
             "Vyzvednutí {$day}, {$window}. Platíte při vyzvednutí.",
             $heading,
@@ -134,6 +170,7 @@ final class ReservationEmails
             self::STORNO,
             $blocks,
             $after,
+            footerNote: $this->footerNote(),
         );
         $this->outbox->enqueue(new EmailMessage($template, $email, (string) $row['customer_name'], $subject, $rendered['html'], $rendered['text']));
     }
@@ -149,5 +186,55 @@ final class ReservationEmails
             'detail' => CzechFormat::pieces($i['qty']) . ' × ' . CzechFormat::money($i['unitPriceCzk']),
             'price' => CzechFormat::money($i['lineTotalCzk']),
         ], $items);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array{subject: string, html: string, text: string}
+     */
+    private function thanksContent(array $row): array
+    {
+        $number = (int) $row['number'];
+        $subject = 'Děkujeme za nákup v ' . $this->settings->shopNameForms()['locative'];
+        $now = $this->clock->local();
+        $pickup = PickupCalendar::parseDate($row['pickup_date']);
+        $when = $now->format('Y-m-d') === $pickup->format('Y-m-d') ? 'dnes' : CzechFormat::day($now);
+        $promo = trim($this->settings->get('email_e08_promo'));
+        $blocks = [];
+        $image = trim($this->settings->get('email_e08_promo_image'));
+        if ($promo !== '' && $image !== '') {
+            $blocks[] = ['type' => 'image', 'file' => $image, 'alt' => trim($this->settings->get('email_e08_promo_alt'))];
+        }
+        if ($promo !== '') {
+            $blocks[] = ['type' => 'text', 'text' => $promo];
+        }
+        $rendered = $this->layout()->render(
+            $subject,
+            $promo !== '' ? $promo : 'Rezervace č. ' . $number . ' je vyzvednutá. Dobrou chuť.',
+            "Děkujeme a\u{00A0}dobrou chuť",
+            ["Dobrý den, rezervaci č.\u{00A0}{$number} jste si vyzvedli {$when} v\u{00A0}" . $now->format('G:i') . '.'],
+            ['label' => 'Objednat znovu', 'url' => $this->links->menuUrl()],
+            null,
+            $blocks,
+            footerNote: $this->footerNote(),
+        );
+
+        return ['subject' => $subject] + $rendered;
+    }
+
+    private function layout(): EmailLayout
+    {
+        return new EmailLayout($this->settings->shop(), $this->webUrl);
+    }
+
+    private function footerNote(): string
+    {
+        return "Tento e-mail jste dostali, protože máte rezervaci v\u{00A0}" . $this->settings->shopNameForms()['locative'] . '.';
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function ref(array $row): string
+    {
+        return 'reservation:' . (int) $row['id'];
     }
 }

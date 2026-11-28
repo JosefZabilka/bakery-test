@@ -7,31 +7,36 @@ namespace Bakery\Mail;
 /**
  * The v6 HTML e-mail layout (outputs/t941/coder-notes.md): 600 px table, inline CSS,
  * preheader, Georgia/Arial, bulletproof button with VML for Outlook, light-only colour scheme
- * (stops clients from auto-inverting), plain-text alternative. No images needed: the header
- * uses a text wordmark so the e-mail reads the same with images off.
+ * (stops clients from auto-inverting), plain-text alternative. Images (logo, photos) come from
+ * the website's /email/ folder when an asset base URL is given; every e-mail reads the same
+ * with images off (the logo's alt text is styled as the wordmark).
  *
  * Blocks (rows of the v6 layout, "tr souhrn" / "tr položky" / "tr odkaz"):
  * - box: label + stacked key/value pairs (value may be a tel: link)
  * - items: item | price rows, struck items carry "nebude" (never strike alone)
  * - link: an underlined secondary link
+ * - text: one more paragraph (after an image)
+ * - image: a full-width 600×260 photo (@2x file), skipped without an asset base and in plain text
  *
- * @phpstan-type Block array{type: 'box', label: string, pairs: list<array{0: string, 1: string, 2?: string}>}|array{type: 'items', rows: list<array{name: string, detail: string, price: string, struck?: bool}>, total: string}|array{type: 'link', label: string, url: string}
+ * @phpstan-type Block array{type: 'box', label: string, pairs: list<array{0: string, 1: string, 2?: string}>}|array{type: 'items', rows: list<array{name: string, detail: string, price: string, struck?: bool}>, total: string}|array{type: 'link', label: string, url: string}|array{type: 'image', file: string, alt: string}|array{type: 'text', text: string}
  */
 final class EmailLayout
 {
     /**
      * @param array{shopName: string, address: string, phone: string, webUrl: string} $shop
      */
-    public function __construct(private readonly array $shop) {}
+    public function __construct(private readonly array $shop, private readonly ?string $assetBase = null) {}
 
     /**
      * @param list<string> $paragraphs plain text, escaped here
      * @param array{label: string, url: string}|null $button
      * @param list<Block> $blocks rows between the text and the button (boxes, item tables)
      * @param list<Block> $afterButton rows right after the button (secondary links)
+     * @param list<Block> $beforeHeading rows between the logo and the heading (a hero photo)
+     * @param string|null $footerNote why the e-mail came (second footer line)
      * @return array{html: string, text: string}
      */
-    public function render(string $subject, string $preheader, string $heading, array $paragraphs, ?array $button = null, ?string $note = null, array $blocks = [], array $afterButton = []): array
+    public function render(string $subject, string $preheader, string $heading, array $paragraphs, ?array $button = null, ?string $note = null, array $blocks = [], array $afterButton = [], array $beforeHeading = [], ?string $footerNote = null): array
     {
         $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $shop = $this->shop;
@@ -57,6 +62,12 @@ HTML;
             $body .= '<tr><td class="px muted" style="padding:0 40px 32px 40px;font:14px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;">' . $e($note) . '</td></tr>';
         }
 
+        $hero = $this->blocksHtml($beforeHeading);
+        $logo = $this->assetBase === null
+            ? $e($shop['shopName'])
+            : '<img src="' . $e($this->assetUrl('logo.png')) . '" width="156" height="52" alt="' . $e($shop['shopName']) . '" style="display:block;border:0;outline:none;font:bold 22px/28px Georgia,\'Times New Roman\',serif;color:#8C4A22;">';
+        $footer = $footerNote === null ? '' : $e($footerNote) . '<br>';
+
         $html = <<<HTML
 <!DOCTYPE html>
 <html lang="cs" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -76,11 +87,11 @@ HTML;
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="paper" style="background:#F5EFE4;">
 <tr><td align="center" style="padding:40px 0;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="surface" style="width:100%;max-width:600px;background:#FFFBF3;">
-<tr><td class="px" style="padding:32px 40px 24px 40px;"><a class="lnk" href="{$e($shop['webUrl'])}" style="font:bold 22px/28px Georgia,'Times New Roman',serif;color:#8C4A22;text-decoration:none;">{$e($shop['shopName'])}</a></td></tr>
+<tr><td class="px" style="padding:32px 40px 24px 40px;"><a class="lnk" href="{$e($shop['webUrl'])}" style="font:bold 22px/28px Georgia,'Times New Roman',serif;color:#8C4A22;text-decoration:none;">{$logo}</a></td></tr>
 <tr><td class="px" style="padding:0 40px;"><div class="line" style="border-top:1px solid #E1D6C3;font-size:0;line-height:0;">&nbsp;</div></td></tr>
-<tr><td class="px" style="padding:32px 40px 16px 40px;"><h1 class="h1" style="margin:0;font:bold 30px/38px Georgia,'Times New Roman',serif;color:#261C16;">{$e($heading)}</h1></td></tr>
+{$hero}<tr><td class="px" style="padding:32px 40px 16px 40px;"><h1 class="h1" style="margin:0;font:bold 30px/38px Georgia,'Times New Roman',serif;color:#261C16;">{$e($heading)}</h1></td></tr>
 {$body}
-<tr><td class="sunken px muted" style="padding:24px 40px;background:#EDE4D5;font:13px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;">{$e($shop['shopName'])} · {$e($shop['address'])} · <a class="muted" href="{$e($tel)}" style="color:#6B5B4E;text-decoration:underline;">{$e($shop['phone'])}</a><br><a class="muted" href="{$e($shop['webUrl'])}" style="color:#6B5B4E;text-decoration:underline;">{$e(preg_replace('#^https?://#', '', $shop['webUrl']) ?? '')}</a></td></tr>
+<tr><td class="sunken px muted" style="padding:24px 40px;background:#EDE4D5;font:13px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;">{$e($shop['shopName'])} · {$e($shop['address'])} · <a class="muted" href="{$e($tel)}" style="color:#6B5B4E;text-decoration:underline;">{$e($shop['phone'])}</a><br>{$footer}<a class="muted" href="{$e($shop['webUrl'])}" style="color:#6B5B4E;text-decoration:underline;">{$e(preg_replace('#^https?://#', '', $shop['webUrl']) ?? '')}</a></td></tr>
 </table>
 </td></tr>
 </table>
@@ -97,7 +108,8 @@ HTML;
         if ($note !== null) {
             $text .= "\n\n" . $note;
         }
-        $text .= "\n\n-- \n" . $shop['shopName'] . ', ' . $shop['address'] . ', ' . $shop['phone'] . "\n" . $shop['webUrl'] . "\n";
+        $text .= "\n\n-- \n" . $shop['shopName'] . ', ' . $shop['address'] . ', ' . $shop['phone'] . "\n"
+            . ($footerNote === null ? '' : $footerNote . "\n") . $shop['webUrl'] . "\n";
 
         return ['html' => $html, 'text' => $text];
     }
@@ -132,6 +144,13 @@ HTML;
                 $rows .= '<tr><td class="ink" style="padding:12px 0 0 0;font:bold 16px/22px Arial,Helvetica,sans-serif;color:#261C16;">Celkem</td>'
                     . '<td class="ink" align="right" style="padding:12px 0 0 0;font:bold 16px/22px Arial,Helvetica,sans-serif;color:#261C16;white-space:nowrap;">' . $e($block['total']) . '</td></tr>';
                 $html .= '<tr><td class="px" style="padding:0 40px 24px 40px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' . $rows . '</table></td></tr>';
+            } elseif ($block['type'] === 'text') {
+                $html .= '<tr><td class="px ink" style="padding:16px 40px 16px 40px;font:16px/24px Arial,Helvetica,sans-serif;color:#261C16;">' . $e($block['text']) . '</td></tr>';
+            } elseif ($block['type'] === 'image') {
+                if ($this->assetBase !== null) {
+                    $html .= '<tr><td style="padding:0 0 8px 0;"><img src="' . $e($this->assetUrl($block['file'])) . '" width="600" height="260" alt="' . $e($block['alt'])
+                        . '" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;font:14px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;"></td></tr>';
+                }
             } else {
                 $html .= '<tr><td class="px" style="padding:0 40px 24px 40px;font:16px/24px Arial,Helvetica,sans-serif;"><a class="lnk" href="' . $e($block['url']) . '" style="color:#8C4A22;text-decoration:underline;">' . $e($block['label']) . '</a></td></tr>';
             }
@@ -157,11 +176,18 @@ HTML;
                     $text .= "\n- " . $row['name'] . ($struck ? ' (nebude)' : '') . ', ' . $row['detail'] . ': ' . $row['price'];
                 }
                 $text .= "\nCelkem: " . $block['total'];
-            } else {
+            } elseif ($block['type'] === 'link') {
                 $text .= "\n\n" . $block['label'] . ': ' . $block['url'];
+            } elseif ($block['type'] === 'text') {
+                $text .= "\n\n" . $block['text'];
             }
         }
 
         return $text;
+    }
+
+    private function assetUrl(string $file): string
+    {
+        return rtrim((string) $this->assetBase, '/') . '/email/' . rawurlencode($file);
     }
 }
