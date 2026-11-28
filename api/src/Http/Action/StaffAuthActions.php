@@ -9,6 +9,7 @@ use Bakery\Auth\StaffAuthService;
 use Bakery\Auth\StaffSession;
 use Bakery\Http\Cookies;
 use Bakery\Http\Json;
+use Bakery\Services;
 use Bakery\Support\Tokens;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -20,7 +21,7 @@ final class StaffAuthActions
         private readonly StaffAuthService $auth,
         private readonly SessionStore $sessions,
         private readonly Cookies $cookies,
-        private readonly ?\Bakery\Services $services = null,
+        private readonly Services $services,
     ) {}
 
     public function csrf(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -53,7 +54,6 @@ final class StaffAuthActions
      */
     public function acceptInvitation(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        \assert($this->services !== null);
         $csrf = Tokens::random();
         $result = $this->services->team()->acceptInvitation($args['token'], Json::body($request), $csrf, Json::ip($request), $request->getHeaderLine('User-Agent'));
 
