@@ -85,7 +85,7 @@ final class Database
     }
 
     /**
-     * A transaction that is retried when MariaDB picks it as a deadlock victim or a lock
+     * A transaction that is retried when MySQL picks it as a deadlock victim or a lock
      * wait times out (parallel submits on the same products/window).
      *
      * @template T

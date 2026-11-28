@@ -13,12 +13,12 @@ staff see the reservations and the bake list in the admin. Development plan: `ou
 ## Run it locally
 
 Prerequisites: PHP 8.3+ with `pdo_mysql` and Argon2 (Homebrew PHP has both), Composer (`brew install composer`),
-Node 22, Docker (for MariaDB and Mailpit only).
+Node 22, Docker (for MySQL and Mailpit only).
 
 ```bash
 make install                    # composer install + npm ci
 cp api/.env.example api/.env    # local settings; set OWNER_PASSWORD or the seed prints a random one
-make db                         # terminal 1: MariaDB 11.4 on 127.0.0.1:3316 (+ test DB bakery_test)
+make db                         # terminal 1: MySQL 8.4 LTS on 127.0.0.1:3316 (+ test DB bakery_test)
 make mailpit                    # terminal 2: SMTP 127.0.0.1:1025, inbox http://localhost:8025
 make migrate seed               # schema + roles, settings, owner account, mock catalogue
 make api                        # terminal 3: http://localhost:8180/api/v1/health
@@ -29,6 +29,19 @@ make admin                      # terminal 6: http://localhost:5181/admin
 
 In the den the same six commands are services of the `monorepo` subproject (`db`, `mailpit`, `api`,
 `mail-worker`, `web`, `admin`); start them with `start_services`.
+
+### Database
+
+Production runs **MySQL** (CEO decision, 28 Nov 2026), so dev, tests and CI run **MySQL 8.4 LTS**
+(`mysql:8.4` image, tested on 8.4.13) with `utf8mb4` / `utf8mb4_czech_ci`. Keep SQL portable to MySQL
+8.4: no MariaDB-only syntax (`RETURNING`, sequences); upserts use the row alias
+`INSERT … VALUES (…) AS new ON DUPLICATE KEY UPDATE col = new.col` (the `VALUES()` function is
+deprecated in MySQL). Phinx runs with `column_null_default => false`: a column is `NOT NULL` unless
+its migration says `'null' => true`. `DatabaseEngineTest` checks the engine, collation and these rules.
+
+Dev data lives in the Docker volume `bakery-mysql-data`; the old MariaDB volume `bakery-db-data` is no
+longer used (`docker volume rm bakery-db-data` once you don't need it). A fresh volume creates
+`bakery` and `bakery_test` (`api/db/docker-init`); then `make migrate seed`.
 
 The Vite dev servers proxy `/api` to the PHP server, so the session cookie stays first-party.
 Sign in at http://localhost:5181/admin with `OWNER_EMAIL` / `OWNER_PASSWORD` from `api/.env`.
@@ -134,7 +147,7 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 
 | # | Question | Default used |
 |---|---|---|
-| Q1 | Hosting | Local only. PHP built-in server + MariaDB 11.4 (Docker only for DB and Mailpit). Mail worker = loop script locally, cron every minute on hosting (`php bin/mail-worker.php`). No staging deploy script yet: there is no staging target. |
+| Q1 | Hosting | Local only. PHP built-in server + MySQL 8.4 LTS (Docker only for DB and Mailpit; production DB is MySQL). Mail worker = loop script locally, cron every minute on hosting (`php bin/mail-worker.php`). No staging deploy script yet: there is no staging target. |
 | Q2 | PHP framework | Slim 4 + PHPMailer. |
 | Q3 | Opening days | Út–Pá 7–18, So 7–12 (website version); admin can change them in phase 1. Seeded windows: Út–Pá 7–9, 9–11, 11–13, 13–15, 15–18; So 7–9, 9–11, 11–12. |
 | Q5 | Real data | Mock: 14 products in Chléb / Pečivo / Sladké / Vánočka, address "Lipová 12", phone +420 601 234 567, sender objednavky@pekarnaulipy.cz, cutoff 18:00 the day before, 7 days ahead. |

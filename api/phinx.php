@@ -30,4 +30,8 @@ return [
         'test' => $db($config->get('DB_TEST_NAME', 'bakery_test')),
     ],
     'version_order' => 'creation',
+    // Phinx 0.16 makes columns NULL unless told otherwise. Our migrations mark nullable
+    // columns with 'null' => true, so everything else is NOT NULL (MySQL also rejects
+    // nullable primary-key parts, which MariaDB silently turned NOT NULL).
+    'feature_flags' => ['column_null_default' => false],
 ];
