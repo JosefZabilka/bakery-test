@@ -21,6 +21,7 @@ export const routes: RouteObject[] = [
       { path: '/rezervace/:id/upravit', lazy: async () => ({ Component: (await import('./features/reservations/ReservationFormPage')).ReservationFormPage }) },
       { path: '/vyroba', lazy: async () => ({ Component: (await import('./features/production/ProductionPage')).ProductionPage }) },
       { path: '/produkty', lazy: async () => ({ Component: (await import('./features/products/ProductsPage')).ProductsPage }) },
+      { path: '/kategorie-webu', lazy: async () => ({ Component: (await import('./features/categories/CategoriesPage')).CategoriesPage }) },
       { path: '/casy-vyzvednuti', lazy: async () => ({ Component: (await import('./features/pickup/PickupSettingsPage')).PickupSettingsPage }) },
       { path: '*', element: <NotFound /> },
       // Design kit preview: own chunk, not in the login bundle.

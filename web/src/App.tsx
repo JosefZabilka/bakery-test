@@ -1,17 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from 'react-router';
 import { SiteLayout } from './components/SiteLayout';
+import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OfferPage } from './pages/OfferPage';
 
-// Czech paths. Pages of later phases (Domů, O nás, Co pečeme, účet) are not linked anywhere yet.
-// The offer is the landing page; checkout, confirmation, the order link and legal pages load on demand.
+// Czech paths. Domů and the Nabídka are in the main bundle (landing pages); everything else loads on demand.
 export const routes: RouteObject[] = [
+  // W-M20: full-screen search without header and footer.
+  { path: '/hledat', lazy: async () => ({ Component: (await import('./pages/SearchPage')).SearchPage }) },
   {
     element: <SiteLayout />,
     children: [
-      { index: true, element: <Navigate to="/nabidka" replace /> },
+      { index: true, element: <HomePage /> },
       { path: '/nabidka', element: <OfferPage /> },
+      { path: '/nabidka/:slug', lazy: async () => ({ Component: (await import('./pages/ProductPage')).ProductPage }) },
+      { path: '/o-nas', lazy: async () => ({ Component: (await import('./pages/AboutPage')).AboutPage }) },
+      { path: '/co-peceme', element: <Navigate to="/#co" replace /> },
+      { path: '/co-peceme/:slug', lazy: async () => ({ Component: (await import('./pages/CategoryPage')).CategoryPage }) },
       { path: '/kosik', lazy: async () => ({ Component: (await import('./pages/CartPage')).CartPage }) },
       { path: '/vyzvednuti', lazy: async () => ({ Component: (await import('./pages/CheckoutPage')).PickupRoute }) },
       { path: '/kontakt', lazy: async () => ({ Component: (await import('./pages/CheckoutPage')).ContactRoute }) },

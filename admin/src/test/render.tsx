@@ -42,4 +42,4 @@ export function renderApp(path: string) {
   return router;
 }
 
-export const owner = { id: 1, email: 'majitel@pekarnaulipy.cz', name: 'Jana Lipová', role: { slug: 'majitel', name: 'Majitel' }, permissions: ['users.manage', 'reservations.view', 'reservations.manage', 'production.view', 'production.manage', 'products.manage', 'pickup.manage'] };
+export const owner = { id: 1, email: 'majitel@pekarnaulipy.cz', name: 'Jana Lipová', role: { slug: 'majitel', name: 'Majitel' }, permissions: ['users.manage', 'reservations.view', 'reservations.manage', 'production.view', 'production.manage', 'products.manage', 'pickup.manage', 'web.manage'] };

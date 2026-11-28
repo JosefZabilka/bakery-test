@@ -7,10 +7,13 @@ import styles from './DayTabs.module.css';
 const NBSP = '\u00a0';
 
 /** Row of day tabs (tablist with arrow-key navigation, roving tabindex). */
-export function DayTabs({ days, selected, onSelect, label }: { days: Day[]; selected: string | null; onSelect: (date: string) => void; label: string }) {
+export function DayTabs({ days, selected, onSelect, label, isDisabled }: { days: Pick<Day, 'date' | 'soldOut'>[]; selected: string | null; onSelect: (date: string) => void; label: string; isDisabled?: (date: string) => boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const move = (index: number) => {
-    const target = days[(index + days.length) % days.length];
+  const move = (index: number, step = 1) => {
+    // Skip disabled tabs (sold out on the detail) in the direction of travel.
+    let i = index;
+    for (let n = 0; n < days.length && isDisabled?.(days[(i + days.length) % days.length]!.date); n++) i += step;
+    const target = days[(i + days.length) % days.length];
     if (!target) return;
     onSelect(target.date);
     ref.current?.querySelector<HTMLButtonElement>(`#day-${target.date}`)?.focus();
@@ -27,6 +30,7 @@ export function DayTabs({ days, selected, onSelect, label }: { days: Day[]; sele
             date={`${dd}.${NBSP}${m}.`}
             selected={d.date === selected}
             soldOut={d.soldOut}
+            disabled={isDisabled?.(d.date)}
             tabIndex={d.date === selected || (selected === null && i === 0) ? 0 : -1}
             onClick={() => onSelect(d.date)}
             onKeyDown={(e) => {
@@ -35,13 +39,13 @@ export function DayTabs({ days, selected, onSelect, label }: { days: Day[]; sele
                 move(i + 1);
               } else if (e.key === 'ArrowLeft') {
                 e.preventDefault();
-                move(i - 1);
+                move(i - 1, -1);
               } else if (e.key === 'Home') {
                 e.preventDefault();
                 move(0);
               } else if (e.key === 'End') {
                 e.preventDefault();
-                move(days.length - 1);
+                move(days.length - 1, -1);
               }
             }}
           />

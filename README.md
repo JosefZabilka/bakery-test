@@ -112,7 +112,7 @@ Guest reservation for pickup, light mode only (Figma frames W-M03–W-M16, W-D03
 legal W-M57/58, W-D22/23; measured specs in the den outputs t973). Routes: `/nabidka` (offer, `?den=` and
 `?kategorie=`), `/kosik`, `/vyzvednuti` and `/kontakt` (mobile steps 2–3; one page W-D04 from 1024 px),
 `/potvrzeni`, `/o/{number}?t=` (guest order page; `&zrusit=1` opens the cancel dialog), `/obchodni-podminky`,
-`/ochrana-osobnich-udaju`. Pages of later phases are not linked.
+`/ochrana-osobnich-udaju`.
 - Stock, windows, deadlines and "today/tomorrow" come from the API; the client only previews (stepper max =
   server remaining) and takes the server's numbers on every cart check and on a 409 (`stock_changed`,
   `window_full`). Submit uses an `Idempotency-Key` per request body (same body after a network error = same key).
@@ -125,6 +125,41 @@ legal W-M57/58, W-D22/23; measured specs in the den outputs t973). Routes: `/nab
   stand-in (pixabay.com/photos/1868925).
 - A production host must serve `index.html` for unknown paths (SPA) and should add `Referrer-Policy: no-referrer`
   for `/o/*`.
+
+## Phase 2 website pages (`web/`)
+
+Light mode only; Figma W-M01/02/18–23/46–52/56, W-D01/02/06/07/15–19 (measured specs: den outputs t1023).
+
+- **Domů** `/` (W-M01/W-D01): hero with the poster photo as LCP image and a muted 12 s stand-in loop
+  (`web/public/img/hero-loop.mp4`, made from the hero photo; skipped with `prefers-reduced-motion` or Save-Data),
+  address bar with an open/closed badge from `/public/home` (Prague time), Co pečeme tiles + «V prodejně také»,
+  tomorrow's featured cards (add for that day), Velké objednávky band, Kde nás najdete (storefront photo +
+  Google Maps link, no maps API). Anchors `/#co`, `/#velke`, `/#kde` are the header/menu/footer targets.
+- **O nás** `/o-nas` (W-M02/W-D02): static copy; the CTA line uses the calendar («Objednávky na sobotu 28. 11.
+  přijímáme do dnešních 18:00.»).
+- **Co pečeme** `/co-peceme/{slug}` (W-M46–W-M52): lead, facts and tips from the admin (facts are «Label – value»
+  rows), products for the next bookable day with «Znovu v …», CTA to `/nabidka?kategorie=…&den=…`, whole-page
+  loading skeleton (no layout shift), error with retry + phone, empty «Vánočky teď nepečeme», unknown slug → 404 page.
+- **Detail** `/nabidka/{slug}?den=` (W-M18/W-M19/W-D06): gallery, price + Kč/kg, stock badge, day tabs (not-baked
+  days hidden, sold-out tabs disabled, a sold-out day moves to the next free one), stepper (min 1 before adding,
+  trash at 1 when in the cart), add with «Vrátit» toast, allergens (unknown → «Alergeny vám řekneme v prodejně.»),
+  related cards, loading / error / «Tenhle produkt už nepečeme».
+- **Hledání**: mobile `/hledat?q=` full screen without header/footer (W-M20–W-M23), desktop dropdown under the
+  header field (W-D07, «/» focuses, ↓ to results, Esc closes; its body is lazy-loaded). Server search (diacritics-
+  insensitive) for the cart's day, chips «Dostupné na …» + categories filter the results, recent searches (5) in
+  `localStorage`, add with «Vrátit» toast, nothing found with 3 suggestions + call, filter-only empty, error.
+  «Bez mléka» chip left out: search results carry no allergens.
+- Product cards everywhere link to the detail; adding outside the Nabídka moves the cart to that day first
+  (server re-check, `useAddToCart`).
+- Velké objednávky: pickup copy, delivery «připravujeme» until phase 6 (Figma's delivery promise isn't live).
+  Category tips that promised delivery were reworded in the seeder.
+- Stand-in photos (Pixabay, Q21) in `web/public/img` as AVIF/WebP/JPEG at 640/1280 (`<Picture>`).
+
+## Phase 2 admin: Kategorie na webu
+
+`/admin/kategorie-webu` (owner only, `web.manage`; not designed, Q8, built from the kit): cards per category,
+side panel with Název, Titulek v prohlížeči (H1 stays the name, as in Figma), Úvodní text, Fakta (≤ 5), Tipy (≤ 5), photo (same rules as products), field errors
+from the API, toast after save. Managers see an info state and no menu item.
 
 ## Phase 1 admin
 

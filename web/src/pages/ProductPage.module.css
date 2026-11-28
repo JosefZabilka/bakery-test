@@ -1,0 +1,56 @@
+.page { display: flex; flex-direction: column; --side: var(--page-margin); padding-bottom: 40px; }
+.content { display: flex; flex-direction: column; }
+.gallery { display: flex; flex-direction: column; gap: 8px; }
+.mainPhoto { aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-sunken); }
+.mainPhoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.placeholder { display: grid; place-items: center; height: 100%; padding: 24px; font: 400 24px/28px var(--font-serif); color: var(--text-muted); text-align: center; }
+.thumbs { display: flex; gap: 8px; padding: 0 var(--side); }
+.thumb { position: relative; width: 64px; height: 64px; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius); background: var(--bg-sunken); cursor: pointer; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.thumbOn::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--text-ink); border-radius: var(--radius); }
+.info { display: flex; flex-direction: column; gap: 16px; padding: 20px var(--side) 32px; }
+.crumbs { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.crumbs li { display: flex; align-items: center; gap: 4px; }
+.crumbs a { color: var(--accent-crust); text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+.title { font: 600 32px/35px var(--font-serif); color: var(--text-ink); }
+.price { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--text-ink); }
+.muted { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.description { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
+.day { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; min-width: 0; }
+.small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.buy { display: flex; align-items: center; gap: 12px; padding-top: 8px; }
+.buy > [role='group'] { flex: none; width: 132px; }
+.buyButton { flex: 1; }
+.accordion { border-top: 1px solid var(--line-default); }
+.accItem { display: flex; flex-direction: column; gap: 6px; padding: 16px 0; border-bottom: 1px solid var(--line-default); }
+.accHead { margin: 0; font: inherit; }
+.accHead button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; color: var(--text-ink); font: 600 16px/26px var(--font-sans); cursor: pointer; border-radius: 2px; }
+.accHead button:focus-visible { box-shadow: var(--focus-ring); }
+.accBody { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-ink); }
+.related { display: flex; flex-direction: column; gap: 20px; padding: 8px var(--side) 0; }
+.h2 { font: 400 24px/28px var(--font-serif); color: var(--text-ink); }
+.relatedGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+.state { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 24px var(--side) 64px; }
+.bar { display: block; height: 14px; border-radius: var(--radius-badge); background: var(--bg-sunken); }
+.pulse, .bar { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .pulse, .bar { animation: none; } }
+.toast { position: fixed; z-index: 30; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; justify-content: center; }
+
+@media (min-width: 1024px) {
+  .page { --side: max(40px, min(80px, calc((100vw - 1280px) / 2))); padding-bottom: 96px; }
+  .content { flex-direction: row; align-items: flex-start; gap: 80px; padding: 40px var(--side) 80px; }
+  .gallery { position: sticky; top: 24px; flex: 0 1 696px; flex-direction: row-reverse; gap: 16px; }
+  .mainPhoto { flex: 1; max-width: 600px; border-radius: var(--radius); }
+  .thumbs { flex-direction: column; gap: 12px; padding: 0; }
+  .thumb { width: 80px; height: 100px; }
+  .info { flex: 1 1 504px; gap: 20px; padding: 0; }
+  .title { font: 600 40px/44px var(--font-serif); }
+  .description { font: 400 20px/30px var(--font-sans); }
+  .buyButton { flex: 0 1 360px; }
+  .related { gap: 32px; padding: 0 var(--side); }
+  .h2 { font: 400 32px/37px var(--font-serif); }
+  .relatedGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+  .state { padding: 40px var(--side) 96px; }
+}

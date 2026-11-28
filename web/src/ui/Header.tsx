@@ -20,10 +20,12 @@ type Props = {
   cta?: { href: string; label: string };
   /** Content of the full-screen mobile menu (W-M56). */
   menu: ReactNode;
+  /** Search: icon (mobile) / field with dropdown (desktop), before the cart. */
+  search?: ReactNode;
 };
 
 /** Web · Header mobile 16:308 / desktop 16:259 with announcement bar, plus the W-M56 menu. */
-export function Header({ links, cartCount, cartHref, announcement, announcementShort, menuAnnouncement, cta, menu }: Props) {
+export function Header({ links, cartCount, cartHref, announcement, announcementShort, menuAnnouncement, cta, menu, search }: Props) {
   const [open, setOpen] = useState(false);
   const { pathname, hash } = useLocation();
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -98,6 +100,8 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
           >
             <Icon name={open ? 'close' : 'menu'} size={24} />
           </button>
+          {/* Keeps the logo centred against the search + cart pair (no account button before phase 3). */}
+          {search ? <span className={styles.spacer} aria-hidden="true" /> : null}
         </div>
         <Link to="/" className={styles.logo}>
           <Logo />
@@ -120,6 +124,7 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
           </ul>
         </nav>
         <div className={styles.right}>
+          {search}
           <Link to={cartHref} className={styles.iconBtn} aria-label={cartCount > 0 ? `Košík, ${formatPieces(cartCount)}` : 'Košík, prázdný'}>
             <Icon name="cart" size={24} />
             {cartCount > 0 ? (

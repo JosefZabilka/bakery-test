@@ -115,3 +115,73 @@ export type Reservation = {
 };
 
 export type ReservationResponse = { reservation: Reservation; shop?: Shop };
+
+// Phase 2 catalogue (api/docs/phase2-api.md).
+
+export type CatalogProduct = Product & { featured: boolean };
+
+export type Category = {
+  id: number;
+  slug: CategorySlug;
+  name: string;
+  title: string | null;
+  lead: string | null;
+  facts: string[];
+  tips: string[];
+  photo: Photo | null;
+  productCount: number;
+};
+
+export type ShopStatus = {
+  open: boolean;
+  closesAt: string | null;
+  nextOpen: { date: string; weekday: number; time: string } | null;
+};
+
+export type HomeResponse = {
+  shop: Shop;
+  status: ShopStatus;
+  categories: Category[];
+  inStoreAlso: string[];
+  date: string;
+  bookable: boolean;
+  featured: CatalogProduct[];
+};
+
+export type CategoriesResponse = { categories: Category[] };
+
+export type CategoryProduct = CatalogProduct & { nextAvailable: string | null };
+
+export type CategoryResponse = {
+  category: Category;
+  date: string;
+  bookable: boolean;
+  products: CategoryProduct[];
+  empty: boolean;
+  others: Category[];
+  offerCount: number;
+};
+
+export type DayAvailability = Availability | 'unavailable';
+
+export type ProductDay = { date: string; weekday: number; bookable: boolean; availability: DayAvailability; remaining: number | null };
+
+export type ProductDetailResponse = {
+  product: CatalogProduct & { allergens: { code: number; name: string }[] | null; photos: Photo[] };
+  category: { slug: CategorySlug; name: string };
+  requestedDate: string;
+  selectedDate: string;
+  movedToNextFreeDay: boolean;
+  days: ProductDay[];
+  related: CatalogProduct[];
+};
+
+export type SearchResponse = {
+  q: string;
+  date: string;
+  bookable: boolean;
+  tooShort: boolean;
+  results: CatalogProduct[];
+  total: number;
+  alternatives: CatalogProduct[];
+};

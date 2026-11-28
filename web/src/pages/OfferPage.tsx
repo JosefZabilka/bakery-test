@@ -12,6 +12,7 @@ import { bakingDaysLabel } from '../lib/bakingDays';
 import { dayAcc, dayShort, onDay } from '../lib/czechDays';
 import { formatCzk, formatDay, formatPieces, formatTime } from '../lib/format';
 import { photoProps } from '../lib/photo';
+import { productPath } from '../lib/paths';
 import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
 import { Alert } from '../ui/Alert';
@@ -217,6 +218,7 @@ export function OfferPage() {
                   availability={p.availability}
                   headingLevel={2}
                   priority={index < 3}
+                  href={productPath(p.slug)}
                   unavailableNote={p.availability === 'not_baked' ? bakingDaysLabel(p.bakingDays) : selected ? nextBakingNote(p, selected, tabs) : undefined}
                   onAdd={() => {
                     if (selected) cart.setDate(selected);

@@ -1,10 +1,17 @@
-.card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Whole card → detail: the name link stretches over the card; the foot (button, stepper) sits above it. */
+.link { color: inherit; text-decoration: none; }
+.link::after { content: ''; position: absolute; z-index: 1; inset: 0; border-radius: var(--radius); }
+.link:focus-visible { box-shadow: none; outline: none; }
+.link:focus-visible::after { box-shadow: var(--focus-ring); }
+.linked:hover .name { text-decoration: underline; text-underline-offset: 3px; }
+.linked .foot { position: relative; z-index: 2; }
 .photo { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--radius); background: var(--bg-sunken); }
 .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .inCart .photo::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent-crust); border-radius: var(--radius); pointer-events: none; }
 .unavailable .photo img { opacity: 0.55; }
 .placeholder { display: grid; place-items: center; height: 100%; padding: 16px; text-align: center; font: 400 20px/25px var(--font-serif); color: var(--text-muted); }
-.badge { position: absolute; z-index: 1; left: 8px; top: 8px; }
+.badge { position: absolute; z-index: 2; left: 8px; top: 8px; }
 .body { display: flex; flex-direction: column; gap: 2px; }
 .name { font: 400 20px/25px var(--font-serif); color: var(--text-ink); }
 .note { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }

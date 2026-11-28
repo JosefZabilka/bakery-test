@@ -12,48 +12,49 @@ use Phinx\Seed\AbstractSeed;
  */
 final class A6WebsiteMenuSeeder extends AbstractSeed
 {
+    // Copy from Figma W-M46–W-M49 (T1023 specs). Facts are «Label – value» rows (the web splits them).
     private const CATEGORIES = [
         'chleb' => [
             'title' => 'Chléb z vlastního kvasu',
-            'lead' => 'Žitný kvas krmíme každý den. Těsto zraje přes noc, proto má chléb vláčnou střídu a křupavou kůrku.',
-            'facts' => ['Kvas krmíme každý den', 'Těsto zraje 18 hodin', 'Bez konzervantů a zlepšujících přípravků'],
+            'lead' => 'Chleba pečeme z vlastního žitného kvasu, který krmíme dvakrát denně. Těsto zraje přes noc v chladu a ráno ho pečeme na kameni.',
+            'facts' => ['Kvas zraje – 18 hodin', 'První chleby z pece – v 5:00', 'Čerstvý vydrží – 3 dny v plátěném sáčku'],
             'tips' => [
-                'Chléb skladujte v plátěném sáčku nebo v chlebníku, ne v igelitu.',
-                'Den starý chléb oživíte pár minutami v troubě na 180 °C.',
-                'Krajíce můžete zamrazit a opékat rovnou z mrazáku.',
+                'V plátěném sáčku nebo v chlebníku, ne v igelitu.',
+                'Nakrojenou stranou dolů na prkénku, kůrka zůstane křupavá.',
+                'Na víc dní ho nakrájejte a zamrazte, rozmrazíte v toustovači.',
             ],
             'photo' => 'bread-bag.jpg',
         ],
         'pecivo' => [
             'title' => 'Pečivo každé ráno čerstvé',
-            'lead' => 'Rohlíky, kaiserky a bagety pečeme od čtyř ráno, aby byly na pultu teplé, když otevíráme.',
-            'facts' => ['První plech v 6:30', 'Mouka z českých mlýnů', 'Bagety s dlouhým vedením těsta'],
+            'lead' => 'Rohlíky, bagety a housky pečeme třikrát denně v malých várkách, aby byly křupavé i odpoledne.',
+            'facts' => ['Pečeme – v 5:00, 10:00 a 14:00', 'Bagety – dvakrát denně', 'Mouka – z mlýna Herbia v Mohelnici'],
             'tips' => [
-                'Pečivo na snídani si rezervujte do 18:00 den předem.',
-                'Bagetu pokropte vodou a dejte na 3 minuty do trouby.',
-                'Na víkend pečeme víc celozrnného.',
+                'Od 50 kusů upečeme várku jen pro vás na zvolený čas.',
+                'Rohlíky a housky vám rádi nakrájíme.',
+                'Velkou objednávku vám připravíme k vyzvednutí na zvolený čas.',
             ],
             'photo' => 'rolls.jpg',
         ],
         'sladke' => [
             'title' => 'Sladké z pravého másla',
-            'lead' => 'Koláče, šneci a croissanty z pravého másla, tvarohu z farmy a máku, který si meleme sami.',
-            'facts' => ['Pravé máslo, žádné ztužené tuky', 'Tvaroh z farmy', 'Mák meleme čerstvý'],
+            'lead' => 'Šneky, croissanty a koláče děláme z pravého másla, tvarohu z Olešnice a vlastních náplní. V sobotu pečeme dvojnásobek.',
+            'facts' => ['Máslo – 82 %, žádný margarín', 'Těsto na croissanty – skládáme 2 dny', 'Nejvíc sladkého – v sobotu ráno'],
             'tips' => [
-                'Croissant je nejlepší do pár hodin po upečení.',
-                'Koláče vydrží do druhého dne pod utěrkou.',
-                'Na oslavu objednejte aspoň dva dny předem.',
+                'Nejkřupavější jsou do poledne, rezervujte je na ranní čas.',
+                'Druhý den je ohřejte 3 minuty v troubě na 180 °C.',
+                'Koláče s tvarohem uložte do lednice.',
             ],
             'photo' => 'croissant.jpg',
         ],
         'vanocka' => [
-            'title' => 'Vánočka podle babičky',
-            'lead' => 'Pleteme ji ručně, s máslem, citronovou kůrou a mandlemi. Pečeme ji v pátek a v sobotu.',
-            'facts' => ['Pletená ručně z devíti pramenů', 'Máslo, žloutky a citronová kůra', 'Jen v pátek a v sobotu'],
+            'title' => 'Vánočka podle receptu z roku 1998',
+            'lead' => 'Vánočku pleteme z devíti pramenů podle receptu z roku 1998, s rozinkami, mandlemi a citronovou kůrou. Pečeme ji v pátek a v sobotu.',
+            'facts' => ['Pečeme – v pátek a v sobotu', 'Rezervace – do čtvrtka 18:00', 'Čerstvá vydrží – 4 dny v sáčku'],
             'tips' => [
-                'Vánočku skladujte zabalenou v utěrce.',
-                'Starší vánočka je skvělá na francouzský toast.',
-                'Na Vánoce si ji rezervujte s předstihem.',
+                'Od 1. 12. pečeme vánočky každý den kromě pondělí.',
+                'Na 23. a 24. 12. je rezervujte nejpozději do 20. 12.',
+                'Deset a více kusů připravíme jako velkou objednávku.',
             ],
             'photo' => 'vanocka.jpg',
         ],

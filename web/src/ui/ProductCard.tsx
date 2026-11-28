@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { formatCzk } from '../lib/format';
 import { availability } from './availability';
 import { Badge } from './Badge';
@@ -24,6 +25,8 @@ export type ProductCardProps = {
   headingLevel?: 2 | 3;
   /** First row of the grid: load the photo eagerly (LCP). */
   priority?: boolean;
+  /** Product detail (W-M18): the whole card links there; the button/stepper keeps its own click. */
+  href?: string;
   onAdd: () => void;
   onChangeQty: (qty: number) => void;
 };
@@ -32,7 +35,7 @@ export type ProductCardProps = {
  * Web · Product card 15:144 — S below 1024 px (price above a full-width button), L from 1024 px.
  * States Available / Low / SoldOut / InCart (+ «Tento den nepečeme», Bragi's proposal).
  */
-export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remaining, inCart, availability: verdict = 'available', unavailableNote, maxWithoutLimit = 99, headingLevel = 3, priority = false, onAdd, onChangeQty }: ProductCardProps) {
+export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remaining, inCart, availability: verdict = 'available', unavailableNote, maxWithoutLimit = 99, headingLevel = 3, priority = false, href, onAdd, onChangeQty }: ProductCardProps) {
   const Name = headingLevel === 2 ? 'h2' : 'h3';
   const notBaked = verdict === 'not_baked';
   const soldOut = !notBaked && (verdict === 'sold_out' || (remaining !== null && remaining <= 0));
@@ -47,7 +50,7 @@ export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remai
           : availability(remaining);
   const max = remaining === null ? maxWithoutLimit : Math.max(remaining, 0);
   return (
-    <article className={[styles.card, unavailable ? styles.unavailable : '', inCart > 0 ? styles.inCart : ''].join(' ')}>
+    <article className={[styles.card, href ? styles.linked : '', unavailable ? styles.unavailable : '', inCart > 0 ? styles.inCart : ''].join(' ')}>
       <div className={styles.photo}>
         {photoUrl ? (
           <img src={photoUrl} srcSet={photoSrcSet} sizes="(min-width: 1024px) 282px, (min-width: 600px) 220px, 50vw" alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" width={282} height={353} />
@@ -63,7 +66,15 @@ export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remai
         ) : null}
       </div>
       <div className={styles.body}>
-        <Name className={styles.name}>{name}</Name>
+        <Name className={styles.name}>
+          {href ? (
+            <Link to={href} className={styles.link}>
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
+        </Name>
         {note ? <p className={styles.note}>{note}</p> : null}
       </div>
       <div className={styles.foot}>

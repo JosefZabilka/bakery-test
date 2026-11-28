@@ -7,6 +7,8 @@ import { hoursLines } from '../lib/hours';
 import { Footer } from '../ui/Footer';
 import { Header } from '../ui/Header';
 import { Icon } from '../ui/Icon';
+import { HeaderSearch } from '../search/HeaderSearch';
+import { categoryPath } from '../lib/paths';
 import styles from './SiteLayout.module.css';
 
 const CATEGORIES = [
@@ -17,15 +19,17 @@ const CATEGORIES = [
 ];
 
 export function SiteLayout() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const settings = useSettings();
   const days = useDays();
   const cart = useCart();
 
-  // A new page starts at the top.
+  // A new page starts at the top; «/#kde», «/#velke», «/#co» scroll to their section.
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [pathname, hash]);
 
   const shop = settings.data?.shop;
   const hours = settings.data ? hoursLines(settings.data.openingHours) : [];
@@ -39,9 +43,12 @@ export function SiteLayout() {
       </a>
       <Header
         links={[
-          { href: '/nabidka', label: 'Nabídka', current: pathname.startsWith('/nabidka') },
-          { href: '#kontakt', label: 'Kontakt' },
+          { href: '/nabidka', label: 'Nabídka', current: pathname.startsWith('/nabidka') || pathname.startsWith('/co-peceme') },
+          { href: '/o-nas', label: 'O nás', current: pathname === '/o-nas' },
+          { href: '/#velke', label: 'Velké objednávky', current: pathname === '/' && hash === '#velke' },
+          { href: '/#kde', label: 'Kontakt' },
         ]}
+        search={<HeaderSearch />}
         cartCount={cartPieces(cart)}
         cartHref="/kosik"
         announcement={bar?.long}
@@ -52,14 +59,20 @@ export function SiteLayout() {
           <nav aria-label="Hlavní menu" className={styles.menu}>
             <ul className={styles.menuList}>
               <li>
-                <Link to="/nabidka" className={`${styles.menuMain} ${styles.menuGroup}`}>
+                <Link to="/nabidka" className={styles.menuMain}>
                   Nabídka
+                  <Icon name="chevron_right" size={24} />
+                </Link>
+              </li>
+              <li>
+                <Link to="/#co" className={`${styles.menuMain} ${styles.menuGroup}`}>
+                  Co pečeme
                   <Icon name="chevron_right" size={24} />
                 </Link>
                 <ul className={styles.menuSubs}>
                   {CATEGORIES.map((c) => (
                     <li key={c.slug}>
-                      <Link to={`/nabidka?kategorie=${c.slug}`} className={styles.menuSub}>
+                      <Link to={categoryPath(c.slug)} className={styles.menuSub}>
                         {c.label}
                       </Link>
                     </li>
@@ -67,10 +80,22 @@ export function SiteLayout() {
                 </ul>
               </li>
               <li>
-                <a href="#kontakt" className={styles.menuMain}>
+                <Link to="/o-nas" className={styles.menuMain}>
+                  O nás
+                  <Icon name="chevron_right" size={24} />
+                </Link>
+              </li>
+              <li>
+                <Link to="/#velke" className={styles.menuMain}>
+                  Velké objednávky
+                  <Icon name="chevron_right" size={24} />
+                </Link>
+              </li>
+              <li>
+                <Link to="/#kde" className={styles.menuMain}>
                   Kontakt
                   <Icon name="chevron_right" size={24} />
-                </a>
+                </Link>
               </li>
             </ul>
             <div className={styles.menuFoot}>
@@ -103,6 +128,8 @@ export function SiteLayout() {
         hours={hours}
         links={[
           { href: '/nabidka', label: 'Nabídka' },
+          { href: '/#velke', label: 'Velké objednávky' },
+          { href: '/o-nas', label: 'O nás' },
           { href: '/obchodni-podminky', label: 'Obchodní podmínky' },
           { href: '/ochrana-osobnich-udaju', label: 'Ochrana osobních údajů' },
         ]}
