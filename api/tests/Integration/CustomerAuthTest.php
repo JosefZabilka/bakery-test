@@ -120,9 +120,15 @@ final class CustomerAuthTest extends CustomerTestCase
         self::assertStringContainsString('bakery_customer=; Path=/; SameSite=Lax; Max-Age=0', implode("\n", $out->getHeader('Set-Cookie')));
         self::assertSame(401, $this->request('GET', '/api/v1/me')->getStatusCode());
         self::assertSame(401, $this->request('POST', '/api/v1/auth/logout', [])->getStatusCode());
+        // The website's session check: 200 with no customer instead of a 401.
+        $session = $this->request('GET', '/api/v1/auth/session');
+        self::assertSame(200, $session->getStatusCode());
+        self::assertSame(['customer' => null], $this->json($session));
+        self::assertSame('no-store', $session->getHeaderLine('Cache-Control'));
 
         $this->cookies = $phone;
         self::assertSame(200, $this->request('GET', '/api/v1/me')->getStatusCode());
+        self::assertSame(self::EMAIL, $this->json($this->request('GET', '/api/v1/auth/session'))['customer']['email']);
     }
 
     public function testSessionLastsThirtyDays(): void
@@ -256,6 +262,7 @@ final class CustomerAuthTest extends CustomerTestCase
 
         // The open session ends at once.
         self::assertSame(401, $this->request('GET', '/api/v1/me')->getStatusCode());
+        self::assertNull($this->json($this->request('GET', '/api/v1/auth/session'))['customer']);
 
         // Login answers like a wrong password.
         $this->newBrowser();

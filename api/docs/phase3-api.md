@@ -21,6 +21,7 @@ codes/SMS (none anywhere).
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
+| GET | `/auth/session` | – | 200 `{customer}` or `{customer: null}` (no session, expired, blocked or closed), `Cache-Control: no-store`. The website's session check on every page (web #1031): no 401 in the console for signed-out visitors. |
 | POST | `/auth/register` | `{name, email, password, phone?}` | 201 + cookie, `{customer, expiresAt}`. Signed in at once (Q4: verification only marks the e-mail). E01 with a 24 h link to `WEB_URL/ucet/overeni-emailu#token=…`. 422 `fields` name/email/phone/password (same rules as checkout; password ≥ 8 chars with a letter and a digit). 409 `email_taken` (also `fields.email`). 429 after 10 sign-ups an hour from one IP. The account takes over the `customers` row the shop already knows by this e-mail (Q11). Audit `customer.register`. |
 | POST | `/auth/login` | `{email, password}` | 200 + cookie, `{customer, expiresAt}`; sets `last_login_at`. 401 `invalid_credentials` (same message for wrong password, unknown e-mail, blocked or closed account) with `attemptsLeft`. **Lockout**: 5 failures for one e-mail within 10 min lock it for **15 min** from the 5th → 429 `login_locked` {retryAfter, lockedUntil}, `Retry-After`; retrying while locked doesn't extend it, a success resets the count. 30 failures from one IP in 10 min → 429 `too_many_attempts`. Shares `login_attempts` with staff (scope `customer`). |
 | POST | `/auth/logout` | – | 204, cookie cleared, this device's session deleted. 401 without a session. |

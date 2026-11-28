@@ -25,7 +25,7 @@ const base = (signedIn: Customer | null) => ({
   'GET /public/pickup-windows': () => ({ status: 200, body: WINDOWS }),
   'GET /public/products': () => ({ status: 200, body: { date: '2026-11-28', bookable: true, products: [] } }),
   'GET /csrf': () => ({ status: 200, body: { csrfToken: 'test-csrf' } }),
-  'GET /me': () => (signedIn ? { status: 200, body: { customer: signedIn } } : { status: 401, body: { error: { code: 'unauthenticated', message: 'Přihlaste se.' } } }),
+  'GET /auth/session': () => ({ status: 200, body: { customer: signedIn } }),
 });
 
 afterEach(() => cart.reset());

@@ -83,6 +83,7 @@ final class AppFactory
                 }
             };
             $v1->group('/auth', function (RouteCollectorProxy $g) use ($customer, $customerOnly): void {
+                $g->get('/session', static fn($rq, $rs) => $customer()->session($rq, $rs));
                 $g->post('/register', static fn($rq, $rs) => $customer()->register($rq, $rs));
                 $g->post('/login', static fn($rq, $rs) => $customer()->login($rq, $rs));
                 $g->post('/logout', static fn($rq, $rs) => $customer()->logout($rq, $rs))->add($customerOnly);

@@ -6,10 +6,10 @@ import type { AuthResponse, CartItem, Customer, EditCheckResponse, FavouritesRes
 
 export const ME_KEY = ['me'] as const;
 
-/** null = signed out (401); errors other than 401 stay errors (offline ≠ signed out). */
+/** null = signed out. GET /auth/session answers 200 either way (no 401 logged for every visitor). */
 async function fetchMe(): Promise<Customer | null> {
   try {
-    return (await api.get<{ customer: Customer }>('/me')).customer;
+    return (await api.get<{ customer: Customer | null }>('/auth/session')).customer;
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) return null;
     throw e;
