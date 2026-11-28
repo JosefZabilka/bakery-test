@@ -40,6 +40,20 @@ final class ReservationRepository
     }
 
     /**
+     * A reservation of a signed-in customer: made under the account's customer or with the
+     * account's e-mail (Q11, phone orders included). Others' numbers answer like unknown ones.
+     *
+     * @return Row|null
+     */
+    public function findOwned(int $number, int $customerId, string $email, bool $forUpdate = false): ?array
+    {
+        $row = Database::run($this->pdo, 'SELECT * FROM reservations WHERE number = ? AND (customer_id = ? OR customer_email = ?)'
+            . ($forUpdate ? ' FOR UPDATE' : ''), [$number, $customerId, $email])->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
      * @param list<int> $ids
      * @return array<int, list<array{productId: int, name: string, unitPriceCzk: int, qty: int, lineTotalCzk: int}>>
      */

@@ -106,6 +106,14 @@ category form `GET/PUT /admin/categories/{id}` and its photo upload (owner only)
 and `allergens`. Details: [`api/docs/phase2-api.md`](api/docs/phase2-api.md). Existing DB: `make migrate` (or
 `vendor/bin/phinx migrate`) and `vendor/bin/phinx seed:run -s A6WebsiteMenuSeeder` for the full menu.
 
+## Phase 3 API (customer accounts)
+
+Customer sign-up/login/logout (cookie `bakery_customer`, 30 days per device, lock 15 min after 5 failures),
+e-mail verification (24 h), forgotten/new password (60 min, signs out other devices), profile `GET/PATCH /me`,
+own reservations (`/me/reservations`, incl. phone orders with the same e-mail), self-cancel, edit until the
+deadline, "Objednat znovu" and favourites. Blocked/closed accounts can't log in or reserve on the web.
+Details: [`api/docs/phase3-api.md`](api/docs/phase3-api.md). Existing DB: `make migrate`.
+
 ## Phase 1 website (`web/`)
 
 Guest reservation for pickup, light mode only (Figma frames W-M03–W-M16, W-D03–W-D05, WA-M16, G-M/G-D 01–10,
@@ -220,11 +228,14 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 | Q1 | Hosting | Local only. PHP built-in server + MySQL 8.4 LTS (Docker only for DB and Mailpit; production DB is MySQL). Mail worker = loop script locally, cron every minute on hosting (`php bin/mail-worker.php`). No staging deploy script yet: there is no staging target. |
 | Q2 | PHP framework | Slim 4 + PHPMailer. |
 | Q3 | Opening days | Út–Pá 7–18, So 7–12 (website version); admin can change them in phase 1. Seeded windows: Út–Pá 7–9, 9–11, 11–13, 13–15, 15–18; So 7–9, 9–11, 11–12. |
+| Q4 | Verified e-mail before an account works? | No: the account works at once, verification only marks the e-mail (phase 3). |
 | Q5 | Real data | Mock: 17 products (phase 2 menu) in Chléb / Pečivo / Sladké / Vánočka, address "Lipová 12", phone +420 601 234 567, sender objednavky@pekarnaulipy.cz, cutoff 18:00 the day before, 7 days ahead. |
-| Q6 | Guest cancel link | Guests cancel by phone; no guest link in phase 1; E02/E07 show the phone instead of links. |
+| Q6 | Guest cancel link | Signed link `/o/{number}?t=` (read + Zrušit) since phase 1; accounts in phase 3 see the same orders in the profile. |
+| Q7 | "Upravit" a reservation | Customer edits day, window, items and note until the self-cancel deadline (`PATCH /me/reservations/{number}`). |
 | Q8 | Category texts | Title, lead, up to 5 facts and 5 tips + photo per category, edited in a small admin form (owner). |
 | Q9 | Product detail | Description (≤ 500) and the 14 EU allergens by number; null = not filled in yet. |
 | Q10 | Undesigned pages | Built from existing components (week view = list grouped by day). |
+| Q11 | Phone orders in the profile | Matched by e-mail (and by the account's customer); manual linking comes with Zákazníci (phase 4). |
 | Q13 | Legal texts | Placeholder text, clearly marked (phase 1). |
 | Q14 | System e-mails | v6 layout with short copy (staff password reset is the first one). |
 | Q17 | "Nevyzvednutá" | Not in phase 1. |

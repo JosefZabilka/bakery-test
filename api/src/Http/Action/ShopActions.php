@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Bakery\Http\Action;
 
 use Bakery\Http\ApiError;
+use Bakery\Http\Cookies;
 use Bakery\Http\Json;
 use Bakery\Pickup\PickupCalendar;
 use Bakery\Reservations\Ics;
@@ -87,7 +88,17 @@ final class ShopActions
     public function createReservation(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $key = $request->getHeaderLine('Idempotency-Key');
-        $result = $this->services->reservations()->create(Json::body($request), null, Json::ip($request), $key === '' ? null : $key);
+        $body = Json::body($request);
+        $customer = is_array($body['customer'] ?? null) ? $body['customer'] : [];
+        $email = is_string($customer['email'] ?? null) ? $customer['email'] : null;
+        $token = $request->getCookieParams()[Cookies::CUSTOMER_SESSION] ?? '';
+        $session = $this->services->customerSessions()->find(is_string($token) ? $token : '');
+        // A blocked or closed account cannot order on the web, not even as a guest with its e-mail.
+        if ($this->services->customerAuth()->emailRefused($email)) {
+            $phone = $this->services->settings()->shop()['phone'];
+            throw new ApiError(403, 'account_blocked', 'Rezervaci přes web teď nemůžeme přijmout. Zavolejte nám prosím' . ($phone === '' ? '.' : ' na ' . $phone . '.'));
+        }
+        $result = $this->services->reservations()->create($body, null, Json::ip($request), $key === '' ? null : $key, $session?->customerId);
 
         return Json::respond($response, $result['body'], $result['status']);
     }
