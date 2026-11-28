@@ -22,7 +22,7 @@ final class PhotoProcessor
 
     /**
      * @param array{x: int, y: int, width: int, height: int}|null $crop in source pixels
-     * @param 'products'|'categories' $folder
+     * @param 'products'|'categories'|'brand' $folder
      * @return array{path: string, variants: array{widths: list<int>, formats: list<string>}}
      */
     public function process(string $file, int $size, int $productId, ?array $crop, string $folder = 'products'): array

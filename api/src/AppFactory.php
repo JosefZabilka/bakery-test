@@ -223,6 +223,8 @@ final class AppFactory
                 $g->get('/settings', static fn($rq, $rs) => $settings()->all($rq, $rs))->add($can(P::SETTINGS_MANAGE));
                 $g->get('/settings/{group:bakery|appearance|web}', static fn($rq, $rs, $a) => $settings()->group($rq, $rs, $a))->add($can(P::WEB_MANAGE));
                 $g->put('/settings/{group:bakery|appearance|web}', static fn($rq, $rs, $a) => $settings()->save($rq, $rs, $a))->add($can(P::WEB_MANAGE));
+                $g->post('/settings/appearance/{key:logo|storefront_photo}', static fn($rq, $rs, $a) => $settings()->uploadMedia($rq, $rs, $a))->add($can(P::WEB_MANAGE));
+                $g->delete('/settings/appearance/{key:logo|storefront_photo}', static fn($rq, $rs, $a) => $settings()->removeMedia($rq, $rs, $a))->add($can(P::WEB_MANAGE));
                 $g->get('/settings/{group:email}', static fn($rq, $rs, $a) => $settings()->group($rq, $rs, $a))->add($can(P::SETTINGS_MANAGE));
                 $g->put('/settings/{group:email}', static fn($rq, $rs, $a) => $settings()->save($rq, $rs, $a))->add($can(P::SETTINGS_MANAGE));
                 $g->post('/settings/email/test', static fn($rq, $rs) => $settings()->testEmail($rq, $rs))->add($can(P::SETTINGS_MANAGE));

@@ -39,6 +39,7 @@ final class SettingsService
         private readonly SecretBox $secrets,
         private readonly AuditLog $audit,
         private readonly Media $media,
+        private readonly ?BrandMedia $brandMedia = null,
     ) {}
 
     /** @return array{groups: array<string, array<string, mixed>>} */
@@ -137,6 +138,45 @@ final class SettingsService
         $this->settings->forget();
 
         return $this->group($group);
+    }
+
+    /**
+     * «Vzhled» files (NS06/NS07): stores an uploaded logo or storefront photo, or removes it
+     * ($file null). The replaced files are deleted after the change is saved.
+     *
+     * @param 'logo'|'storefront_photo' $key
+     *
+     * @return array{values: array<string, mixed>, savedAt: string|null}
+     */
+    public function saveMedia(string $key, ?string $file, int $size, StaffSession $me, string $ip): array
+    {
+        if ($this->brandMedia === null) {
+            throw new \LogicException('BrandMedia not configured');
+        }
+        $old = $this->current($key);
+        $path = $file === null ? '' : ($key === 'logo' ? $this->brandMedia->logo($file, $size) : $this->brandMedia->storefront($file, $size));
+        try {
+            Database::transaction($this->pdo, function () use ($key, $old, $path, $me, $ip): void {
+                if ($old === $path) {
+                    return;
+                }
+                $now = $this->clock->nowDb();
+                $this->settings->set($key, $path, $now);
+                $this->settings->set(self::VERSION_KEY, (string) ($this->settings->int(self::VERSION_KEY, 0) + 1), $now);
+                $this->audit->record($me->userId, 'settings.save', 'settings', 'appearance', [$key => $old === '' ? null : $old], [$key => $path === '' ? null : $path], $ip);
+            });
+        } catch (\Throwable $e) {
+            if ($path !== '') {
+                $this->brandMedia->remove($path);
+            }
+            throw $e;
+        }
+        $this->settings->forget();
+        if ($old !== '' && $old !== $path) {
+            $this->brandMedia->remove($old);
+        }
+
+        return $this->group('appearance');
     }
 
     /**
