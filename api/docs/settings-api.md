@@ -1,0 +1,80 @@
+# Settings API (goal #32, «Nastavení»)
+
+DB-backed settings for an installable bakery: one registry, admin read/write per group, publishable
+site keys and «Povolené domény» (CORS) for websites on other domains. Spec: den outputs t984/impact.md §2–3,
+t985/settings-spec.md. Admin screens come with #1057, hardcoding removal with #1058.
+
+## Storage
+- Table `settings` (`key`, `value`, `updated_at`), unchanged since phase 0.
+- `src/Settings/SettingsSchema.php` = the registry: every Nastavení key with type, group, visibility
+  (`public` → `GET /public/settings`, `admin`, `secret` = write-only) and a **neutral** product default.
+  `Settings::get($key)` falls back to that default when the row is missing.
+- Bakery values (today Pekárna U Lípy) come from `db/seeds/A2SettingsSeeder.php` (`INSERT IGNORE`: admin
+  edits survive a re-seed). Splitting base/demo seeders is the installer's job (#987).
+- Phase 0 keys stay readable: `address` → `address_street`, `sender_email/name` → `mail_from_email/name`
+  (migration 20261128000006 copies them; `SettingsSchema::LEGACY` reads the old key until the new one exists).
+- Secrets (`smtp_password`) are encrypted with `APP_KEY` from `.env` (sodium secretbox, `v1:` prefix).
+  Without `APP_KEY` saving a secret answers 409 `app_key_missing`. Generate one:
+  `php -r 'echo "base64:", base64_encode(random_bytes(32)), PHP_EOL;'`.
+- `settings_version` goes +1 on every save that changes something (also in the public `brand.version`).
+
+## Groups and keys
+| Group (route) | Permission | Keys |
+|---|---|---|
+| `bakery` (Pekárna) | `web.manage` (owner) | shop_name*, shop_name_genitive, shop_name_locative, about_short (≤200), address_street, address_city, address_zip (→ "616 00"), phone (CZ → "+420 601 234 567"), contact_email, legal_operator, legal_ico (8 digits + checksum), legal_dic (CZ + 8–10 digits), legal_address, payment_note (≤120), cancel_terms_text (≤1000) |
+| `appearance` (Vzhled) | `web.manage` | brand_accent (#RRGGBB, white text contrast ≥ 4.5 : 1), logo + storefront_photo (media, read-only here: upload endpoints come with #1057), storefront_alt |
+| `email` (Odesílání) | `settings.manage` (owner, vedoucí) | smtp_host, smtp_port (1–65535), smtp_encryption (ssl/starttls/none), smtp_user, smtp_password (secret), mail_from_name, mail_from_email (required once smtp_host is set) |
+| `web` (Propojení s webem) | `web.manage` | web_mode (shipped/same_domain/other_domain), web_url (https, path allowed, required unless shipped), admin_url, order_page_mode (customer_site/hosted), allowed_origins (list of `https://host[:port]`, max 20, no duplicates; `http` only for localhost/127.0.0.1/*.test) |
+
+## Endpoints
+All under `/api/v1`, staff session + CSRF like every admin route.
+- `GET /admin/settings` (settings.manage) → `{groups: {<group>: {values, savedAt}}}`, only the groups the user may see.
+- `GET /admin/settings/{group}` → `{values: {key: value}, savedAt}`. Secret: `{set, readable}` (`readable` false =
+  stored with another APP_KEY). Media: `{path, url}` or null. Ints as numbers, origins as an array.
+- `PUT /admin/settings/{group}` `{values: {key: value}}` → same shape. Partial: keys not sent stay. Errors: 422
+  `validation_failed` with `fields` (Czech messages; unknown key / other group's key = "Neznámé nastavení.").
+  Nothing is saved when any field fails. Secret `""` = unchanged, `null` = removed. Audited as `settings.save`
+  (only changed keys; secrets as `••••`).
+- `POST /admin/settings/email/test` `{to?}` (settings.manage) → `{sent, to, mode}`; sends now through the current
+  server (not the outbox). 409 `sending_not_set_up` without a server; 502 `smtp_failed` with `error.detail` = raw
+  SMTP error for the code box.
+- `GET /admin/site-keys` (web.manage) → `{keys: [{id, name, kind, masked, createdAt, createdBy, lastUsedAt, lastOrigin, active, revokedAt}]}`.
+- `POST /admin/site-keys` `{name, kind: live|test}` → 201 `{key, secret}`; `secret` (`pk_live_<32 hex>`) is shown
+  only here, the DB keeps its sha256. Max 10 active keys (409 `too_many_keys`).
+- `POST /admin/site-keys/{id}/revoke` → `{key}`; final, idempotent.
+- `GET /admin/web-connection` → `{status: {mode, state, lastRequestAt, lastOrigin, today: {accepted, rejected, reservations}, origins: […]}}`;
+  state = `not_needed` (shipped, no keys) · `not_set_up` (no active key or no domain) · `waiting` · `connected`.
+- `POST /admin/web-connection/check` `{url}` → `{check: {ok, origin, allowed, lastKeyAt}}`: ok = the page's origin
+  is allowed and sent a call with a valid key in the last 24 h.
+- `GET /public/settings` gains `brand`: name, aboutShort, address {street, city, zip}, phone, contactEmail,
+  legal {operator, ico, dic, address}, paymentNote, cancelTerms, accent, logo, storefrontPhoto, storefrontAlt,
+  webUrl, version. Admin/secret keys are never in it. The phase 1 `shop` block is unchanged.
+
+## Origins, CORS and site keys (`OriginPolicy`, `WebAccessMiddleware`, `CsrfMiddleware`)
+- **First party**: `.env ALLOWED_ORIGINS` (dev ports; checked without touching the DB) + the origins of the
+  settings `web_url` and `admin_url`. Everything works as before (double-submit CSRF cookie).
+- **Partner** (`allowed_origins`): CORS (`Access-Control-Allow-Origin` = the origin, credentials, `Vary: Origin`,
+  preflight 204 with `X-Site-Key`, `X-CSRF-Token`, `Idempotency-Key`, `Content-Type`) on `/public/*`, `/auth/*`,
+  `/me*` and `/csrf` only. `/admin` is never cross-origin (403 `origin_denied` on writes, no CORS headers).
+  - A write to `/public/*` with a valid `X-Site-Key` needs no CSRF cookie pair (the browser doesn't send the
+    API's cookies cross-site; the Origin check stays).
+  - Without a key the cookie pair is needed: works for a same-site subdomain (`GET /csrf` returns the token in
+    the body, `credentials: 'include'`).
+- **Denied**: writes 403 `origin_denied`; reads are served but without CORS headers (the browser hides them).
+- An unknown or revoked `X-Site-Key` → 401 `site_key_invalid` on any method (with CORS headers, so the page can
+  read it).
+- Every call from a partner/denied origin (or with a key) adds to `web_traffic` (day, origin, accepted, rejected,
+  reservations, last_key_at) and updates the key's `last_used_at/last_origin`.
+
+## Mail server
+`Mail\MailServer`: `.env MAIL_*` while `MAIL_HOST` is set there (dev Mailpit, tests); otherwise the `email`
+group (password decrypted per send, read fresh so the mail worker sees admin changes). Sender fallback:
+`MAIL_FROM` → `mail_from_email` → `sender_email` → `contact_email`; name likewise down to `shop_name`.
+`EmailTemplates::sendingMode()` uses the same host.
+
+## Not in this step
+- Logo/storefront upload (SVG sanitising, PNG 2×, favicons) and the Nastavení screens: #1057.
+- Using the new keys in web/, e-mails, ICS, legal pages (`about_short`, `contact_email`, `cancel_terms_text`,
+  `brand_accent`, `order_page_mode`…), the U Lípy fallbacks in `Settings::shop()/shopNameForms()`: #1058.
+- Test keys (`kind: test`) are stored and shown but don't yet mark reservations as demo / skip e-mails.
+- iframe `frame-ancestors` from allowed_origins belongs to the web server of web/, not the API.

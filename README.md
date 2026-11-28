@@ -163,6 +163,15 @@ Try it without the admin UI (owner session cookie from `POST /api/v1/admin/auth/
 `POST /api/v1/admin/stats/export {"from":…,"to":…,"format":"xlsx","parts":["orders","items","daily"]}` then
 `GET /api/v1/admin/exports/{id}` and `/download`.
 
+## Settings layer (goal #32, `api/`)
+
+DB-backed settings for the installable product: a registry of every Nastavení key with neutral defaults
+(`api/src/Settings/SettingsSchema.php`), admin `GET/PUT /api/v1/admin/settings/{bakery|appearance|email|web}`,
+encrypted SMTP password (`APP_KEY` in `api/.env`), SMTP from the admin when `.env` has no `MAIL_HOST`, a test
+e-mail, publishable site keys (`X-Site-Key`) and «Povolené domény» with CORS on the public/customer routes, plus
+`brand` in `GET /public/settings`. Details: [`api/docs/settings-api.md`](api/docs/settings-api.md). Existing DB:
+`make migrate seed` (adds `site_keys`, `web_traffic` and today's U Lípy values for the new keys).
+
 ## Phase 1 website (`web/`)
 
 Guest reservation for pickup, light mode only (Figma frames W-M03–W-M16, W-D03–W-D05, WA-M16, G-M/G-D 01–10,
