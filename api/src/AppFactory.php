@@ -180,6 +180,7 @@ final class AppFactory
                 $g->put('/settings/{group:bakery|appearance|web}', static fn($rq, $rs, $a) => $settings()->save($rq, $rs, $a))->add($can(P::WEB_MANAGE));
                 $g->get('/settings/{group:email}', static fn($rq, $rs, $a) => $settings()->group($rq, $rs, $a))->add($can(P::SETTINGS_MANAGE));
                 $g->put('/settings/{group:email}', static fn($rq, $rs, $a) => $settings()->save($rq, $rs, $a))->add($can(P::SETTINGS_MANAGE));
+                $g->post('/settings/email/test', static fn($rq, $rs) => $settings()->testEmail($rq, $rs))->add($can(P::SETTINGS_MANAGE));
                 $g->get('/site-keys', static fn($rq, $rs) => $settings()->siteKeys($rq, $rs))->add($can(P::WEB_MANAGE));
                 $g->post('/site-keys', static fn($rq, $rs) => $settings()->createSiteKey($rq, $rs))->add($can(P::WEB_MANAGE));
                 $g->post("/site-keys/{$id}/revoke", static fn($rq, $rs, $a) => $settings()->revokeSiteKey($rq, $rs, $a))->add($can(P::WEB_MANAGE));

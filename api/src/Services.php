@@ -28,6 +28,7 @@ use Bakery\Http\Cookies;
 use Bakery\Mail\EmailLog;
 use Bakery\Mail\EmailTemplates;
 use Bakery\Mail\Mailer;
+use Bakery\Mail\MailServer;
 use Bakery\Mail\MailWorker;
 use Bakery\Mail\Outbox;
 use Bakery\Mail\PhpMailerTransport;
@@ -89,6 +90,11 @@ final class Services
     public function settingsAdmin(): SettingsService
     {
         return new SettingsService($this->pdo(), $this->clock, $this->settings(), $this->secretBox(), $this->audit(), $this->media());
+    }
+
+    public function mailServer(): MailServer
+    {
+        return new MailServer($this->config, fn(): Settings => new Settings($this->pdo()), $this->secretBox());
     }
 
     public function secretBox(): SecretBox
@@ -182,7 +188,7 @@ final class Services
 
     public function mailer(): Mailer
     {
-        return $this->mailer ??= new PhpMailerTransport($this->config);
+        return $this->mailer ??= new PhpMailerTransport($this->mailServer());
     }
 
     public function mailWorker(): MailWorker
