@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { api } from './client';
-import type { CartItem, CartValidateResponse, DaysResponse, ProductsResponse, ReservationResponse, Settings, WindowsResponse } from './types';
+import { api, ApiError } from './client';
+import type { CartItem, CartValidateResponse, CategoriesResponse, CategoryResponse, DaysResponse, HomeResponse, ProductDetailResponse, ProductsResponse, ReservationResponse, SearchResponse, Settings, WindowsResponse } from './types';
 
 // Server state of the public site. Stock and windows go stale fast, so they refetch on focus and every minute.
 const LIVE = { staleTime: 15_000, refetchInterval: 60_000 } as const;
@@ -71,4 +71,46 @@ export function useGuestReservation(number: string, token: string | null) {
 
 export function cancelReservation(number: number, token: string) {
   return api.post<ReservationResponse & { alreadyCancelled: boolean }>(`/public/reservations/${number}/cancel`, { t: token });
+}
+
+// Phase 2 catalogue. A missing category/product is a 404, never worth retrying.
+const noRetryOn404 = (count: number, error: unknown) => count < 2 && !(error instanceof ApiError && error.status === 404);
+
+export function useHome() {
+  return useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeResponse>('/public/home'), ...LIVE });
+}
+
+export function useCategories() {
+  return useQuery({ queryKey: ['categories'], queryFn: () => api.get<CategoriesResponse>('/public/categories'), staleTime: 5 * 60_000 });
+}
+
+export function useCategory(slug: string) {
+  return useQuery({
+    queryKey: ['category', slug],
+    queryFn: () => api.get<CategoryResponse>(`/public/categories/${encodeURIComponent(slug)}`),
+    retry: noRetryOn404,
+    ...LIVE,
+  });
+}
+
+/** Product detail for a day (null = first bookable day that has it). */
+export function useProductDetail(slug: string, date: string | null) {
+  return useQuery({
+    queryKey: ['product', slug, date],
+    queryFn: () => api.get<ProductDetailResponse>(`/public/products/${encodeURIComponent(slug)}${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+    retry: noRetryOn404,
+    placeholderData: keepPreviousData,
+    ...LIVE,
+  });
+}
+
+export function useSearch(q: string) {
+  const query = q.trim();
+  return useQuery({
+    queryKey: ['search', query],
+    queryFn: () => api.get<SearchResponse>(`/public/search?q=${encodeURIComponent(query)}`),
+    enabled: query.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
 }

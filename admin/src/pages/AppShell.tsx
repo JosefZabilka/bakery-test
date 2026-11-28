@@ -25,6 +25,7 @@ export function crumbs(pathname: string): string[] {
   if (area === 'vyroba') return ['Provoz', 'Výroba'];
   if (area === 'produkty') return ['Provoz', 'Produkty'];
   if (area === 'casy-vyzvednuti') return ['Nastavení', 'Časy vyzvednutí'];
+  if (area === 'kategorie-webu') return ['Nastavení', 'Kategorie na webu'];
   return ['Administrace'];
 }
 
@@ -113,6 +114,7 @@ export function AppShell() {
         <NavItem to="/produkty" icon="inventory_2" label="Produkty" />
         <p className={styles.section}>NASTAVENÍ</p>
         <NavItem to="/casy-vyzvednuti" icon="schedule" label="Časy vyzvednutí" />
+        {me.data.permissions.includes('web.manage') ? <NavItem to="/kategorie-webu" icon="storefront" label="Kategorie na webu" /> : null}
       </Sidebar>
       <div className={styles.main}>
         <header className={styles.topbar}>
