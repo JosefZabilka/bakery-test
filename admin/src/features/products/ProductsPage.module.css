@@ -1,0 +1,38 @@
+.page { display: flex; flex-direction: column; gap: 20px; }
+.toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.toolbar > [role='tablist'] { flex: 1; }
+.search { position: relative; width: 260px; flex: none; }
+.searchIcon { position: absolute; left: 10px; top: 8px; color: var(--text-muted); pointer-events: none; }
+.searchInput { width: 100%; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 400 14px/20px var(--font-sans); }
+.searchInput::placeholder { color: var(--text-muted); }
+.searchInput:focus-visible { border: 2px solid var(--accent-default); padding-left: 35px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 25%, transparent); }
+.errorRow { display: flex; align-items: flex-start; gap: 12px; }
+.errorRow > [role='alert'] { flex: 1; }
+.tableWrap { overflow-x: auto; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
+.table { width: 100%; border-collapse: collapse; font: 400 14px/20px var(--font-sans); }
+.table thead th { height: 36px; padding: 0 12px; background: var(--bg-subtle); color: var(--text-secondary); font: 500 12px/16px var(--font-sans); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border-default); }
+.table td { height: 60px; padding: 0 12px; border-bottom: 1px solid var(--border-default); vertical-align: middle; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.product { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.thumb { display: block; flex: none; width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--bg-subtle); }
+.noPhoto { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 6px; background: var(--bg-subtle); color: var(--text-muted); }
+.nameBox { display: flex; flex-direction: column; min-width: 0; }
+.name { display: block; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text-primary); }
+.warnText { font: 400 12px/16px var(--font-sans); color: var(--warning-fg); }
+.dim { color: var(--text-secondary); }
+.catCol { width: 130px; }
+.priceCol { width: 90px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.daysCol { width: 150px; }
+.todayCol { width: 150px; }
+.webCol { width: 90px; }
+.actions { width: 104px; text-align: right !important; white-space: nowrap; }
+.iconBtn { padding: 0 8px !important; color: var(--text-secondary) !important; }
+.highlight td { background: var(--accent-subtle); transition: background-color 600ms; }
+.hiddenRow .name, .hiddenRow .dim, .hiddenRow .priceCol { color: var(--text-muted); }
+.dialogBody { display: flex; flex-direction: column; gap: 12px; }
+.tip { display: flex; gap: 8px; margin: 0; padding: 12px; border-radius: 8px; background: var(--bg-subtle); color: var(--text-secondary); font: 400 12px/16px var(--font-sans); }
+.tip svg { flex: none; }
+.emptyAction { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; }
+.skeletonHead { height: 37px; background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
+.skeletonRow { display: grid; grid-template-columns: 1fr 130px 90px 150px 150px 90px 104px; align-items: center; height: 61px; padding: 0 12px; border-bottom: 1px solid var(--border-default); }
+@media (max-width: 1199px) { .catCol, .daysCol { display: none; } .name { max-width: 200px; } .skeletonRow { grid-template-columns: 1fr 90px 150px 90px 104px; } .skeletonRow > :nth-child(2), .skeletonRow > :nth-child(4) { display: none; } }

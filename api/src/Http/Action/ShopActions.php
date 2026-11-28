@@ -45,6 +45,33 @@ final class ShopActions
         ]);
     }
 
+    /** @param array<string, string> $args */
+    public function product(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, $this->services->catalog()->productPage($args['slug'], $this->optionalDate($request)));
+    }
+
+    public function categories(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, ['categories' => $this->services->catalog()->categories()]);
+    }
+
+    /** @param array<string, string> $args */
+    public function category(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, $this->services->catalog()->categoryPage($args['slug'], $this->optionalDate($request)));
+    }
+
+    public function search(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, $this->services->catalog()->search($request->getQueryParams()['q'] ?? null, $this->optionalDate($request)));
+    }
+
+    public function home(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, $this->services->catalog()->home());
+    }
+
     public function windows(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $date = PickupCalendar::parseDate($request->getQueryParams()['date'] ?? null);
@@ -103,6 +130,13 @@ final class ShopActions
         $view = $reservations->publicView($result['row'], $repo->items([$id])[$id]);
 
         return self::private(Json::respond($response, ['reservation' => $view, 'alreadyCancelled' => $result['alreadyCancelled']]));
+    }
+
+    private function optionalDate(ServerRequestInterface $request): ?\DateTimeImmutable
+    {
+        $date = $request->getQueryParams()['date'] ?? null;
+
+        return $date === null || $date === '' ? null : PickupCalendar::parseDate($date);
     }
 
     private function token(mixed $value): string

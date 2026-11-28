@@ -8,7 +8,10 @@ export function Sidebar({ action, children, footer }: { action?: ReactNode; chil
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
         <LogoMark size={32} />
-        <span className="t-section-title">Pekárna U Lípy</span>
+        <span className={styles.brandText}>
+          <span className="t-body-strong">Pekárna U Lípy</span>
+          <span className="t-small t-muted">Administrace</span>
+        </span>
       </div>
       {action ? <div className={styles.action}>{action}</div> : null}
       <nav aria-label="Administrace" className={styles.nav}>

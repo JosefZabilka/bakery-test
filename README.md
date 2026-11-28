@@ -98,6 +98,14 @@ pickup times and closed days, and the production list. Endpoints, rules and erro
 [`api/docs/phase1-api.md`](api/docs/phase1-api.md). New settings in `api/.env`: `WEB_URL`,
 `ORDER_LINK_SECRET` (required), `ORDER_LINK_KEY_ID`, `ORDER_LINK_OLD_SECRETS`, `MEDIA_DIR`, `MEDIA_URL`.
 
+## Phase 2 API (website catalogue)
+
+`GET /public/home`, `/public/categories`, `/public/categories/{slug}`, `/public/products/{slug}?date=` (day tabs,
+next free day, allergens, related) and `/public/search?q=` (ignores case and diacritics), plus the admin
+category form `GET/PUT /admin/categories/{id}` and its photo upload (owner only). Products gained `featured`
+and `allergens`. Details: [`api/docs/phase2-api.md`](api/docs/phase2-api.md). Existing DB: `make migrate` (or
+`vendor/bin/phinx migrate`) and `vendor/bin/phinx seed:run -s A6WebsiteMenuSeeder` for the full menu.
+
 ## Phase 1 website (`web/`)
 
 Guest reservation for pickup, light mode only (Figma frames W-M03–W-M16, W-D03–W-D05, WA-M16, G-M/G-D 01–10,
@@ -118,6 +126,29 @@ legal W-M57/58, W-D22/23; measured specs in the den outputs t973). Routes: `/nab
 - A production host must serve `index.html` for unknown paths (SPA) and should add `Referrer-Policy: no-referrer`
   for `/o/*`.
 
+## Phase 1 admin
+
+Staff admin at `/admin` (light mode only), specs from Figma via `outputs/t974` (Bragi) and the plan `outputs/t969/phases.md`:
+
+- **Shell**: sidebar with only the live phase 1 items (Rezervace with today's active count, Výroba, Produkty,
+  Časy vyzvednutí) and «Nová rezervace»; top bar with breadcrumb, global reservation search and today's date.
+- **Rezervace** `/rezervace` (R01–R04): Dnes / Zítra / Týden, status filter, table grouped by pickup window,
+  one-tap Potvrdit / Vydat with a 6 s «Vrátit» toast, auto refresh every 30 s (web reservations appear on their own),
+  loading / empty / error with stale data, A4 print of the day or week.
+- **Detail** `/rezervace/:id` (R06, R08): items, customer, pickup incl. the order's own «Zrušit sám do …», history
+  («Zrušil zákazník na webu»), Potvrdit / Vydat / Upravit / Zrušit (reason, e-mail E07b) / Obnovit.
+- **Nová rezervace** `/rezervace/nova`, edit `/rezervace/:id/upravit` (R07): phone/e-mail lookup of a known
+  customer, day + window (a full window can be overbooked), products with the day's remaining stock, saved as Potvrzená.
+- **Výroba** `/vyroba` (P01, P03–P05): per product reservations + «Do prodejny» estimate (saved on blur, undo) =
+  Celkem upéct, grouped by category, rows expand to their orders, A4 print with a tick column.
+- **Produkty** `/produkty` (E11–E24): tabs with counts, search, «Dnes» badge, «Na webu» toggle with undo,
+  add/edit side panel (photo upload JPG/PNG ≥ 1200 × 900 ≤ 10 MB, baking days, one-day limit), delete + undo.
+- **Časy vyzvednutí** `/casy-vyzvednuti` (F01, F02): opening hours, windows per day with capacity, overlap checks,
+  Uzávěrka, days ahead, customer self-cancel toggle + deadlines (new orders only), closed days, unsaved-changes bar.
+
+API addition: `GET /admin/products?date=` and `GET /admin/products/{id}?date=` return `stock` of that day
+(default today). E2E: `outputs/t948/e2e.mjs` (headless Chrome over CDP).
+
 ## Defaults for the plan's open questions
 
 Answers we assumed until the owner decides (from `outputs/t944/context.md`):
@@ -127,8 +158,10 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 | Q1 | Hosting | Local only. PHP built-in server + MySQL 8.4 LTS (Docker only for DB and Mailpit; production DB is MySQL). Mail worker = loop script locally, cron every minute on hosting (`php bin/mail-worker.php`). No staging deploy script yet: there is no staging target. |
 | Q2 | PHP framework | Slim 4 + PHPMailer. |
 | Q3 | Opening days | Út–Pá 7–18, So 7–12 (website version); admin can change them in phase 1. Seeded windows: Út–Pá 7–9, 9–11, 11–13, 13–15, 15–18; So 7–9, 9–11, 11–12. |
-| Q5 | Real data | Mock: 14 products in Chléb / Pečivo / Sladké / Vánočka, address "Lipová 12", phone +420 601 234 567, sender objednavky@pekarnaulipy.cz, cutoff 18:00 the day before, 7 days ahead. |
+| Q5 | Real data | Mock: 17 products (phase 2 menu) in Chléb / Pečivo / Sladké / Vánočka, address "Lipová 12", phone +420 601 234 567, sender objednavky@pekarnaulipy.cz, cutoff 18:00 the day before, 7 days ahead. |
 | Q6 | Guest cancel link | Guests cancel by phone; no guest link in phase 1; E02/E07 show the phone instead of links. |
+| Q8 | Category texts | Title, lead, up to 5 facts and 5 tips + photo per category, edited in a small admin form (owner). |
+| Q9 | Product detail | Description (≤ 500) and the 14 EU allergens by number; null = not filled in yet. |
 | Q10 | Undesigned pages | Built from existing components (week view = list grouped by day). |
 | Q13 | Legal texts | Placeholder text, clearly marked (phase 1). |
 | Q14 | System e-mails | v6 layout with short copy (staff password reset is the first one). |

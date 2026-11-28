@@ -1,0 +1,35 @@
+.page { display: flex; flex-direction: column; gap: 20px; }
+.summaryAnchor:focus { outline: none; }
+.summaryAnchor:empty { display: none; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.side { position: sticky; top: 80px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 4px; }
+.padded { display: flex; align-items: center; gap: 4px; margin: 0; padding: 16px; }
+.fieldError { color: var(--danger-fg); }
+.addProduct { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 6px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-primary); font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.addProduct:hover { background: var(--bg-subtle); }
+.addProduct:has(select:focus-visible) { box-shadow: inset 0 0 0 1px var(--border-strong), var(--ring); }
+.addProduct select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 14px; }
+.lines { width: 100%; border-collapse: collapse; }
+.lines th, .lines td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border-default); vertical-align: middle; }
+.lines tbody tr:last-child td { border-bottom: 0; }
+.lines thead th { height: 36px; padding: 0 12px; background: var(--bg-subtle); color: var(--text-secondary); font: 500 12px/16px var(--font-sans); }
+.lines th:nth-child(2) { width: 150px; }
+.lines th:nth-child(3) { width: 140px; }
+.lines th:nth-child(4) { width: 100px; }
+.lines th:nth-child(5) { width: 56px; }
+.qtyCell label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.qty { width: 110px; }
+.num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.remove { text-align: right; }
+.totals { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.totals div { display: flex; gap: 12px; }
+.totals dt { width: 120px; flex: none; color: var(--text-secondary); }
+.totals dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.totalRow { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--border-default); font-variant-numeric: tabular-nums; }
+@media (max-width: 1199px) {
+  .grid { grid-template-columns: minmax(0, 1fr) 280px; }
+  .row2 { grid-template-columns: 1fr; }
+}

@@ -8,6 +8,7 @@ use Bakery\Audit\AuditLog;
 use Bakery\Auth\LoginThrottle;
 use Bakery\Auth\SessionStore;
 use Bakery\Auth\StaffAuthService;
+use Bakery\Catalog\CatalogService;
 use Bakery\Catalog\Media;
 use Bakery\Catalog\PhotoProcessor;
 use Bakery\Catalog\ProductService;
@@ -196,6 +197,13 @@ final class Services
         $media = $this->media();
 
         return new ProductService($this->pdo(), $this->clock, $this->calendar(), $this->stock(), $media, new PhotoProcessor($media), $this->audit());
+    }
+
+    public function catalog(): CatalogService
+    {
+        $media = $this->media();
+
+        return new CatalogService($this->pdo(), $this->clock, $this->settings(), $this->calendar(), $this->stock(), $this->products(), $this->shop(), $media, new PhotoProcessor($media), $this->audit());
     }
 
     public function pickupSettings(): PickupSettingsService

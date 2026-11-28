@@ -22,9 +22,10 @@ final class PhotoProcessor
 
     /**
      * @param array{x: int, y: int, width: int, height: int}|null $crop in source pixels
+     * @param 'products'|'categories' $folder
      * @return array{path: string, variants: array{widths: list<int>, formats: list<string>}}
      */
-    public function process(string $file, int $size, int $productId, ?array $crop): array
+    public function process(string $file, int $size, int $productId, ?array $crop, string $folder = 'products'): array
     {
         if ($size <= 0 || $size > self::MAX_BYTES || filesize($file) > self::MAX_BYTES) {
             throw ApiError::validation(['photo' => 'Fotka může mít nejvýš 10 MB.']);
@@ -52,8 +53,8 @@ final class PhotoProcessor
             'webp' => function_exists('imagewebp'),
             default => true,
         }));
-        $base = 'products/' . $productId . '-' . bin2hex(random_bytes(4));
-        $dir = $this->media->dir . '/products';
+        $base = $folder . '/' . $productId . '-' . bin2hex(random_bytes(4));
+        $dir = $this->media->dir . '/' . $folder;
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException('Cannot create ' . $dir);
         }
@@ -80,7 +81,7 @@ final class PhotoProcessor
     /** Removes the files of an earlier upload (seeded mock photos are left alone). */
     public function remove(?string $path, ?string $variantsJson): void
     {
-        if ($path === null || !str_starts_with($path, 'products/') || $variantsJson === null) {
+        if ($path === null || !(str_starts_with($path, 'products/') || str_starts_with($path, 'categories/')) || $variantsJson === null) {
             return;
         }
         $variants = json_decode($variantsJson, true);

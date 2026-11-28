@@ -122,13 +122,14 @@ final class AdminActions
             is_string($query['category'] ?? null) ? $query['category'] : null,
             is_string($query['q'] ?? null) ? mb_substr(trim($query['q']), 0, 100) : '',
             ($query['deleted'] ?? '') === '1',
+            $this->optionalDate($query['date'] ?? null),
         ));
     }
 
     /** @param array<string, string> $args */
     public function product(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        return Json::respond($response, ['product' => $this->services->products()->get((int) $args['id'])]);
+        return Json::respond($response, ['product' => $this->services->products()->get((int) $args['id'], $this->optionalDate($request->getQueryParams()['date'] ?? null))]);
     }
 
     public function createProduct(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -157,6 +158,60 @@ final class AdminActions
     /** @param array<string, string> $args */
     public function productPhoto(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
+        $product = $this->withUploadedPhoto($request, fn(string $tmp, int $size, ?array $crop): array => $this->services->products()->uploadPhoto(
+            (int) $args['id'],
+            $tmp,
+            $size,
+            $crop,
+            $this->staff($request),
+            Json::ip($request),
+        ));
+
+        return Json::respond($response, ['product' => $product]);
+    }
+
+    public function categories(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, ['categories' => $this->services->catalog()->adminCategories()]);
+    }
+
+    /** @param array<string, string> $args */
+    public function category(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['category' => $this->services->catalog()->adminCategory((int) $args['id'])]);
+    }
+
+    /** @param array<string, string> $args */
+    public function updateCategory(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $category = $this->services->catalog()->updateCategory((int) $args['id'], Json::body($request), $this->staff($request), Json::ip($request));
+
+        return Json::respond($response, ['category' => $category]);
+    }
+
+    /** @param array<string, string> $args */
+    public function categoryPhoto(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $category = $this->withUploadedPhoto($request, fn(string $tmp, int $size, ?array $crop): array => $this->services->catalog()->uploadCategoryPhoto(
+            (int) $args['id'],
+            $tmp,
+            $size,
+            $crop,
+            $this->staff($request),
+            Json::ip($request),
+        ));
+
+        return Json::respond($response, ['category' => $category]);
+    }
+
+    /**
+     * Multipart `photo` (+ optional `crop` JSON) moved to a temp file for $handle, removed after.
+     *
+     * @param callable(string, int, array{x: int, y: int, width: int, height: int}|null): array<string, mixed> $handle
+     * @return array<string, mixed>
+     */
+    private function withUploadedPhoto(ServerRequestInterface $request, callable $handle): array
+    {
         $file = $request->getUploadedFiles()['photo'] ?? null;
         if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
             $tooBig = $file instanceof UploadedFileInterface && in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
@@ -178,14 +233,13 @@ final class AdminActions
         }
         try {
             $file->moveTo($tmp);
-            $product = $this->services->products()->uploadPhoto((int) $args['id'], $tmp, (int) $file->getSize(), $crop, $this->staff($request), Json::ip($request));
+
+            return $handle($tmp, (int) $file->getSize(), $crop);
         } finally {
             if (is_file($tmp)) {
                 unlink($tmp);
             }
         }
-
-        return Json::respond($response, ['product' => $product]);
     }
 
     /** @param array<string, string> $args */
@@ -238,6 +292,14 @@ final class AdminActions
         $view['cancelState'] = ReservationRepository::cancelState($row, $this->services->calendar()->rules()->selfCancelEnabled, $this->services->clock);
 
         return $view;
+    }
+
+    private function optionalDate(mixed $value): ?\DateTimeImmutable
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        return PickupCalendar::parseDate($value);
     }
 
     private function staff(ServerRequestInterface $request): StaffSession

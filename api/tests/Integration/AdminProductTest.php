@@ -65,6 +65,28 @@ final class AdminProductTest extends ShopTestCase
         self::assertSame(422, $this->request('PUT', "/api/v1/admin/products/{$this->bread}/limits/2026-11-26", ['limit' => 3])->getStatusCode());
     }
 
+    public function testListAndDetailCarryTheDaysStock(): void
+    {
+        $this->reserve(['items' => [['productId' => $this->bread, 'qty' => 4]]]);
+        $this->request('PUT', "/api/v1/admin/products/{$this->bread}/limits/" . self::SAT, ['limit' => 12]);
+
+        // Default day = today (Friday): the "Dnes" badge.
+        $today = $this->json($this->request('GET', '/api/v1/admin/products'));
+        self::assertSame('2026-11-27', $today['date']);
+        $bread = array_values(array_filter($today['products'], fn(array $p): bool => $p['id'] === $this->bread))[0];
+        self::assertSame('2026-11-27', $bread['stock']['date']);
+        self::assertFalse($bread['stock']['override']);
+
+        // Saturday with the one-day override and the reservation (phone entry, E16 override).
+        $sat = $this->json($this->request('GET', '/api/v1/admin/products?date=' . self::SAT));
+        $bread = array_values(array_filter($sat['products'], fn(array $p): bool => $p['id'] === $this->bread))[0];
+        self::assertSame(['date' => self::SAT, 'baked' => true, 'limit' => 12, 'reserved' => 4, 'remaining' => 8, 'override' => true], $bread['stock']);
+        $one = $this->json($this->request('GET', "/api/v1/admin/products/{$this->bread}?date=" . self::SAT))['product'];
+        self::assertSame(8, $one['stock']['remaining']);
+
+        self::assertSame(422, $this->request('GET', '/api/v1/admin/products?date=zitra')->getStatusCode());
+    }
+
     public function testSoftDeleteAndRestore(): void
     {
         $deleted = $this->json($this->request('DELETE', "/api/v1/admin/products/{$this->roll}"))['product'];
