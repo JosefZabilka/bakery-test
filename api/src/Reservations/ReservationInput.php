@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bakery\Reservations;
 
+use Bakery\Delivery\DeliveryInput;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
 
@@ -20,7 +21,14 @@ final class ReservationInput
         public readonly ?string $phone,
         public readonly ?string $note,
         public readonly bool $allowWindowOverbook,
+        public readonly string $fulfilment = 'pickup',
+        public readonly ?DeliveryInput $delivery = null,
     ) {}
+
+    public function isDelivery(): bool
+    {
+        return $this->fulfilment === 'delivery';
+    }
 
     /** @param array<string, mixed> $body */
     public static function fromBody(array $body, bool $web): self
@@ -32,8 +40,19 @@ final class ReservationInput
             $fields += $e->fields;
             $date = new \DateTimeImmutable('1970-01-01');
         }
-        $windowId = $body['windowId'] ?? null;
-        if (!is_int($windowId) || $windowId <= 0) {
+        $fulfilment = $body['fulfilment'] ?? 'pickup';
+        $delivery = null;
+        if (!in_array($fulfilment, ['pickup', 'delivery'], true)) {
+            $fields['fulfilment'] = 'Způsob je pickup nebo delivery.';
+            $fulfilment = 'pickup';
+        } elseif ($fulfilment === 'delivery' && !$web) {
+            $fields['fulfilment'] = 'Žádost o doručení zatím posílá jen web.';
+        } elseif ($fulfilment === 'delivery') {
+            $delivery = DeliveryInput::parse($body['delivery'] ?? null, $fields);
+        }
+        // A delivery has a slot instead of a pickup window.
+        $windowId = $fulfilment === 'delivery' ? 0 : ($body['windowId'] ?? null);
+        if ($fulfilment === 'pickup' && (!is_int($windowId) || $windowId <= 0)) {
             $fields['windowId'] = 'Vyberte čas vyzvednutí.';
         }
         $items = [];
@@ -51,7 +70,7 @@ final class ReservationInput
         }
         \assert(is_int($windowId));
 
-        return new self($date, $windowId, $items, $name, $email, $phone, $note, !$web && ($body['allowWindowOverbook'] ?? false) === true);
+        return new self($date, $windowId, $items, $name, $email, $phone, $note, !$web && ($body['allowWindowOverbook'] ?? false) === true, $fulfilment, $delivery);
     }
 
     /**

@@ -8,6 +8,7 @@ use Bakery\Auth\Permissions as P;
 use Bakery\Http\Action\AdminActions;
 use Bakery\Http\Action\CustomerActions;
 use Bakery\Http\Action\CustomerAdminActions;
+use Bakery\Http\Action\DeliveryActions;
 use Bakery\Http\Action\HealthAction;
 use Bakery\Http\Action\ProductionActions;
 use Bakery\Http\Action\SettingsActions;
@@ -68,7 +69,11 @@ final class AppFactory
             $v1->post("/admin/invitations/{$token}/accept", static fn($rq, $rs, $a) => $auth()->acceptInvitation($rq, $rs, $a));
 
             $shop = static fn(): ShopActions => new ShopActions($services);
-            $v1->group('/public', function (RouteCollectorProxy $g) use ($shop): void {
+            $delivery = static fn(): DeliveryActions => new DeliveryActions($services);
+            $v1->group('/public', function (RouteCollectorProxy $g) use ($shop, $delivery): void {
+                $g->get('/delivery', static fn($rq, $rs) => $delivery()->rules($rq, $rs));
+                $g->post('/delivery/check-address', static fn($rq, $rs) => $delivery()->checkAddress($rq, $rs));
+                $g->get('/delivery-slots', static fn($rq, $rs) => $delivery()->slots($rq, $rs));
                 $g->get('/settings', static fn($rq, $rs) => $shop()->settings($rq, $rs));
                 $g->get('/days', static fn($rq, $rs) => $shop()->days($rq, $rs));
                 $g->get('/products', static fn($rq, $rs) => $shop()->products($rq, $rs));
@@ -147,7 +152,7 @@ final class AppFactory
             $stats = static fn(): StatsActions => new StatsActions($services);
             $settings = static fn(): SettingsActions => new SettingsActions($services);
             $production = static fn(): ProductionActions => new ProductionActions($services);
-            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can, $team, $customers, $stats, $settings, $production): void {
+            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can, $team, $customers, $stats, $settings, $production, $delivery): void {
                 $id = '{id:[0-9]{1,10}}';
                 $date = '{date:[0-9]{4}-[0-9]{2}-[0-9]{2}}';
                 $g->get('/reservations', static fn($rq, $rs) => $admin()->reservations($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
@@ -156,6 +161,12 @@ final class AppFactory
                 $g->patch("/reservations/{$id}", static fn($rq, $rs, $a) => $admin()->updateReservation($rq, $rs, $a))->add($can(P::RESERVATIONS_MANAGE));
                 $g->post("/reservations/{$id}/{action:confirm|hand-over|cancel|restore|undo|ready|no-show}", static fn($rq, $rs, $a) => $admin()->reservationAction($rq, $rs, $a))
                     ->add($can(P::RESERVATIONS_MANAGE));
+                // Phase 6: delivery requests (D06) and «Doručení» settings (D11–D19).
+                $g->get('/delivery-requests', static fn($rq, $rs) => $delivery()->requests($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
+                $g->post("/reservations/{$id}/delivery/{action:accept|decline|dispatch|delivered}", static fn($rq, $rs, $a) => $delivery()->step($rq, $rs, $a))
+                    ->add($can(P::RESERVATIONS_MANAGE));
+                $g->get('/settings/delivery', static fn($rq, $rs) => $delivery()->settings($rq, $rs))->add($can(P::DELIVERY_MANAGE));
+                $g->put('/settings/delivery', static fn($rq, $rs) => $delivery()->saveSettings($rq, $rs))->add($can(P::DELIVERY_MANAGE));
                 $g->get('/customers/lookup', static fn($rq, $rs) => $admin()->customerLookup($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
 
                 $g->get('/production', static fn($rq, $rs) => $admin()->production($rq, $rs))->add($can(P::PRODUCTION_VIEW));

@@ -301,6 +301,13 @@ final class AdminActions
     // ----------------------------------------------------------------------
 
     /** @return array<string, mixed> */
+    /** @return array<string, mixed> the detail view (also the answer of the delivery steps) */
+    public function detailFor(int $id): array
+    {
+        return $this->detail($id);
+    }
+
+    /** @return array<string, mixed> */
     private function detail(int $id): array
     {
         $repo = $this->services->reservationRepository();
@@ -311,6 +318,8 @@ final class AdminActions
         $view['cancelState'] = ReservationRepository::cancelState($row, $rules->selfCancelEnabled, $this->services->clock);
         $view['production'] = $this->services->productionRepository()->orderProduction($row, $rules);
         $view['large'] = $view['production']['large'];
+        // D06 Žádost o doručení (also kept after «jen osobně», with status declined).
+        $view['delivery'] = $this->services->delivery()->adminBlock($row);
 
         return $view;
     }
@@ -327,11 +336,14 @@ final class AdminActions
         $ids = array_values(array_map(static fn(array $r): int => $r['id'], $result['reservations']));
         $progress = $this->services->productionRepository()->progressFor($ids);
         $parts = $this->services->productionRepository()->partsSummary($ids);
+        $delivery = $this->services->delivery()->tags($ids);
         $result['reservations'] = array_map(static fn(array $r): array => $r + [
             'large' => $rules->isLarge($r['pieces'], $r['totalCzk']),
             'progress' => $progress[$r['id']],
             // «části 1/3» in the list; null = not split into parts.
             'parts' => $parts[$r['id']] ?? null,
+            // Delivery tag (Doručení: čeká / přijaté / na cestě / doručeno); null for pickup orders.
+            'delivery' => $r['fulfilment'] === 'delivery' ? ($delivery[$r['id']] ?? null) : null,
         ], $result['reservations']);
 
         return $result;
