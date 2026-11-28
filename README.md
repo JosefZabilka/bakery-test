@@ -85,6 +85,29 @@ pickup times and closed days, and the production list. Endpoints, rules and erro
 [`api/docs/phase1-api.md`](api/docs/phase1-api.md). New settings in `api/.env`: `WEB_URL`,
 `ORDER_LINK_SECRET` (required), `ORDER_LINK_KEY_ID`, `ORDER_LINK_OLD_SECRETS`, `MEDIA_DIR`, `MEDIA_URL`.
 
+## Phase 1 admin
+
+Staff admin at `/admin` (light mode only), specs from Figma via `outputs/t974` (Bragi) and the plan `outputs/t969/phases.md`:
+
+- **Shell**: sidebar with only the live phase 1 items (Rezervace with today's active count, Výroba, Produkty,
+  Časy vyzvednutí) and «Nová rezervace»; top bar with breadcrumb, global reservation search and today's date.
+- **Rezervace** `/rezervace` (R01–R04): Dnes / Zítra / Týden, status filter, table grouped by pickup window,
+  one-tap Potvrdit / Vydat with a 6 s «Vrátit» toast, auto refresh every 30 s (web reservations appear on their own),
+  loading / empty / error with stale data, A4 print of the day or week.
+- **Detail** `/rezervace/:id` (R06, R08): items, customer, pickup incl. the order's own «Zrušit sám do …», history
+  («Zrušil zákazník na webu»), Potvrdit / Vydat / Upravit / Zrušit (reason, e-mail E07b) / Obnovit.
+- **Nová rezervace** `/rezervace/nova`, edit `/rezervace/:id/upravit` (R07): phone/e-mail lookup of a known
+  customer, day + window (a full window can be overbooked), products with the day's remaining stock, saved as Potvrzená.
+- **Výroba** `/vyroba` (P01, P03–P05): per product reservations + «Do prodejny» estimate (saved on blur, undo) =
+  Celkem upéct, grouped by category, rows expand to their orders, A4 print with a tick column.
+- **Produkty** `/produkty` (E11–E24): tabs with counts, search, «Dnes» badge, «Na webu» toggle with undo,
+  add/edit side panel (photo upload JPG/PNG ≥ 1200 × 900 ≤ 10 MB, baking days, one-day limit), delete + undo.
+- **Časy vyzvednutí** `/casy-vyzvednuti` (F01, F02): opening hours, windows per day with capacity, overlap checks,
+  Uzávěrka, days ahead, customer self-cancel toggle + deadlines (new orders only), closed days, unsaved-changes bar.
+
+API addition: `GET /admin/products?date=` and `GET /admin/products/{id}?date=` return `stock` of that day
+(default today). E2E: `outputs/t948/e2e.mjs` (headless Chrome over CDP).
+
 ## Defaults for the plan's open questions
 
 Answers we assumed until the owner decides (from `outputs/t944/context.md`):

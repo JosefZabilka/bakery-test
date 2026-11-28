@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useBeforeUnload, useBlocker } from 'react-router';
 import { api, ApiError } from '../../api/client';
 import type { ClosedDay, PickupSettings } from '../../api/types';
@@ -278,10 +278,10 @@ function SettingsForm({ saved }: { saved: PickupSettings }) {
                   </thead>
                   <tbody>
                     {shownDay.windows.map((w) => (
-                      <tr key={w.key}>
+                      <Fragment key={w.key}>
+                      <tr className={errors[w.key] ? styles.withError : undefined}>
                         <td>
                           <TimeSelect label={`${WEEKDAY_TITLES[shownDay.weekday]}: okno od`} value={w.start} invalid={Boolean(errors[w.key])} onChange={(start) => setWindow(shownDay.weekday, w.key, { start })} />
-                          {errors[w.key] ? <FieldError>{errors[w.key]}</FieldError> : null}
                         </td>
                         <td>
                           <TimeSelect label={`${WEEKDAY_TITLES[shownDay.weekday]}: okno do`} value={w.end} invalid={Boolean(errors[w.key])} onChange={(end) => setWindow(shownDay.weekday, w.key, { end })} />
@@ -303,6 +303,14 @@ function SettingsForm({ saved }: { saved: PickupSettings }) {
                           </Button>
                         </td>
                       </tr>
+                      {errors[w.key] ? (
+                        <tr className={styles.errorLine}>
+                          <td colSpan={4}>
+                            <FieldError>{errors[w.key]}</FieldError>
+                          </td>
+                        </tr>
+                      ) : null}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

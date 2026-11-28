@@ -43,3 +43,6 @@
 .reasonInput { flex: 1; }
 .reasonInput > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 1279px) { .columns { grid-template-columns: 1fr; } }
+.withError td { border-bottom: 0; }
+.errorLine td { height: auto; padding: 0 12px 10px; }
+.errorLine .error { margin-top: 0; }

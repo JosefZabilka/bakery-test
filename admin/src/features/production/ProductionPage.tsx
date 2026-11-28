@@ -108,7 +108,9 @@ export function ProductionPage() {
     });
   };
 
-  const data = production.data;
+  // One loading state for the list, the baked products and the order deadline, so nothing pops in later (CLS).
+  const loading = production.isPending || baked.isPending || days.isPending;
+  const data = loading ? undefined : production.data;
   const reserved = data?.totals.reserved ?? 0;
   const estimate = rows.reduce((s, r) => s + (drafts[r.productId] !== undefined && drafts[r.productId] !== '' ? Number(drafts[r.productId]) : r.estimate), 0);
   const nothingBaked = !baked.isPending && rows.length === 0;
@@ -159,7 +161,7 @@ export function ProductionPage() {
           </Button>
         </div>
       ) : null}
-      {ordersOpen && deadline ? (
+      {!loading && ordersOpen && deadline ? (
         <Alert tone="info" title={`Objednávky se přijímají do ${moment(deadline)}`}>
           Počty ještě můžou narůst. Seznam se sám obnovuje každou minutu.
         </Alert>
@@ -167,10 +169,10 @@ export function ProductionPage() {
       {saveError ? <Alert title="Odhad se nepodařilo uložit">{saveError}</Alert> : null}
 
       <div id="vyroba-panel" role="tabpanel" aria-labelledby={`vyroba-tab-${tab}`} className={styles.panel}>
-        {production.isPending || !data ? (
+        {loading || !data ? (
           <>
-            <div className={styles.metrics} role="status" aria-busy={production.isPending}>
-              {production.isPending ? <span className="visually-hidden">Načítáme výrobní list…</span> : null}
+            <div className={styles.metrics} role="status" aria-busy={loading}>
+              {loading ? <span className="visually-hidden">Načítáme výrobní list…</span> : null}
               {[0, 1, 2].map((i) => (
                 <div key={i} className={`${styles.metric} ${styles.metricLoading}`} aria-hidden="true">
                   <Skeleton width={90} height={10} />
@@ -179,7 +181,7 @@ export function ProductionPage() {
               ))}
             </div>
             <Card title="Výrobní list" flush>
-              {production.isPending ? (
+              {loading ? (
                 <ListSkeleton />
               ) : (
                 <EmptyState icon="cloud_off" title="Seznam je prázdný, protože se nenačetl">

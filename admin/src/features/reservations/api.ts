@@ -4,7 +4,8 @@ import type { KnownCustomer, ReservationDetail, ReservationList, ReservationStat
 import type { Tone } from '../../ui/Badge';
 
 export const STATUS_LABEL: Record<ReservationStatus, string> = { new: 'Nová', confirmed: 'Potvrzená', picked_up: 'Vyzvednutá', cancelled: 'Zrušená' };
-export const STATUS_TONE: Record<ReservationStatus, Tone> = { new: 'warning', confirmed: 'neutral', picked_up: 'success', cancelled: 'danger' };
+// R01: Vyzvednutá is Neutral on a muted row.
+export const STATUS_TONE: Record<ReservationStatus, Tone> = { new: 'warning', confirmed: 'neutral', picked_up: 'neutral', cancelled: 'danger' };
 export const CHANNEL_LABEL = { web: 'Web', phone: 'Telefon' } as const;
 
 export type ListParams = { date: string; range: 'day' | 'week'; q: string };
