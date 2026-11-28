@@ -18,7 +18,8 @@ final class BrandMedia
     public const LOGO_MAX_BYTES = 2 * 1024 * 1024;
     public const LOGO_MIN_WIDTH = 512;
     public const LOGO_MAX_WIDTH = 1024;
-    public const UNSAFE_SVG = 'Logo obsahuje skript nebo odkaz na jiný soubor, takové SVG nejde použít. Uložte ho z grafického programu znovu, nebo nahrajte PNG.';
+    /** NS07 copy; the admin puts the file name after «Soubor». */
+    public const UNSAFE_SVG = 'Soubor obsahuje skript nebo odkaz na jiný soubor, takže ho z bezpečnostních důvodů nelze použít. Uložte ho znovu jako čisté SVG, nebo nahrajte PNG.';
 
     /** Elements that run code or pull in other documents. */
     private const BLOCKED_ELEMENTS = ['script', 'foreignobject', 'iframe', 'embed', 'object', 'audio', 'video', 'handler', 'listener', 'set', 'animate'];
