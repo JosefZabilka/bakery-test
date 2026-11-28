@@ -27,8 +27,10 @@ export function BarChart({ points, granularity, metric }: Props) {
     <div className={styles.chart}>
       <div className={styles.plotRow} aria-hidden="false">
         <div className={styles.yAxis} aria-hidden="true">
-          {[...ticks].reverse().map((t) => (
-            <span key={t}>{fmt(t)}</span>
+          {ticks.map((t) => (
+            <span key={t} style={{ bottom: `${(t / max) * 100}%` }}>
+              {fmt(t)}
+            </span>
           ))}
         </div>
         <div className={styles.plot} onMouseLeave={() => setActive(null)}>

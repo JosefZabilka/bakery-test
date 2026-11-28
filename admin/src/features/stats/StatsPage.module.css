@@ -13,7 +13,7 @@
 .kpi .t-metric { overflow-wrap: anywhere; }
 .up { color: var(--success-fg); }
 .down { color: var(--danger-fg); }
-.card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; min-width: 0; }
+.card { position: relative; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; min-width: 0; overflow: hidden; }
 .cardHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-default); }
 .cardHeader [role='tablist'] { border-bottom: 0; }
 .cardBody { display: flex; flex-direction: column; gap: 12px; padding: 16px; }

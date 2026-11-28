@@ -62,7 +62,8 @@ export function InvitePanel({ user, onClose, onDone, onEditExisting }: { user: T
         onError: (err) => {
           if (err instanceof ApiError && err.code === 'user_exists') {
             setEmailError(err.fields.email ?? err.message);
-            setExistingId(typeof err.extra.userId === 'number' ? err.extra.userId : null);
+            // «Upravit» only for someone else; your own account isn't edited here.
+            setExistingId(typeof err.extra.userId === 'number' && err.extra.userId !== me.data?.id ? err.extra.userId : null);
             return emailRef.current?.focus();
           }
           if (err instanceof ApiError && err.fields.email) return setEmailError(err.fields.email);

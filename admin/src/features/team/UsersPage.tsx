@@ -138,11 +138,15 @@ export function UsersPage() {
                       <th scope="col" className={styles.emailCol}>
                         E-mail / přihlášení
                       </th>
-                      <th scope="col">Role</th>
+                      <th scope="col" className={styles.roleCol}>
+                        Role
+                      </th>
                       <th scope="col" className={styles.loginCol}>
                         Naposledy přihlášen
                       </th>
-                      <th scope="col">Stav</th>
+                      <th scope="col" className={styles.stateCol}>
+                        Stav
+                      </th>
                       <th scope="col" className={styles.menuCol}>
                         <span className="visually-hidden">Akce</span>
                       </th>
@@ -163,13 +167,17 @@ export function UsersPage() {
                                 <span className="t-body-strong">{u.name || u.email}</span>
                                 {u.isSelf ? <span className="t-small t-muted">Vy</span> : null}
                                 <span className={`t-small t-muted ${styles.mobileOnly}`}>{u.email}</span>
+                                <span className={`t-small t-secondary ${styles.phoneOnly}`}>{u.role.name}</span>
+                                <span className={styles.phoneOnly}>
+                                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                                </span>
                               </span>
                             </span>
                           </td>
                           <td className={`${styles.emailCol} t-secondary`}>{u.email}</td>
-                          <td>{u.role.name}</td>
+                          <td className={styles.roleCol}>{u.role.name}</td>
                           <td className={`${styles.loginCol} t-secondary`}>{relativeMoment(u.lastLoginAt)}</td>
-                          <td>
+                          <td className={styles.stateCol}>
                             <Badge tone={badge.tone}>{badge.label}</Badge>
                             {u.status === 'invited' && u.invitation?.expired ? <span className={`t-small ${styles.warn}`}>Pozvánka vypršela</span> : null}
                           </td>
@@ -243,15 +251,18 @@ function WorkshopRow({ device, onPin }: { device: WorkshopDevice; onPin: () => v
           <span className={styles.nameBox}>
             <span className="t-body-strong">Tablet v dílně</span>
             <span className={`t-small t-muted ${styles.mobileOnly}`}>{device.pinSet ? 'PIN 4 číslice' : 'PIN zatím není nastavený'}</span>
+            <span className={styles.phoneOnly}>
+              <Badge tone={badge.tone}>{badge.label}</Badge>
+            </span>
           </span>
         </span>
       </td>
       <td className={`${styles.emailCol} t-secondary`}>{device.pinSet ? 'PIN 4 číslice' : 'PIN zatím není nastavený'}</td>
-      <td>Dílna (sdílené zařízení)</td>
+      <td className={styles.roleCol}>Dílna (sdílené zařízení)</td>
       <td className={`${styles.loginCol} t-secondary`} title={device.pinChangedBy ? `PIN změnil(a) ${device.pinChangedBy}` : undefined}>
         {device.pinChangedAt ? `PIN změněn ${relativeMoment(device.pinChangedAt)}` : '—'}
       </td>
-      <td>
+      <td className={styles.stateCol}>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </td>
       <td className={styles.menuCol}>

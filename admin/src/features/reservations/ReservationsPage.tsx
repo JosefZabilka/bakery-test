@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useMe } from '../../auth/auth';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { Reservation, ReservationStatus } from '../../api/types';
@@ -35,6 +36,8 @@ export const windowLabel = (w: { start: string; end: string }) => `${w.start.rep
 
 /** R01–R04: Dnes / Zítra / Týden, status filter, table by pickup window, Potvrdit / Vydat with undo, print. */
 export function ReservationsPage() {
+  // Pekař sees the list read-only (no reservations.manage); the API refuses the writes anyway.
+  const canManage = useMe().data?.permissions.includes('reservations.manage') ?? false;
   const [params, setParams] = useSearchParams();
   const view: View = (['dnes', 'zitra', 'tyden'] as const).find((v) => v === params.get('den')) ?? 'dnes';
   // Search comes from the top bar (global search) via ?q=.
@@ -107,9 +110,11 @@ export function ReservationsPage() {
             <Button variant="secondary" icon="print" onClick={() => window.print()} disabled={!data || rows.length === 0}>
               Tisk
             </Button>
-            <ButtonLink to="/rezervace/nova" icon="add">
-              Nová rezervace
-            </ButtonLink>
+            {canManage ? (
+              <ButtonLink to="/rezervace/nova" icon="add">
+                Nová rezervace
+              </ButtonLink>
+            ) : null}
           </>
         }
       />
@@ -191,9 +196,11 @@ export function ReservationsPage() {
                 title={view === 'tyden' ? 'Na tento týden zatím nikdo nerezervoval' : 'Na tento den zatím nikdo nerezervoval'}
                 action={
                   <span className={styles.emptyActions}>
-                    <ButtonLink to="/rezervace/nova" icon="add">
-                      Nová rezervace
-                    </ButtonLink>
+                    {canManage ? (
+                      <ButtonLink to="/rezervace/nova" icon="add">
+                        Nová rezervace
+                      </ButtonLink>
+                    ) : null}
                     {view === 'dnes' ? (
                       <Button variant="secondary" onClick={() => setView('zitra')}>
                         Zobrazit zítřek
@@ -211,16 +218,16 @@ export function ReservationsPage() {
             <EmptyState icon="search" title="V tomto stavu nic není" action={<Button variant="secondary" onClick={() => setFilter('all')}>Všechny stavy</Button>} />
           </div>
         ) : range === 'week' ? (
-          <WeekList rows={rows} onAction={run} pendingId={pendingId} />
+          <WeekList rows={rows} onAction={canManage ? run : null} pendingId={pendingId} />
         ) : (
-          <DayTable rows={rows} onAction={run} pendingId={pendingId} />
+          <DayTable rows={rows} onAction={canManage ? run : null} pendingId={pendingId} />
         )}
       </div>
     </div>
   );
 }
 
-type RowProps = { rows: Reservation[]; onAction: (r: Reservation, a: StatusAction) => void; pendingId: number | null };
+type RowProps = { rows: Reservation[]; onAction: ((r: Reservation, a: StatusAction) => void) | null; pendingId: number | null };
 
 function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   const map = new Map<string, T[]>();
@@ -326,7 +333,7 @@ function TableHead({ withTime = false }: { withTime?: boolean }) {
   );
 }
 
-function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reservation; onAction: (r: Reservation, a: StatusAction) => void; pending: boolean; withTime?: boolean }) {
+function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reservation; onAction: ((r: Reservation, a: StatusAction) => void) | null; pending: boolean; withTime?: boolean }) {
   const navigate = useNavigate();
   const muted = r.status === 'cancelled' || r.status === 'picked_up';
   const items = r.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
@@ -370,7 +377,7 @@ function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reserva
         <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
       </td>
       <td className={styles.colAction}>
-        {r.status === 'new' ? (
+        {!onAction ? null : r.status === 'new' ? (
           <Button variant="secondary" loading={pending} onClick={() => onAction(r, 'confirm')} aria-label={`Potvrdit rezervaci ${r.number}`}>
             Potvrdit
           </Button>
