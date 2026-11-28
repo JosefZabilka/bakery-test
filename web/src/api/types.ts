@@ -93,9 +93,14 @@ export type CancelState = 'allowed' | 'deadline_passed' | 'disabled' | 'cancelle
 
 export type ReservationStatus = 'new' | 'confirmed' | 'picked_up' | 'cancelled';
 
+/** Phase 5: baking progress of an order that is still «confirmed» for the customer (null otherwise). */
+export type ReservationStage = 'in_production' | 'ready';
+
 export type Reservation = {
   number: number;
   status: ReservationStatus;
+  /** Older API answers have no stage; treat it as null. */
+  stage?: ReservationStage | null;
   pickupDate: string;
   window: { start: string; end: string };
   items: { productId: number; name: string; qty: number; unitPriceCzk: number; lineTotalCzk: number }[];

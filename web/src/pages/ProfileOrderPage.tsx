@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { useCancelMine, useReorder } from '../account/actions';
 import { useMe, useMyReservation } from '../account/api';
-import { STATUS } from '../account/orderStatus';
+import { statusOf } from '../account/orderStatus';
 import { loginPath } from '../account/returnTo';
 import { ApiError } from '../api/client';
 import { useSettings } from '../api/queries';
@@ -88,7 +88,7 @@ function Detail({ reservation: r, shop, email, edited }: { reservation: MyReserv
     requestAnimationFrame(() => panelRef.current?.querySelector<HTMLElement>('[role=status], [role=alert], button')?.focus());
   };
 
-  const status = STATUS[r.status];
+  const status = statusOf(r);
   return (
     <>
       <div className={styles.heading}>

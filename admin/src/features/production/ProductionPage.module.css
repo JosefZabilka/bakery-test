@@ -4,42 +4,69 @@
 .dateField input { height: 36px; padding: 0 8px; border: 1px solid var(--border-input); border-radius: 6px; font: 400 14px/20px var(--font-sans); color: var(--text-primary); background: var(--bg-surface); }
 .errorRow { display: flex; align-items: flex-start; gap: 12px; }
 .errorRow > [role='alert'] { flex: 1; }
-.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.metric { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
+/* P01: four metric cards 272×94 that share the row. */
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.metric { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; color: inherit; text-decoration: none; }
+.metricLink:hover { border-color: var(--accent-default); }
+.metricLink:hover .t-metric { color: var(--accent-text); }
 .metricLoading { gap: 8px; min-height: 66px; }
-.metricStrong .t-metric { color: var(--text-primary); }
-.table { width: 100%; border-collapse: collapse; font: 400 14px/20px var(--font-sans); }
-.table thead th { height: 36px; padding: 0 12px; background: var(--bg-subtle); color: var(--text-secondary); font: 500 12px/16px var(--font-sans); text-align: left; border-bottom: 1px solid var(--border-default); }
+.scroll { position: relative; overflow-x: auto; }
+.table { width: 100%; min-width: 1000px; border-collapse: collapse; font: 400 14px/20px var(--font-sans); }
+.table thead th { height: 36px; padding: 0 12px; background: var(--bg-subtle); color: var(--text-secondary); font: 500 12px/16px var(--font-sans); text-align: left; border-bottom: 1px solid var(--border-default); white-space: nowrap; }
 .table td, .table tbody th, .table tfoot th { height: 48px; padding: 0 12px; border-bottom: 1px solid var(--border-default); text-align: left; font-weight: 400; }
 .table tfoot th, .table tfoot td { border-bottom: 0; font-weight: 600; background: var(--bg-page); }
 .groupRow th { height: 32px !important; padding: 8px 12px !important; background: var(--bg-page); }
 .groupTitle { font: 500 12px/16px var(--font-sans); color: var(--text-secondary); margin-right: 8px; }
 .groupMeta { font: 400 12px/16px var(--font-sans); color: var(--text-muted); }
 .productCell { font-weight: 500 !important; color: var(--text-primary); }
-.num { text-align: right !important; width: 120px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.num { text-align: right !important; width: 100px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .total { font-weight: 500; }
-.chevronCol { width: 48px; text-align: right !important; }
+.checkCol { width: 44px; padding: 0 0 0 16px !important; }
+.progressCol { width: 170px; }
+.stageCol { width: 110px; }
+.chevronCol { width: 48px; text-align: right !important; white-space: nowrap; }
 .expand { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .expand:hover { background: var(--bg-subtle); }
 .expandedRow td, .expandedRow th { background: var(--accent-subtle); }
 .subRow td { height: 40px; background: var(--bg-page); color: var(--text-secondary); }
-.subSource { padding-left: 28px !important; }
-.subSource a { color: var(--accent-text); }
-.estimate { width: 72px; height: 32px; padding: 0 8px; border: 1px solid var(--border-input); border-radius: 6px; text-align: right; font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--text-primary); background: var(--bg-surface); }
-.estimate:focus-visible { border: 2px solid var(--accent-default); padding: 0 7px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 25%, transparent); }
-.printOnly, .printValue, .printTitle { display: none; }
-.skeletonRow { display: grid; grid-template-columns: 1fr 120px 120px 120px; gap: 24px; padding: 18px 12px; border-bottom: 1px solid var(--border-default); }
+.subRow .num { color: var(--text-primary); }
+.subSource { padding-left: 12px !important; }
+.subSource a { color: var(--text-secondary); text-decoration: none; }
+.subSource a:hover { color: var(--accent-text); text-decoration: underline; }
+.due { white-space: nowrap; }
+.bar { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.track { position: relative; width: 80px; height: 8px; border-radius: 4px; background: var(--bg-muted); overflow: hidden; }
+.fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent-default); }
+.fillDone { background: var(--success-solid); }
+/* Shop estimate inline input (t1062 01 §3): 88 wide, «ks» suffix, hint below. */
+.estimateCell { display: inline-flex; align-items: center; padding: 4px 0; }
+.sourceStack { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.estimateWrap { position: relative; display: inline-flex; align-items: center; width: 88px; height: 32px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); }
+.estimateWrap:focus-within { border: 2px solid var(--accent-default); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 25%, transparent); }
+.estimateError, .estimateError:focus-within { border-color: var(--danger-fg); }
+.estimate { width: 100%; min-width: 0; height: 100%; padding: 0 28px 0 8px; border: 0; border-radius: 6px; outline: none; text-align: right; font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--text-primary); background: transparent; }
+.estimate::placeholder { color: var(--text-muted); }
+.suffix { position: absolute; right: 8px; color: var(--text-muted); font: 400 14px/20px var(--font-sans); pointer-events: none; }
+.estimateSpin { position: absolute; right: 6px; color: var(--text-muted); }
+.fieldError { font: 400 12px/16px var(--font-sans); color: var(--danger-fg); }
+.printOnly, .printTitle, .printOnlyRow { display: none; }
+.skeletonRow { display: grid; grid-template-columns: 18px 1fr 60px 60px 60px 60px 120px 70px; align-items: center; gap: 24px; padding: 18px 12px; border-bottom: 1px solid var(--border-default); }
+@media (max-width: 1023px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .metrics { gap: 8px; } .metric { padding: 10px 12px; } }
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
   .page > header, [role='tablist'], .errorRow, .metrics, .page [role='alert'], .page [role='status'], .panel > p { display: none !important; }
-  .printTitle { display: flex; justify-content: space-between; font: 600 18px/24px var(--font-sans); }
-  .printTitle span { font: 400 11px/16px var(--font-sans); }
-  .estimate, .chevronCol, .expand { display: none !important; }
-  .printValue { display: inline; }
+  .printTitle { display: flex; justify-content: space-between; font: 600 16px/20px var(--font-sans); }
+  .printTitle span { font: 400 11px/14px var(--font-sans); }
+  .checkCol, .progressCol, .stageCol, .chevronCol, .expand, .screenOnlyRow { display: none !important; }
   .printOnly { display: table-cell; width: 70px; text-align: center; }
-  .table { font-size: 11px; }
-  .table td, .table tbody th, .table tfoot th { height: auto; padding: 5px 8px; border-bottom: 0.5pt solid #d1d5db; }
+  .printOnlyRow { display: table-row; }
+  .scroll { overflow: visible; }
+  .table { min-width: 0; font: 400 11px/14px var(--font-sans); }
+  .table td, .table tbody th, .table tfoot th { height: auto; padding: 4px 8px; border-bottom: 0.5pt solid #d1d5db; }
   .table thead th { background: none; border-bottom: 1pt solid #000; padding: 4px 8px; }
+  .subSource { padding-left: 20px !important; }
+  .subSource a { color: #000; }
   .groupRow th, .expandedRow td, .expandedRow th, .subRow td, .table tfoot th, .table tfoot td { background: none; }
   tbody { break-inside: avoid; }
 }

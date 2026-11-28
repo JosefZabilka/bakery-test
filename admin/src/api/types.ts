@@ -1,6 +1,14 @@
 // Response shapes of the Phase 1 admin API (api/docs/phase1-api.md).
 
-export type ReservationStatus = 'new' | 'confirmed' | 'picked_up' | 'cancelled';
+export type ReservationStatus = 'new' | 'confirmed' | 'in_production' | 'ready' | 'picked_up' | 'cancelled';
+/** Admin views: Nevyzvednutá is stored as cancelled + cancel_source no_show (phase5-api.md). */
+export type DisplayStatus = ReservationStatus | 'no_show';
+export type ItemStage = 'to_bake' | 'baked' | 'packed';
+export type Progress = { items: { done: number; baked: number; total: number }; pieces: { packed: number; baked: number; total: number }; percent: number; done: boolean };
+export type OrderItem = { id: number; productId: number; name: string; qty: number; partId: number | null; status: ItemStage; version: number; doneBy: { id: number | null; name: string } | null; doneAt: string | null };
+export type Baker = { id: number; name: string };
+export type OrderPart = { id: number; name: string; dueTime: string | null; baker: Baker | null; items: OrderItem[]; progress: Progress };
+export type OrderProduction = { large: boolean; split: boolean; parts: OrderPart[]; unassigned: OrderItem[]; progress: Progress };
 export type CancelState = 'allowed' | 'deadline_passed' | 'disabled' | 'cancelled' | 'picked_up';
 
 export type Window = { id: number; start: string; end: string };
@@ -26,6 +34,13 @@ export type Reservation = {
   cancelReason: string | null;
   createdAt: string;
   updatedAt: string | null;
+  /** Phase 5: no_show for Nevyzvednutá, else = status. */
+  displayStatus: DisplayStatus;
+  large: boolean;
+  /** List rows only. */
+  progress?: Progress;
+  /** List rows only: «části 1/3»; null = not split. */
+  parts?: { total: number; done: number } | null;
 };
 
 export type HistoryEntry = {
@@ -39,13 +54,13 @@ export type HistoryEntry = {
   at: string;
 };
 
-export type ReservationDetail = Reservation & { history: HistoryEntry[]; cancelState: CancelState };
+export type ReservationDetail = Reservation & { history: HistoryEntry[]; cancelState: CancelState; production: OrderProduction };
 
 export type ReservationList = {
   from: string;
   to: string;
   reservations: Reservation[];
-  counts: { new: number; confirmed: number; picked_up: number; cancelled: number; total: number };
+  counts: Record<DisplayStatus, number> & { total: number };
   windows: DayWindow[] | null;
 };
 
@@ -86,9 +101,61 @@ export type OfferProduct = {
   availability: 'available' | 'last' | 'sold_out' | 'not_baked';
 };
 
-export type ProductionOrder = { reservationId: number; number: number; customerName: string; status: ReservationStatus; channel: 'web' | 'phone'; window: { start: string; end: string }; qty: number };
-export type ProductionRow = { productId: number; name: string; category: Category; reserved: number; estimate: number; total: number; orders: ProductionOrder[] };
-export type Production = { date: string; products: ProductionRow[]; totals: { reserved: number; estimate: number; total: number; orders: number } };
+export type ProductionItem = { id: number; qty: number; status: ItemStage; version: number; part: { id: number; name: string } | null };
+export type ProductionOrder = {
+  reservationId: number;
+  number: number;
+  customerName: string;
+  status: ReservationStatus;
+  channel: 'web' | 'phone';
+  window: { start: string; end: string };
+  large: boolean;
+  qty: number;
+  baked: number;
+  packed: number;
+  items: ProductionItem[];
+};
+export type ProductionRow = {
+  productId: number;
+  name: string;
+  category: Category;
+  /** All active orders = large + regular. */
+  reserved: number;
+  large: number;
+  regular: number;
+  estimate: number;
+  estimateSource: 'manual' | 'average' | 'none';
+  average: number | null;
+  estimateBaked: boolean;
+  total: number;
+  /** Order pieces Upečeno or Zabaleno / Zabaleno (the estimate is not in these). */
+  baked: number;
+  packed: number;
+  orders: ProductionOrder[];
+};
+export type Production = {
+  date: string;
+  products: ProductionRow[];
+  totals: { reserved: number; large: number; estimate: number; total: number; baked: number; packed: number; estimateBaked: number; orders: number };
+  averageWeeks: number;
+};
+
+export type LargeOrder = OrderProduction & {
+  id: number;
+  number: number;
+  customerName: string;
+  channel: 'web' | 'phone';
+  fulfilment: 'pickup' | 'delivery';
+  window: { start: string; end: string };
+  status: ReservationStatus;
+  pieces: number;
+  totalCzk: number;
+  note: string | null;
+};
+export type LargeOrders = { date: string; threshold: { minQty: number; minTotalCzk: number }; orders: LargeOrder[]; counts: { total: number; split: number; notSplit: number; ready: number } };
+
+/** POST /admin/items/{id}/status and part actions: 409 qty_changed / order_closed, 404 item_removed carry the current state. */
+export type ItemResult = { item: OrderItem | null; order: { id: number; status: ReservationStatus; progress: Progress } };
 
 export type DeadlineRule = { daysBefore: number; time: string };
 export type PickupSettings = {

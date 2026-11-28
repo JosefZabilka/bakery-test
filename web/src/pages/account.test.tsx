@@ -231,6 +231,23 @@ describe('profile (W-M26–W-M28)', () => {
     expect(screen.queryByRole('button', { name: 'Upravit' })).toBeNull();
   });
 
+  it('phase 5: an order being baked reads «Pečeme», a packed one «Připravená k vyzvednutí» (stage), not «Přijatá»', async () => {
+    fakeApi({
+      ...base(JANA),
+      ...lists(
+        [mine({ status: 'confirmed', stage: 'in_production', cancelState: 'deadline_passed', editState: 'deadline_passed' })],
+        [mine({ number: 2470, status: 'confirmed', stage: 'ready', cancelState: 'deadline_passed', editState: 'deadline_passed' }), mine({ number: 2460, status: 'picked_up', stage: null })],
+      ),
+    });
+    renderAt('/ucet');
+    const card = (await screen.findByRole('heading', { name: /So 28\.\s11\. · 9:00–11:00/ })).closest('article')!;
+    expect(within(card).getByText('Pečeme')).toBeInTheDocument();
+    expect(within(card).queryByText('Přijatá')).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Zrušit objednávku' })).toBeNull();
+    expect(await screen.findByText('Připravená k vyzvednutí')).toBeInTheDocument();
+    expect(screen.getByText('Vyzvednutá')).toBeInTheDocument();
+  });
+
   it('empty profile (W-M27) and contact edit with the inline form', async () => {
     const api = fakeApi({ ...base({ ...JANA, phone: null }), ...lists([]), 'PATCH /me': (c) => ({ status: 200, body: { customer: { ...JANA, ...(c.body as object) } } }) });
     const user = userEvent.setup();
@@ -352,6 +369,19 @@ describe('checkout and guest page with accounts', () => {
     expect(screen.getByLabelText('E-mail')).toHaveValue('jana@seznam.cz');
     expect(screen.getByLabelText('Telefon (nepovinné)')).toHaveValue('+420777123456');
     expect(screen.queryByText('Máte účet?')).toBeNull();
+  });
+
+  it('guest order page shows the baking stage; an API without `stage` still says «Přijatá»', async () => {
+    fakeApi({ ...base(null), 'GET /public/reservations/2481': () => ({ status: 200, body: { reservation: { ...reservation({ status: 'confirmed' }), stage: 'ready', cancelState: 'deadline_passed' } } }) });
+    const { unmount } = renderAt('/o/2481?t=k1.tok');
+    const heading = await screen.findByRole('heading', { name: 'Objednávka č. 2481' });
+    expect(heading.parentElement).toHaveTextContent('Připravená k vyzvednutí');
+    unmount();
+    const old = { ...reservation({ status: 'confirmed' }) } as Record<string, unknown>;
+    delete old.stage;
+    fakeApi({ ...base(null), 'GET /public/reservations/2481': () => ({ status: 200, body: { reservation: old } }) });
+    renderAt('/o/2481?t=k1.tok');
+    expect((await screen.findByRole('heading', { name: 'Objednávka č. 2481' })).parentElement).toHaveTextContent('Přijatá');
   });
 
   it('guest order page: «Vytvořit účet» card only without a session', async () => {

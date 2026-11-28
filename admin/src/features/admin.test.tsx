@@ -205,45 +205,7 @@ describe('Nová rezervace (R07)', () => {
   });
 });
 
-describe('Výroba (P01, P03–P05)', () => {
-  it('sums reservations + estimate, expands to orders and saves the estimate on blur', async () => {
-    const day = {
-      date: '2026-12-01',
-      products: [{ productId: 1, name: 'Kváskový chléb', category: { slug: 'chleb', name: 'Chléb' }, reserved: 6, estimate: 0, total: 6, orders: [{ reservationId: 5, number: 2405, customerName: 'Jana Nováková', status: 'new', channel: 'web', window: { start: '07:00', end: '09:00' }, qty: 6 }] }],
-      totals: { reserved: 6, estimate: 0, total: 6, orders: 1 },
-    };
-    const calls = mockApi({
-      ...me,
-      'GET /admin/production': { status: 200, body: day },
-      'GET /admin/products': { status: 200, body: productList([product()]) },
-      'GET /public/days': { status: 200, body: { days: [] } },
-      'PUT /admin/production/2026-12-01/estimates': { status: 200, body: { ...day, products: [{ ...day.products[0], estimate: 10, total: 16 }], totals: { ...day.totals, estimate: 10, total: 16 } } },
-    });
-    renderApp('/vyroba?den=2026-12-01');
-    expect(await screen.findByRole('rowheader', { name: /Chléb/ })).toHaveTextContent('1 produkt');
-    await userEvent.click(screen.getByRole('button', { name: 'Zobrazit objednávky: Kváskový chléb' }));
-    expect(screen.getByRole('link', { name: '2405' })).toHaveAttribute('href', '/rezervace/5');
-    const field = screen.getByLabelText('Do prodejny: Kváskový chléb');
-    await userEvent.clear(field);
-    await userEvent.type(field, '10');
-    await userEvent.tab();
-    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ items: [{ productId: 1, qty: 10 }] }));
-    expect(await screen.findByText('Kváskový chléb: do prodejny 10 ks.')).toBeInTheDocument();
-    expect(screen.getAllByText('16 ks').length).toBeGreaterThan(0);
-  });
-
-  it('shows the P03 empty day and the P05 load error', async () => {
-    const empty = { date: '2026-12-01', products: [], totals: { reserved: 0, estimate: 0, total: 0, orders: 0 } };
-    mockApi({ ...me, 'GET /admin/production': { status: 200, body: empty }, 'GET /admin/products': { status: 200, body: productList([product()]) }, 'GET /public/days': { status: 200, body: { days: [] } } });
-    renderApp('/vyroba?den=2026-12-01');
-    expect(await screen.findByText('Na tento den zatím není co péct')).toBeInTheDocument();
-    vi.unstubAllGlobals();
-    mockApi({ ...me, 'GET /admin/production': { status: 500 }, 'GET /admin/products': { status: 200, body: productList([product()]) }, 'GET /public/days': { status: 200, body: { days: [] } } });
-    renderApp('/vyroba?den=2026-12-02');
-    expect(await screen.findByText('Seznam je prázdný, protože se nenačetl')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Výrobní list se nepodařilo načíst');
-  });
-});
+// Výroba (P01–P05) moved to phase5.test.tsx with the phase 5 columns and ticks.
 
 describe('Produkty (E11–E24)', () => {
   it('toggles Na webu instantly with undo, and deletes after the dialog with undo', async () => {

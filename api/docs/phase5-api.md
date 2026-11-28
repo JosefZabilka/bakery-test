@@ -40,14 +40,16 @@ showing «Potvrzená» until it uses `stage`. Self-cancel and self-edit stop onc
 
 | Endpoint | Permission | Notes |
 |---|---|---|
-| `GET /admin/reservations?date=&range=&status=&q=` | `reservations.view` | Rows gain `displayStatus`, `large` (Velká) and `progress`; `status` accepts `in_production`, `ready`, `no_show`; `counts` has every status. |
+| `GET /admin/reservations?date=&range=&status=&q=` | `reservations.view` | Rows gain `displayStatus`, `large` (Velká), `progress` and `parts` (`{total, done}`, null when not split: «části 1/3»); `status` accepts `in_production`, `ready`, `no_show`; `counts` has every status. |
 | `GET /admin/reservations/{id}` | `reservations.view` | Adds `large` and `production` (block below). |
 | `POST /admin/reservations/{id}/ready` | `reservations.manage` | Připravená by hand from Nová/Potvrzená/Ve výrobě; sends E04. Undo (`/undo`) reverts it and withdraws the held E04. |
 | `POST /admin/reservations/{id}/no-show` | `reservations.manage` | Only after the window's end (409 `window_not_over`). No e-mail. A repeated call changes nothing. `/undo` (15 min) puts it back as it was, without a stock check; later «Obnovit» works as for a cancel. |
 | `POST /admin/reservations/{id}/hand-over` | `reservations.manage` | Now also from Ve výrobě / Připravená. A still-held E04 is withdrawn (picked up within its hold). |
 | `PATCH /admin/reservations/{id}` | `reservations.manage` | Also allowed in Ve výrobě / Připravená. Items are updated in place (ids, parts and progress survive); a line whose quantity changes goes back to K upečení with `version + 1`, so queued workshop ticks against it become conflicts. |
 | `GET /admin/production?date=` | `production.view` | Per product: `reserved` (all active orders), `large` (of which in large orders), `regular`, `estimate` + `estimateSource` (`manual` = saved for the day, `average` = average of the saved values of the last 4 same weekdays, `none`), `average`, `total` = reserved + estimate, `baked` / `packed` pieces (Upečeno x / y), `orders[]` with `large`, `baked`, `packed`, `items[{id, qty, status, version, part{id,name}}]`. Totals add `large`, `baked`, `packed`; `averageWeeks: 4`. |
-| `PUT /admin/production/{date}/estimates` | `production.manage` | unchanged (a saved value wins over the average) |
+| `PUT /admin/production/{date}/estimates` | `production.manage` | `{items: [{productId, qty}]}`: a saved value (0–9999, **0 included**) wins over the average; `qty: null` removes the day's value («Vrátit průměr»). |
+| `PUT /admin/production/{date}/estimates/{productId}/baked` `{baked: bool}` | `production.manage` | Phase 5b: the shop-estimate sub-row ticked as Upečeno for that day (idempotent). Rows gain `estimateBaked`, totals `estimateBaked` (pieces); the admin counts them into Upečeno x / y. Returns the day. Table `production_estimate_bakes` (migration 20261128000008). |
+| `GET /admin/production/bakers` | `production.view` | «Peče: …» on Výroba › Režim pro dílnu: the same list as `/workshop/bakers`. |
 
 `production` block (admin detail, large orders, workshop detail):
 `{large, split, parts: [{id, name, dueTime "HH:MM"|null, baker{id,name}|null, items[], progress}], unassigned: items[], progress}`

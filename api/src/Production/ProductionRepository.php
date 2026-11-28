@@ -177,4 +177,28 @@ final class ProductionRepository
 
         return $out;
     }
+
+    /**
+     * Parts of many orders at once: how many, and how many are done (every item packed).
+     *
+     * @param list<int> $ids
+     * @return array<int, array{total: int, done: int}> only orders that are split
+     */
+    public function partsSummary(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach (Database::all($this->pdo, 'SELECT p.reservation_id, p.id, COALESCE(SUM(ri.progress_status <> \'packed\'), 0) AS open, COUNT(ri.id) AS items
+                FROM order_parts p LEFT JOIN reservation_items ri ON ri.part_id = p.id
+                WHERE p.reservation_id IN (' . Database::placeholders($ids) . ') GROUP BY p.reservation_id, p.id', $ids) as $r) {
+            $id = (int) $r['reservation_id'];
+            $out[$id] ??= ['total' => 0, 'done' => 0];
+            $out[$id]['total']++;
+            $out[$id]['done'] += (int) $r['items'] > 0 && (int) $r['open'] === 0 ? 1 : 0;
+        }
+
+        return $out;
+    }
 }

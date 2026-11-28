@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useMe } from '../../auth/auth';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -11,11 +12,16 @@ import { Button, ButtonLink } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Dialog } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
+import { Menu, type MenuItem } from '../../ui/Menu';
 import { PageHeader } from '../../ui/PageHeader';
 import { SkeletonRows } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
-import { lookupCustomers, STATUS_LABEL, STATUS_TONE, useReservation, useStatusAction, type StatusAction } from './api';
-import { DONE_MESSAGE, windowLabel } from './ReservationsPage';
+import { savePartsRequest, useBakers, useRefreshProduction } from '../production/api';
+import { LargeOrderBody, type HistoryLine } from '../production/LargeOrderBody';
+import { allItems } from '../production/model';
+import { SplitPanel, type SplitDraft } from '../production/SplitPanel';
+import { lookupCustomers, OPEN_STATUSES, STATUS_LABEL, STATUS_TONE, useReservation, useStatusAction, type StatusAction } from './api';
+import { DONE_MESSAGE, windowLabel, windowOver } from './ReservationsPage';
 import styles from './ReservationDetailPage.module.css';
 
 /** R08 reason options (Bragi T-974 suggestion); «Jiný důvod» opens a text field. */
@@ -46,6 +52,19 @@ export function historyText(h: HistoryEntry, channel: 'web' | 'phone'): string {
       return `Krok vrácen${by}: ${h.from ? STATUS_LABEL[h.from] : ''} → ${STATUS_LABEL[h.to]}`;
     case 'edit':
       return `Upravena${by}`;
+    // Phase 5: device steps carry the note «Dílna – <pekař>» (actor system).
+    case 'production_start':
+      return `Začala výroba${h.note ? ` (${h.note})` : by}`;
+    case 'ready_auto':
+      return `Vše zabaleno, objednávka je připravená${h.note ? ` (${h.note})` : by}`;
+    case 'ready_reopen':
+      return `Zase ve výrobě${h.note ? ` (${h.note})` : by}`;
+    case 'production_reset':
+      return `Výroba vrácena na začátek${h.note ? ` (${h.note})` : by}`;
+    case 'ready_manual':
+      return `Označena jako připravená${by}`;
+    case 'no_show':
+      return `Nevyzvednuta${by}`;
     default:
       return STATUS_LABEL[h.to];
   }
@@ -105,7 +124,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
   // Pekař sees the detail read-only (no reservations.manage); the API refuses the writes anyway.
   const canManage = useMe().data?.permissions.includes('reservations.manage') ?? false;
-  const status = useStatusAction();
+  const statusAction = useStatusAction();
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -123,12 +142,13 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
   const run = (action: StatusAction, extra?: { reason?: string }) => {
     setError(null);
     setRunning(action);
-    status.mutate(
+    statusAction.mutate(
       { id: r.id, action, ...extra },
       {
         onSuccess: () => {
           setCancelOpen(false);
           if (action === 'undo') toast.show({ message: `Rezervace ${r.number}: změna vrácena.` });
+          else if (action === 'ready') toast.show({ message: `Označeno jako připravená.${r.customer.email ? ' Zákazník dostal e-mail.' : ''}`, actionLabel: 'Vrátit', onAction: () => run('undo') });
           else toast.show({ message: `Rezervace ${r.number} ${DONE_MESSAGE[action] ?? 'je změněná'}.`, ...(action === 'restore' ? {} : { actionLabel: 'Vrátit', onAction: () => run('undo') }) });
         },
         onError: (e) => setError(e instanceof ApiError ? e.message : 'Změnu se nepodařilo uložit.'),
@@ -137,8 +157,68 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
     );
   };
 
-  const active = r.status === 'new' || r.status === 'confirmed';
-  const byCustomer = r.status === 'cancelled' && r.cancelSource === 'customer';
+  const me = useMe().data;
+  const canTick = me?.permissions.includes('production.manage') ?? false;
+  const qc = useQueryClient();
+  const refresh = useRefreshProduction();
+  const status = r.displayStatus;
+  const active = OPEN_STATUSES.includes(status);
+  const large = r.large || r.production.split;
+  const byCustomer = status === 'cancelled' && r.cancelSource === 'customer';
+  const noShow = status === 'no_show' ? [...r.history].reverse().find((h) => h.action === 'no_show') : undefined;
+  // V06 split panel; a closed panel with changes keeps its draft for «Vrátit» in the toast.
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitDraft, setSplitDraft] = useState<SplitDraft | null>(null);
+  const bakers = useBakers();
+  const [printPart, setPrintPart] = useState<number | null>(null);
+  const print = (part: number | null) => {
+    flushSync(() => setPrintPart(part));
+    window.print();
+  };
+  const saveParts = async (parts: Parameters<typeof savePartsRequest>[1]) => {
+    const wasSplit = r.production.split;
+    const data = await savePartsRequest(r.id, parts);
+    const cur = qc.getQueryData<ReservationDetail>(['reservations', 'detail', r.id]);
+    if (cur) qc.setQueryData(['reservations', 'detail', r.id], { ...cur, production: data.production });
+    setSplitOpen(false);
+    setSplitDraft(null);
+    refresh();
+    const n = data.production.parts.length;
+    // Undo only back to «not split» (that merges any split lines again); a re-split has no safe way back.
+    toast.show(
+      n === 0
+        ? { message: `Objednávka ${r.number} už není rozdělená.` }
+        : { message: `Objednávka ${r.number} je rozdělená na ${n} ${plural(n, 'část', 'části', 'částí')}.`, ...(wasSplit ? {} : { actionLabel: 'Vrátit', onAction: () => void savePartsRequest(r.id, []).then(refresh) }) },
+    );
+  };
+  const closeSplit = (draft: SplitDraft | null) => {
+    setSplitOpen(false);
+    if (draft) {
+      setSplitDraft(null);
+      toast.show({
+        message: 'Změny v rozdělení jsme zahodili.',
+        actionLabel: 'Vrátit',
+        onAction: () => {
+          setSplitDraft(draft);
+          setSplitOpen(true);
+        },
+      });
+    }
+  };
+  // V01 Historie: status steps + item ticks, newest first.
+  const historyLines: HistoryLine[] = [
+    ...r.history.map((h) => ({ at: h.at, text: historyText(h, r.channel) })),
+    ...allItems(r.production)
+      .filter((i) => i.status !== 'to_bake' && i.doneAt)
+      .map((i) => ({ at: i.doneAt as string, text: `${i.doneBy ? `${i.doneBy.name.split(' ')[0]}: ` : ''}${i.name} ${i.status === 'packed' ? 'zabaleno' : 'upečeno'}` })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const more: MenuItem[] = [];
+  if (canManage) {
+    if (status === 'in_production' && large) more.push({ label: 'Vydat', icon: 'check', onSelect: () => run('hand-over') });
+    if (status === 'new' || status === 'confirmed' || status === 'in_production') more.push({ label: 'Označit jako připravenou', icon: 'check_circle', onSelect: () => run('ready') });
+    if (active && windowOver(r)) more.push({ label: 'Nevyzvednuto', icon: 'person_off', onSelect: () => run('no-show') });
+    if (active) more.push({ label: 'Zrušit rezervaci', icon: 'close', danger: true, onSelect: () => setCancelOpen(true) });
+  }
   const finalReason = reason === 'Jiný důvod' ? otherReason.trim() : reason;
   const items = r.items.length;
 
@@ -148,45 +228,74 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
         back={back}
         title={
           <span className={styles.title}>
-            Rezervace {r.number} <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+            {large ? `Objednávka ${r.number} · ${r.customer.name}` : `Rezervace ${r.number}`} <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
+            {large ? <Badge tone="info">Velká</Badge> : null}
           </span>
         }
-        lead={`Vytvořeno ${r.channel === 'web' ? 'z webu' : 'z telefonu'} ${when(r.createdAt)} · vyzvednutí ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${windowLabel(r.window)}`}
+        lead={
+          large
+            ? `Vyzvednutí ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${windowLabel(r.window)} · ${r.pieces} ks, ${items} ${plural(items, 'položka', 'položky', 'položek')}`
+            : `Vytvořeno ${r.channel === 'web' ? 'z webu' : 'z telefonu'} ${when(r.createdAt)} · vyzvednutí ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${windowLabel(r.window)}`
+        }
         actions={
-          canManage ? (
           <>
-            {active ? (
+            {large ? (
+              <Button variant="secondary" icon="print" onClick={() => print(null)}>
+                Tisk výrobního listu
+              </Button>
+            ) : null}
+            {large && canTick && active && status !== 'ready' ? (
+              <Button variant="secondary" icon="call_split" onClick={() => setSplitOpen(true)}>
+                Rozdělit na části
+              </Button>
+            ) : null}
+            {canManage && !large && active ? (
               <Button variant="text" icon="close" onClick={() => setCancelOpen(true)}>
                 Zrušit rezervaci
               </Button>
             ) : null}
-            {active ? (
+            {canManage && active && status !== 'ready' ? (
               <ButtonLink to={`/rezervace/${r.id}/upravit`} variant="secondary" icon="edit">
                 Upravit
               </ButtonLink>
             ) : null}
-            {r.status === 'new' ? (
+            {canManage && !large && (status === 'new' || status === 'confirmed' || status === 'in_production') ? (
+              <Button variant="secondary" icon="check_circle" onClick={() => run('ready')} loading={running === 'ready'}>
+                Označit jako připravenou
+              </Button>
+            ) : null}
+            {canManage && !large && active && windowOver(r) ? (
+              <Button variant="text" icon="person_off" onClick={() => run('no-show')} loading={running === 'no-show'}>
+                Nevyzvednuto
+              </Button>
+            ) : null}
+            {canManage && status === 'new' ? (
               <Button icon="check" onClick={() => run('confirm')} loading={running === 'confirm'}>
                 Potvrdit
               </Button>
             ) : null}
-            {r.status === 'confirmed' ? (
+            {canManage && (status === 'confirmed' || status === 'ready' || (status === 'in_production' && !large)) ? (
               <Button icon="check" onClick={() => run('hand-over')} loading={running === 'hand-over'}>
                 Vydat
               </Button>
             ) : null}
-            {r.status === 'cancelled' ? (
+            {canManage && (status === 'cancelled' || status === 'no_show') ? (
               <Button variant="secondary" icon="undo" onClick={() => run('restore')} loading={running === 'restore'}>
                 Obnovit rezervaci
               </Button>
             ) : null}
+            {large && more.length ? <Menu label={`Další akce: objednávka ${r.number}`} items={more} width={260} /> : null}
           </>
-          ) : undefined
         }
       />
+      {noShow ? (
+        <p className="t-small t-muted">
+          {noShow.staffName ? `Označil(a) ${noShow.staffName}` : 'Označeno'} {when(noShow.at)} · zákazníkovi se nic neposílá
+        </p>
+      ) : null}
 
       {error && !cancelOpen ? <Alert title="Změnu se nepodařilo uložit">{error}</Alert> : null}
-      {r.status === 'cancelled' ? (
+      {status === 'cancelled' ? (
         <Alert tone="danger" title={byCustomer ? `Zrušil zákazník ${r.cancelledAt ? when(r.cancelledAt) : ''}` : `Zrušeno ${r.cancelledAt ? when(r.cancelledAt) : ''}`}>
           {byCustomer ? 'Zákazník objednávku zrušil sám odkazem z e-mailu. ' : ''}
           {r.cancelReason ? `Důvod: ${r.cancelReason}. ` : ''}
@@ -194,6 +303,9 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
         </Alert>
       ) : null}
 
+      {large ? (
+        <LargeOrderBody r={r} canTick={canTick} history={historyLines} onSplit={() => setSplitOpen(true)} printPart={printPart} onPrintPart={(id) => print(id)} />
+      ) : (
       <div className={styles.grid}>
         <div className={styles.main}>
           <Card
@@ -280,7 +392,7 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
                   </time>
                   <span className={styles.historyText}>
                     <span>{historyText(h, r.channel)}</span>
-                    {h.note ? <span className="t-small t-muted">Důvod: {h.note}</span> : null}
+                    {h.note && h.action === 'cancel' ? <span className="t-small t-muted">Důvod: {h.note}</span> : null}
                   </span>
                 </li>
               ))}
@@ -288,6 +400,21 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
           </Card>
         </div>
       </div>
+
+      )}
+
+      {large ? (
+        <SplitPanel
+          open={splitOpen}
+          number={r.number}
+          windowEnd={r.window.end}
+          production={r.production}
+          bakers={bakers.data ?? []}
+          initial={splitDraft}
+          onClose={closeSplit}
+          onSave={saveParts}
+        />
+      ) : null}
 
       <Dialog
         open={cancelOpen}

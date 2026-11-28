@@ -1,0 +1,36 @@
+/* P02 (1024×768): full screen over the admin shell, no sidebar. Tablet title 24/32, tablet body 18/28. */
+.screen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg-page); overflow-y: auto; }
+.screen > * { flex-shrink: 0; }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 12px 24px; background: var(--bg-surface); border-bottom: 1px solid var(--border-default); }
+.titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.title { margin: 0; font: 600 24px/32px var(--font-sans); color: var(--text-primary); }
+.bakerButton { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; border: 1px solid var(--border-input); border-radius: 8px; background: var(--bg-surface); color: var(--text-primary); font: 500 16px/24px var(--font-sans); cursor: pointer; }
+.bakerButton:hover { background: var(--bg-subtle); }
+.dues { display: flex; align-items: center; gap: 8px; min-height: 72px; padding: 12px 24px; flex-wrap: wrap; }
+.remaining { margin-left: auto; font: 400 18px/28px var(--font-sans); color: var(--text-secondary); }
+.listWrap { display: flex; flex-direction: column; gap: 12px; padding: 0 24px 96px; }
+.error { display: flex; align-items: flex-start; gap: 12px; }
+.error > [role='alert'] { flex: 1; }
+.list { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 20px; min-height: 80px; padding: 12px 20px; border-bottom: 1px solid var(--border-default); }
+.row:last-child { border-bottom: 0; }
+.hit { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.product { font: 400 18px/28px var(--font-sans); color: var(--text-primary); }
+.done .product { color: var(--text-muted); }
+.qty { font: 600 24px/32px var(--font-sans); color: var(--text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.action { display: inline-flex; justify-content: flex-end; width: 220px; flex: none; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 56px 24px; text-align: center; }
+@media (max-width: 767px) {
+  .top { position: static; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; }
+  .titles { flex-basis: 100%; }
+  .title { font-size: 20px; line-height: 28px; }
+  .top > :not(.titles) { flex: 1 1 0; }
+  .bakerButton { width: 100%; justify-content: center; height: auto; min-height: 48px; }
+  .dues > button { flex: 1 1 auto; }
+  .dues, .listWrap { padding-left: 16px; padding-right: 16px; }
+  .row { flex-wrap: wrap; gap: 12px; padding: 12px 16px; }
+  .main { flex-basis: calc(100% - 140px); }
+  .action { width: 100%; }
+  .action > * { flex: 1; }
+}
