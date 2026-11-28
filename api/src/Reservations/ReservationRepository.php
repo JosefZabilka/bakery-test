@@ -203,4 +203,28 @@ final class ReservationRepository
             'counts' => $counts + ['total' => array_sum($counts)],
         ];
     }
+
+    /**
+     * All reservations of a customer (newest pickup day first, max 500), in the admin list shape.
+     *
+     * @return array{from: string|null, to: string|null, customerId: int, reservations: list<array<string, mixed>>, counts: array<string, int>}
+     */
+    public function forCustomer(int $customerId): array
+    {
+        $rows = Database::all($this->pdo, 'SELECT * FROM reservations WHERE customer_id = ? ORDER BY pickup_date DESC, window_start DESC, number DESC LIMIT 500', [$customerId]);
+        $items = $this->items(array_map(static fn(array $r): int => (int) $r['id'], $rows));
+        $counts = ['new' => 0, 'confirmed' => 0, 'picked_up' => 0, 'cancelled' => 0];
+        foreach ($rows as $r) {
+            $counts[(string) $r['status']]++;
+        }
+        $dates = array_map(static fn(array $r): string => (string) $r['pickup_date'], $rows);
+
+        return [
+            'from' => $dates === [] ? null : min($dates),
+            'to' => $dates === [] ? null : max($dates),
+            'customerId' => $customerId,
+            'reservations' => array_map(static fn(array $r): array => self::adminView($r, $items[(int) $r['id']] ?? []), $rows),
+            'counts' => $counts + ['total' => array_sum($counts)],
+        ];
+    }
 }

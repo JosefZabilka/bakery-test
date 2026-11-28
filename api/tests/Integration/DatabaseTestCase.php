@@ -68,6 +68,10 @@ abstract class DatabaseTestCase extends TestCase
             'ORDER_LINK_SECRET' => 'test-secret-0123456789-abcdefghijklmnopqrstuvwxyz',
             'ORDER_LINK_KEY_ID' => 'k1',
             'MEDIA_DIR' => sys_get_temp_dir() . '/bakery-test-media',
+            'EXPORT_DIR' => sys_get_temp_dir() . '/bakery-test-exports',
+            // The dev .env may shorten the undo delay for demos; tests use the real default.
+            'E08_DELAY_MINUTES' => '15',
+            'MAIL_HOST' => '127.0.0.1',
         ]);
     }
 

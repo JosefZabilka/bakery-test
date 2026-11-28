@@ -27,6 +27,14 @@ final class AdminActions
     public function reservations(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $query = $request->getQueryParams();
+        if (isset($query['customer_id'])) {
+            // "Zobrazit všechny" from the customer detail (K08): every order of the customer.
+            if (!is_string($query['customer_id']) || !ctype_digit($query['customer_id'])) {
+                throw ApiError::validation(['customer_id' => 'Neplatný zákazník.']);
+            }
+
+            return Json::respond($response, $this->services->reservationRepository()->forCustomer((int) $query['customer_id']) + ['windows' => null]);
+        }
         $from = isset($query['date']) ? PickupCalendar::parseDate($query['date']) : $this->services->calendar()->today();
         $range = $query['range'] ?? 'day';
         if (!in_array($range, ['day', 'week'], true)) {
