@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Bakery\Account;
 
 use Bakery\Audit\AuditLog;
+use Bakery\Catalog\Media;
 use Bakery\Catalog\ProductService;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
@@ -34,6 +35,7 @@ final class AccountService
         private readonly ProductService $products,
         private readonly ShopService $shop,
         private readonly AuditLog $audit,
+        private readonly Media $media,
     ) {}
 
     /** @return array<string, mixed> */
@@ -142,6 +144,7 @@ final class AccountService
             'scope' => $scope,
             'reservations' => array_map(fn(array $r): array => $this->view($r, $items[(int) $r['id']] ?? []), $rows),
             'paging' => $paging,
+            'photos' => $this->photos(array_merge([], ...array_values($items))),
         ];
     }
 
@@ -246,6 +249,30 @@ final class AccountService
         $windows = $this->shop->windows(PickupCalendar::parseDate($body['date'] ?? null), $id);
 
         return $check + ['windows' => $windows['windows'], 'allFull' => $windows['allFull'], 'nextFreeDay' => $windows['nextFreeDay']];
+    }
+
+    /**
+     * Small product photos for the order cards (one query for the whole list): productId → src,
+     * only products that still have a photo.
+     *
+     * @param list<array{productId: int}> $items
+     * @return array<string, string>
+     */
+    private function photos(array $items): array
+    {
+        $ids = array_values(array_unique(array_column($items, 'productId')));
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach (Database::all($this->pdo, 'SELECT id, photo_path, photo_variants FROM products WHERE id IN (' . Database::placeholders($ids) . ')', $ids) as $p) {
+            $photo = $this->media->photo(is_string($p['photo_path']) ? $p['photo_path'] : null, is_string($p['photo_variants']) ? $p['photo_variants'] : null);
+            if ($photo !== null) {
+                $out[(string) $p['id']] = (string) $photo['src'];
+            }
+        }
+
+        return $out;
     }
 
     /** @return array<string, mixed> */

@@ -82,6 +82,13 @@ final class CustomerProfileTest extends CustomerTestCase
         self::assertSame('web', $first['channel']);
         self::assertStringStartsWith('http://localhost:5180/o/' . $guest['number'] . '?t=', (string) $first['orderUrl']);
         self::assertSame('phone', $upcoming['reservations'][1]['channel']);
+        // Card photos: one map for the list, only products that have a photo.
+        self::assertSame([], $upcoming['photos']);
+        $firstItem = $first['items'][0]['productId'];
+        Database::run($this->pdo, "UPDATE products SET photo_path = 'mock/x.jpg', photo_variants = NULL WHERE id = ?", [$firstItem]);
+        $photos = $this->json($this->request('GET', '/api/v1/me/reservations?scope=upcoming'))['photos'];
+        self::assertSame([(string) $firstItem], array_map('strval', array_keys($photos)));
+        self::assertStringEndsWith('mock/x.jpg', $photos[(string) $firstItem]);
 
         $pastList = $this->json($this->request('GET', '/api/v1/me/reservations?scope=past'));
         self::assertSame([$past['number']], array_column($pastList['reservations'], 'number'));
