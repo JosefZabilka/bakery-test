@@ -98,6 +98,14 @@ pickup times and closed days, and the production list. Endpoints, rules and erro
 [`api/docs/phase1-api.md`](api/docs/phase1-api.md). New settings in `api/.env`: `WEB_URL`,
 `ORDER_LINK_SECRET` (required), `ORDER_LINK_KEY_ID`, `ORDER_LINK_OLD_SECRETS`, `MEDIA_DIR`, `MEDIA_URL`.
 
+## Phase 2 API (website catalogue)
+
+`GET /public/home`, `/public/categories`, `/public/categories/{slug}`, `/public/products/{slug}?date=` (day tabs,
+next free day, allergens, related) and `/public/search?q=` (ignores case and diacritics), plus the admin
+category form `GET/PUT /admin/categories/{id}` and its photo upload (owner only). Products gained `featured`
+and `allergens`. Details: [`api/docs/phase2-api.md`](api/docs/phase2-api.md). Existing DB: `make migrate` (or
+`vendor/bin/phinx migrate`) and `vendor/bin/phinx seed:run -s A6WebsiteMenuSeeder` for the full menu.
+
 ## Phase 1 website (`web/`)
 
 Guest reservation for pickup, light mode only (Figma frames W-M03–W-M16, W-D03–W-D05, WA-M16, G-M/G-D 01–10,
@@ -150,8 +158,10 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 | Q1 | Hosting | Local only. PHP built-in server + MySQL 8.4 LTS (Docker only for DB and Mailpit; production DB is MySQL). Mail worker = loop script locally, cron every minute on hosting (`php bin/mail-worker.php`). No staging deploy script yet: there is no staging target. |
 | Q2 | PHP framework | Slim 4 + PHPMailer. |
 | Q3 | Opening days | Út–Pá 7–18, So 7–12 (website version); admin can change them in phase 1. Seeded windows: Út–Pá 7–9, 9–11, 11–13, 13–15, 15–18; So 7–9, 9–11, 11–12. |
-| Q5 | Real data | Mock: 14 products in Chléb / Pečivo / Sladké / Vánočka, address "Lipová 12", phone +420 601 234 567, sender objednavky@pekarnaulipy.cz, cutoff 18:00 the day before, 7 days ahead. |
+| Q5 | Real data | Mock: 17 products (phase 2 menu) in Chléb / Pečivo / Sladké / Vánočka, address "Lipová 12", phone +420 601 234 567, sender objednavky@pekarnaulipy.cz, cutoff 18:00 the day before, 7 days ahead. |
 | Q6 | Guest cancel link | Guests cancel by phone; no guest link in phase 1; E02/E07 show the phone instead of links. |
+| Q8 | Category texts | Title, lead, up to 5 facts and 5 tips + photo per category, edited in a small admin form (owner). |
+| Q9 | Product detail | Description (≤ 500) and the 14 EU allergens by number; null = not filled in yet. |
 | Q10 | Undesigned pages | Built from existing components (week view = list grouped by day). |
 | Q13 | Legal texts | Placeholder text, clearly marked (phase 1). |
 | Q14 | System e-mails | v6 layout with short copy (staff password reset is the first one). |
