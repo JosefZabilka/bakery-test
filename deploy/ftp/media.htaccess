@@ -1,0 +1,4 @@
+# Product photos and logos uploaded in the admin: images only, never run scripts from here.
+<FilesMatch "\.(php|phtml|phar|cgi|pl|py|sh)$">
+  Require all denied
+</FilesMatch>

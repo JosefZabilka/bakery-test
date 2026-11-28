@@ -1,0 +1,25 @@
+# Customer website without prerendered pages (make package without PRERENDER_API): real files as
+# they are, /api and /media belong to the PHP API and the photo folder, every other path renders
+# index.html and the site's router shows the page (unknown paths get its «stránka nenalezena»).
+# With PRERENDER_API the package uses web/public/.htaccess instead (static pages, real 404s).
+DirectoryIndex index.html
+RewriteEngine On
+RewriteRule ^(api|media)/ - [L]
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+RewriteRule ^ index.html [L]
+
+<IfModule mod_headers.c>
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <ElseIf "%{REQUEST_URI} =~ m#\.html$# || %{REQUEST_URI} =~ m#^/[^.]*$#">
+    Header set Cache-Control "no-cache"
+  </ElseIf>
+  # Guest order links carry a secret token: no referrer, no caching, no indexing.
+  <If "%{THE_REQUEST} =~ m#^\S+ /o/#">
+    Header set Referrer-Policy "no-referrer"
+    Header set Cache-Control "no-store"
+    Header set X-Robots-Tag "noindex, nofollow"
+  </If>
+</IfModule>

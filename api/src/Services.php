@@ -320,7 +320,7 @@ final class Services
 
     public function media(): Media
     {
-        $dir = $this->config->get('MEDIA_DIR', '') ?: dirname(__DIR__) . '/public/media';
+        $dir = $this->config->path('MEDIA_DIR', dirname(__DIR__), dirname(__DIR__) . '/public/media');
 
         return new Media($dir, $this->config->get('MEDIA_URL', '') ?: '/media');
     }
@@ -435,7 +435,7 @@ final class Services
     /** Export files: EXPORT_DIR, default api/var/exports (outside the web root api/public). */
     public function exportStorage(): ExportStorage
     {
-        $dir = $this->config->get('EXPORT_DIR', '') ?: dirname(__DIR__) . '/var/exports';
+        $dir = $this->config->path('EXPORT_DIR', dirname(__DIR__), dirname(__DIR__) . '/var/exports');
 
         return new ExportStorage($this->pdo(), $dir);
     }

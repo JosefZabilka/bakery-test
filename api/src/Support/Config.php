@@ -53,6 +53,23 @@ final class Config
         return $value !== null && preg_match('/^\d+$/', trim($value)) === 1 ? (int) $value : $default;
     }
 
+    /**
+     * A directory setting: empty = $default; a relative value is resolved against $root (the api
+     * folder), so a hosting .env can say MEDIA_DIR=../media without knowing the absolute path.
+     */
+    public function path(string $key, string $root, string $default): string
+    {
+        $value = trim($this->values[$key] ?? '');
+        if ($value === '') {
+            return $default;
+        }
+        if (str_starts_with($value, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $value) === 1) {
+            return $value;
+        }
+
+        return rtrim($root, '/') . '/' . $value;
+    }
+
     /** @return list<string> */
     public function list(string $key): array
     {

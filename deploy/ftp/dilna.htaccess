@@ -1,0 +1,20 @@
+# Workshop app (single-page app built with base /dilna/): real files as they are, every other path
+# renders index.html and the app's router shows the page.
+DirectoryIndex index.html
+# The website's .htaccess turns DirectorySlash off; /dilna must still redirect to /dilna/.
+DirectorySlash On
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+RewriteRule ^ index.html [L]
+
+<IfModule mod_headers.c>
+  # Hashed build files never change; index.html (and the rest) must be revalidated after an upload.
+  <If "%{REQUEST_URI} =~ m#^/dilna/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <Else>
+    Header set Cache-Control "no-cache"
+  </Else>
+  Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>

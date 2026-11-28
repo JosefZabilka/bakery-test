@@ -26,4 +26,15 @@ final class ConfigTest extends TestCase
         $this->expectException(\RuntimeException::class);
         (new Config([]))->get('NOPE');
     }
+
+    public function testPathResolvesRelativeValuesAgainstTheRoot(): void
+    {
+        $config = new Config(['REL' => '../media', 'ABS' => '/srv/media', 'WIN' => 'C:\\media', 'EMPTY' => ' ']);
+
+        self::assertSame('/www/api/../media', $config->path('REL', '/www/api/', '/d'));
+        self::assertSame('/srv/media', $config->path('ABS', '/www/api', '/d'));
+        self::assertSame('C:\\media', $config->path('WIN', '/www/api', '/d'));
+        self::assertSame('/d', $config->path('EMPTY', '/www/api', '/d'));
+        self::assertSame('/d', $config->path('MISSING', '/www/api', '/d'));
+    }
 }

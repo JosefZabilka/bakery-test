@@ -42,6 +42,16 @@ be changed, e.g. `make api API_PORT=8190` (also `WEB_PORT`, `ADMIN_PORT`, `DB_PO
 make check    # = scripts/ci.sh: php-cs-fixer, PHPStan, PHPUnit, ESLint, tsc, Vitest, builds
 ```
 
+## Install on shared hosting (FTP)
+
+```bash
+make package  # dist/www/ = website, /admin/, /dilna/ and the API (composer --no-dev), ready for FTP
+```
+
+Steps for the hosting (Czech): `docs/install-ftp.md`. Migrations run from the browser
+(`/api/install.php`, protected by `INSTALL_TOKEN`), the mail worker from cron (CLI or
+`/api/cron.php`). Templates for `.htaccess` and the production `.env.example`: `deploy/ftp/`.
+
 ## Connect an existing bakery website
 
 The API is plain JSON over HTTP. Endpoint docs: `api/docs/phase1-api.md` to `phase6-api.md` and
