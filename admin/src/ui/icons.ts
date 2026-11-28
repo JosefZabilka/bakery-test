@@ -31,6 +31,25 @@ import visibility_off from '@material-symbols/svg-400/outlined/visibility_off.sv
 import event_busy from '@material-symbols/svg-400/outlined/event_busy.svg?raw';
 import storefront from '@material-symbols/svg-400/outlined/storefront.svg?raw';
 import cloud_off from '@material-symbols/svg-400/outlined/cloud_off.svg?raw';
+import person from '@material-symbols/svg-400/outlined/person.svg?raw';
+import bar_chart from '@material-symbols/svg-400/outlined/bar_chart.svg?raw';
+import download from '@material-symbols/svg-400/outlined/download.svg?raw';
+import block from '@material-symbols/svg-400/outlined/block.svg?raw';
+import person_off from '@material-symbols/svg-400/outlined/person_off.svg?raw';
+import swap_vert from '@material-symbols/svg-400/outlined/swap_vert.svg?raw';
+import menu from '@material-symbols/svg-400/outlined/menu.svg?raw';
+import group from '@material-symbols/svg-400/outlined/group.svg?raw';
+import outgoing_mail from '@material-symbols/svg-400/outlined/outgoing_mail.svg?raw';
+import monitor_heart from '@material-symbols/svg-400/outlined/monitor_heart.svg?raw';
+import lock from '@material-symbols/svg-400/outlined/lock.svg?raw';
+import tablet_mac from '@material-symbols/svg-400/outlined/tablet_mac.svg?raw';
+import chevron_left from '@material-symbols/svg-400/outlined/chevron_left.svg?raw';
+import check_circle from '@material-symbols/svg-400/outlined/check_circle.svg?raw';
+import send from '@material-symbols/svg-400/outlined/send.svg?raw';
+import more_vert from '@material-symbols/svg-400/outlined/more_vert.svg?raw';
+import filter_list from '@material-symbols/svg-400/outlined/filter_list.svg?raw';
+import dns from '@material-symbols/svg-400/outlined/dns.svg?raw';
+import person_add from '@material-symbols/svg-400/outlined/person_add.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -67,6 +86,25 @@ export const icons = {
   event_busy: pathOf(event_busy),
   storefront: pathOf(storefront),
   cloud_off: pathOf(cloud_off),
+  person: pathOf(person),
+  bar_chart: pathOf(bar_chart),
+  download: pathOf(download),
+  block: pathOf(block),
+  person_off: pathOf(person_off),
+  swap_vert: pathOf(swap_vert),
+  menu: pathOf(menu),
+  group: pathOf(group),
+  outgoing_mail: pathOf(outgoing_mail),
+  monitor_heart: pathOf(monitor_heart),
+  lock: pathOf(lock),
+  tablet_mac: pathOf(tablet_mac),
+  chevron_left: pathOf(chevron_left),
+  check_circle: pathOf(check_circle),
+  send: pathOf(send),
+  more_vert: pathOf(more_vert),
+  filter_list: pathOf(filter_list),
+  dns: pathOf(dns),
+  person_add: pathOf(person_add),
 } as const;
 
 export type IconName = keyof typeof icons;

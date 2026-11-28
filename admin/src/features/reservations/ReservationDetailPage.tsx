@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useMe } from '../../auth/auth';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { HistoryEntry, ReservationDetail } from '../../api/types';
@@ -102,6 +103,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
+  // Pekař sees the detail read-only (no reservations.manage); the API refuses the writes anyway.
+  const canManage = useMe().data?.permissions.includes('reservations.manage') ?? false;
   const status = useStatusAction();
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
@@ -150,6 +153,7 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
         }
         lead={`Vytvořeno ${r.channel === 'web' ? 'z webu' : 'z telefonu'} ${when(r.createdAt)} · vyzvednutí ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${windowLabel(r.window)}`}
         actions={
+          canManage ? (
           <>
             {active ? (
               <Button variant="text" icon="close" onClick={() => setCancelOpen(true)}>
@@ -177,6 +181,7 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
               </Button>
             ) : null}
           </>
+          ) : undefined
         }
       />
 

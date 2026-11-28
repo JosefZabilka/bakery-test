@@ -87,7 +87,7 @@ export const api = {
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => withCsrf((csrf) => request<T>('POST', path, body ?? {}, csrf, headers)),
   put: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('PUT', path, body ?? {}, csrf)),
   patch: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('PATCH', path, body ?? {}, csrf)),
-  delete: <T>(path: string) => withCsrf((csrf) => request<T>('DELETE', path, undefined, csrf)),
+  delete: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('DELETE', path, body, csrf)),
   /** multipart/form-data (photo upload); the browser sets the boundary. */
   upload: <T>(path: string, form: FormData) => withCsrf((csrf) => request<T>('POST', path, form, csrf)),
 };

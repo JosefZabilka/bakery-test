@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import type { ReservationList } from '../api/types';
@@ -10,6 +10,7 @@ import { Button, ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { NavItem } from '../ui/NavItem';
 import { Sidebar } from '../ui/Sidebar';
+import { NAV, navFor } from './nav';
 import { SkeletonRows } from '../ui/Skeleton';
 import styles from './AppShell.module.css';
 
@@ -22,10 +23,10 @@ export function crumbs(pathname: string): string[] {
     if (sub) return ['Provoz', 'Rezervace', `#${sub}`];
     return ['Provoz', 'Rezervace'];
   }
-  if (area === 'vyroba') return ['Provoz', 'Výroba'];
-  if (area === 'produkty') return ['Provoz', 'Produkty'];
-  if (area === 'casy-vyzvednuti') return ['Nastavení', 'Časy vyzvednutí'];
+  if (area === 'zakaznici' && sub) return ['Provoz', 'Zákazníci', 'Zákazník'];
   if (area === 'kategorie-webu') return ['Nastavení', 'Kategorie na webu'];
+  const entry = NAV.find((n) => n.to === `/${area ?? ''}`);
+  if (entry) return [entry.section === 'PROVOZ' ? 'Provoz' : 'Nastavení', entry.label];
   return ['Administrace'];
 }
 
@@ -49,10 +50,28 @@ export function AppShell() {
   const todayList = useQuery({
     queryKey: ['reservations', 'list', today, 'day', ''],
     queryFn: () => api.get<ReservationList>(`/admin/reservations?date=${today}&range=day`),
-    enabled: Boolean(me.data),
+    enabled: Boolean(me.data?.permissions.includes('reservations.view')),
     refetchInterval: 30_000,
   });
   const [search, setSearch] = useState('');
+  // The drawer belongs to the page it was opened on, so any navigation closes it.
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawer = drawerPath === location.pathname;
+  const setDrawer = (open: boolean) => setDrawerPath(open ? location.pathname : null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!drawer) return undefined;
+    drawerRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerPath(null);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawer]);
 
   if (me.isPending) {
     return (
@@ -78,6 +97,12 @@ export function AppShell() {
   const counts = todayList.data?.counts;
   const activeToday = counts ? counts.new + counts.confirmed : undefined;
   const path = crumbs(location.pathname);
+  const nav = navFor(me.data.permissions);
+  const canCreate = me.data.permissions.includes('reservations.manage');
+  // Mobile top bar (KM/SM): menu on top-level pages, back arrow on details (list filters kept).
+  const segments = location.pathname.split('/').filter(Boolean);
+  const backTo = segments.length > 1 && segments[0] !== 'kit' ? (segments[0] === 'zakaznici' ? `/zakaznici${location.search}` : `/${segments[0] ?? ''}`) : null;
+  const mobileTitle = segments[0] === 'zakaznici' && segments[1] ? 'Zákazník' : (path[path.length - 1] ?? 'Administrace');
   const submitSearch = (e: FormEvent) => {
     e.preventDefault();
     const q = search.trim();
@@ -87,11 +112,15 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
+      {drawer ? <div className={styles.scrim} onClick={() => setDrawer(false)} aria-hidden="true" /> : null}
+      <div ref={drawerRef} className={`${styles.sidebarWrap} ${drawer ? styles.drawerOpen : ''}`} id="admin-nav" role={drawer ? 'dialog' : undefined} aria-modal={drawer ? true : undefined} aria-label={drawer ? 'Menu administrace' : undefined}>
       <Sidebar
         action={
-          <ButtonLink to="/rezervace/nova" icon="add" fullWidth>
-            Nová rezervace
-          </ButtonLink>
+          canCreate ? (
+            <ButtonLink to="/rezervace/nova" icon="add" fullWidth>
+              Nová rezervace
+            </ButtonLink>
+          ) : undefined
         }
         footer={
           <div className={styles.user}>
@@ -108,15 +137,37 @@ export function AppShell() {
           </div>
         }
       >
-        <p className={styles.section}>PROVOZ</p>
-        <NavItem to="/rezervace" icon="receipt_long" label="Rezervace" count={activeToday} countLabel="aktivních dnes" />
-        <NavItem to="/vyroba" icon="bakery_dining" label="Výroba" />
-        <NavItem to="/produkty" icon="inventory_2" label="Produkty" />
-        <p className={styles.section}>NASTAVENÍ</p>
-        <NavItem to="/casy-vyzvednuti" icon="schedule" label="Časy vyzvednutí" />
-        {me.data.permissions.includes('web.manage') ? <NavItem to="/kategorie-webu" icon="storefront" label="Kategorie na webu" /> : null}
+        {(['PROVOZ', 'NASTAVENÍ'] as const).map((section) => {
+          const items = nav.filter((n) => n.section === section);
+          if (items.length === 0) return null;
+          return (
+            <div key={section} className={styles.group}>
+              <p className={styles.section}>{section}</p>
+              {items.map((n) =>
+                n.to === '/rezervace' ? (
+                  <NavItem key={n.to} to={n.to} icon={n.icon} label={n.label} count={activeToday} countLabel="aktivních dnes" />
+                ) : (
+                  <NavItem key={n.to} to={n.to} icon={n.icon} label={n.label} />
+                ),
+              )}
+            </div>
+          );
+        })}
       </Sidebar>
+      </div>
       <div className={styles.main}>
+        <header className={styles.mobileBar}>
+          {backTo ? (
+            <Link to={backTo} className={styles.barButton} aria-label="Zpět">
+              <Icon name="arrow_back" />
+            </Link>
+          ) : (
+            <button ref={menuButton} type="button" className={styles.barButton} aria-label="Menu" aria-expanded={drawer} aria-controls="admin-nav" onClick={() => setDrawer(true)}>
+              <Icon name="menu" />
+            </button>
+          )}
+          <span className={styles.barTitle}>{mobileTitle}</span>
+        </header>
         <header className={styles.topbar}>
           <nav aria-label="Drobečková navigace" className={styles.crumbs}>
             <ol>

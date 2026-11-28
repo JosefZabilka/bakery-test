@@ -10,7 +10,7 @@
 .errorRow { display: flex; align-items: flex-start; gap: 12px; }
 .errorRow > [role='alert'] { flex: 1; }
 .stale { opacity: 0.6; }
-.tableWrap { overflow-x: auto; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
+.tableWrap { position: relative; overflow-x: auto; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
 .table { width: 100%; border-collapse: collapse; font: 400 14px/20px var(--font-sans); }
 .table thead th { height: 36px; padding: 0 12px; background: var(--bg-subtle); color: var(--text-secondary); font: 500 12px/16px var(--font-sans); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border-default); }
 .table td { height: 56px; padding: 6px 12px; border-bottom: 1px solid var(--border-default); font-variant-numeric: tabular-nums; vertical-align: middle; }

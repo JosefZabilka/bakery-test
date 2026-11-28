@@ -155,13 +155,56 @@ delete); Statistiky objednávek (KPIs vs the previous period, daily/weekly/month
 large orders, XLSX/CSV export) and the shared large-order threshold. Exports are async jobs built by
 `make export-worker` into `api/var/exports` (outside the web root, 24 h). Details and the GDPR table-by-table list:
 [`api/docs/phase4-api.md`](api/docs/phase4-api.md). Existing DB: `make migrate seed` (the seed syncs the new
-permissions and adds 70 days of demo history + demo customers; password `Zakaznik-2026`). The admin screens for
-all of this come with phase 4b.
+permissions and adds 70 days of demo history + demo customers; password `Zakaznik-2026`). The admin screens are
+described under «Phase 4 admin» below.
 
 Try it without the admin UI (owner session cookie from `POST /api/v1/admin/auth/login`):
 `GET /api/v1/admin/customers`, `GET /api/v1/admin/stats/summary?from=<30 days ago>&to=<today>`,
 `POST /api/v1/admin/stats/export {"from":…,"to":…,"format":"xlsx","parts":["orders","items","daily"]}` then
 `GET /api/v1/admin/exports/{id}` and `/download`.
+
+## Phase 4 admin (users, e-mails, Zprávy, Stav systému, Zákazníci, Statistiky)
+
+Specs: Figma via `outputs/t1053` (Bragi, frames U/N/G/K/S + shell), plan `outputs/t959/phases.md`. Light mode only, Czech.
+
+- **Navigation by role**: the sidebar lists only areas the signed-in role may open (Rezervace, Výroba, Produkty,
+  Zákazníci, Statistiky objednávek, Zprávy | Časy vyzvednutí, E-maily, Uživatelé a role, Kategorie na webu, Stav
+  systému). A role that opens an area by URL gets «Sem nemáte přístup» and no API call; the API answers 403 anyway.
+  Pekař sees Rezervace read-only (no Nová rezervace / Potvrdit / Vydat). `/` leads to the first allowed area.
+- **Mobile admin (≤ 767 px)**: 52 px top bar with menu (drawer with the sidebar) or back arrow; lists become cards.
+- **Uživatelé a role** `/uzivatele` (U01–U05): users + the workshop tablet row, invite panel (duplicate e-mail error),
+  row menu (Změnit roli, Poslat pozvánku znovu, Zablokovat / Odblokovat with «Vrátit»), «Tablet pro dílnu» panel
+  (4-digit PIN, free baker names), tab «Role a oprávnění» (read-only matrix from `GET /admin/roles`).
+  Invitation link → `/admin/pozvanka#token=…` (name + password, then signed in).
+- **E-maily** `/emaily` (N01–N03, N07–N09): 8 templates, Povinný badge, instant toggle + «Vrátit», all-optional-off
+  banner, «nic se neodesílá» when no `MAIL_HOST`, loading, error.
+- **Zprávy** `/zpravy` (G01, G02): e-mail log with search and status filter (Odesláno / Simulace / Čeká / Nedoručeno / Zrušeno).
+- **Stav systému** `/stav-systemu` (owner): API, database, mail and export workers, last web reservation.
+- **Zákazníci** `/zakaznici`, `/zakaznici/:id` (K01–K16, KM01–02): tabs with counts, search, orders filter, sort menu,
+  pages; detail with metrics, history (→ Rezervace `?zakaznik=<id>` for all orders), staff note, block + «Vrátit»,
+  GDPR export (job → download), anonymise / delete (typed e-mail; delete only with 0 orders).
+- **Statistiky objednávek** `/statistiky` (S01–S10, SM01): period tabs + date picker, Kategorie (Způsob appears with
+  delivery in phase 6), KPIs vs the previous period, bar chart with accessible table, top products, cancellations,
+  heatmap, large orders; export dialog (XLSX/CSV, parts) → job with progress → auto-download.
+
+### Demo of phase 4
+
+1. Services, each in its own terminal: `make db`, `make mailpit`, `make api`, `make worker`, `make export-worker`,
+   `make admin` → http://localhost:5181/admin (den services: `db`, `mailpit`, `api-t1052` :8252, `mail-worker-t1052`,
+   `export-worker-t1052`, `admin-t1052` → http://localhost:5252/admin). `make migrate seed` once.
+2. Sign in as the owner (`OWNER_EMAIL` / `OWNER_PASSWORD` from `api/.env`).
+3. **Zákazníci**: open Jana Dvořáková → Zablokovat účet → «Vrátit»; write a note → Uložit poznámku; Exportovat údaje →
+   wait for «Export je připravený» → Stáhnout. Odstranit osobní údaje shows the typed-e-mail dialog (Ponechat údaje).
+4. **Statistiky objednávek**: switch 7 dní / Tento rok, pick «Minulý měsíc» in the date picker, Kategorie: Chléb →
+   Zrušit filtry; hover a bar; Exportovat data → XLSX → the file downloads.
+5. **E-maily**: switch «Děkujeme» off → «Vrátit». **Zprávy**: search an address.
+6. **Uživatelé a role**: Pozvat uživatele (e.g. `pekar@example.cz`, Pekař) → the e-mail lands in Mailpit
+   (http://localhost:8025); open its link in a private window, set name + password → the baker sees only
+   Rezervace (read-only) and Výroba; `/admin/zakaznici` says «Sem nemáte přístup». Back as the owner: row menu →
+   Zablokovat přístup → «Vrátit»; tablet row → Změnit PIN a pekaře.
+7. Phone width: open any page at 390 px, use the menu button.
+
+Live E2E: `OWNER_PASSWORD=… node outputs/t1052/e2e.mjs` (headless Chrome on :9452), shots `outputs/t1052/tour.mjs`.
 
 ## Phase 1 website (`web/`)
 

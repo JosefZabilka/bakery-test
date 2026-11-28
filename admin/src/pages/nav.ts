@@ -1,0 +1,30 @@
+import type { IconName } from '../ui/icons';
+
+export type NavEntry = { to: string; icon: IconName; label: string; permission: string; section: 'PROVOZ' | 'NASTAVENÍ' };
+
+/**
+ * Sidebar (T-960 order). Each item needs the permission its endpoints check on the server;
+ * hiding an item is only convenience, the API answers 403 anyway.
+ */
+export const NAV: NavEntry[] = [
+  { section: 'PROVOZ', to: '/rezervace', icon: 'receipt_long', label: 'Rezervace', permission: 'reservations.view' },
+  { section: 'PROVOZ', to: '/vyroba', icon: 'bakery_dining', label: 'Výroba', permission: 'production.view' },
+  { section: 'PROVOZ', to: '/produkty', icon: 'inventory_2', label: 'Produkty', permission: 'products.manage' },
+  { section: 'PROVOZ', to: '/zakaznici', icon: 'person', label: 'Zákazníci', permission: 'customers.view' },
+  { section: 'PROVOZ', to: '/statistiky', icon: 'bar_chart', label: 'Statistiky objednávek', permission: 'stats.view' },
+  { section: 'PROVOZ', to: '/zpravy', icon: 'outgoing_mail', label: 'Zprávy', permission: 'messages.view' },
+  { section: 'NASTAVENÍ', to: '/casy-vyzvednuti', icon: 'schedule', label: 'Časy vyzvednutí', permission: 'pickup.manage' },
+  { section: 'NASTAVENÍ', to: '/emaily', icon: 'mail', label: 'E-maily', permission: 'settings.manage' },
+  { section: 'NASTAVENÍ', to: '/uzivatele', icon: 'group', label: 'Uživatelé a role', permission: 'users.manage' },
+  { section: 'NASTAVENÍ', to: '/kategorie-webu', icon: 'storefront', label: 'Kategorie na webu', permission: 'web.manage' },
+  { section: 'NASTAVENÍ', to: '/stav-systemu', icon: 'monitor_heart', label: 'Stav systému', permission: 'system.view' },
+];
+
+export function navFor(permissions: string[]): NavEntry[] {
+  return NAV.filter((n) => permissions.includes(n.permission));
+}
+
+/** Where "/" leads: the first area the role may open. */
+export function homePath(permissions: string[]): string {
+  return navFor(permissions)[0]?.to ?? '/bez-pristupu';
+}

@@ -90,3 +90,21 @@ export function weekdaysLabel(days: number[]): string {
   if (consecutive) return `${WEEKDAY_SHORT_TITLES[first]}–${WEEKDAY_SHORT_TITLES[last]}`;
   return sorted.map((d) => WEEKDAY_SHORT_TITLES[d]).join(', ');
 }
+
+/** Last-login style moment: «dnes 10:02», «včera 17:45», older «12. 9. 2026»; null → «—». */
+export function relativeMoment(iso: string | null, now: Date = new Date()): string {
+  if (!iso) return '\u2014';
+  const dt = new Date(iso);
+  const date = pragueToday(dt);
+  const today = pragueToday(now);
+  const time = new Intl.DateTimeFormat('cs-CZ', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).format(dt);
+  if (date === today) return `dnes ${time}`;
+  if (date === addDays(today, -1)) return `včera ${time}`;
+  return numericDate(date);
+}
+
+/** «12. 9. 2026» */
+export function numericDate(date: string): string {
+  const [y, m, d] = parts(date);
+  return `${d}. ${m}. ${y}`;
+}
