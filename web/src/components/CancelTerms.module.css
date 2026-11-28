@@ -1,0 +1,7 @@
+.box { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius); background: var(--bg-sunken); }
+.bare { display: flex; flex-direction: column; gap: 8px; }
+.title { font: 600 16px/26px var(--font-sans); color: var(--text-ink); }
+.list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 16px; font: 400 14px/21px var(--font-sans); color: var(--text-ink); }
+.list li::marker { color: var(--text-muted); }
+.list a { color: var(--accent-crust); }
+.link { align-self: flex-start; color: var(--accent-crust); font: 600 14px/21px var(--font-sans); }

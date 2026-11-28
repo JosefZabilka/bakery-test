@@ -224,6 +224,7 @@ final class ReservationService
             'cancelUntil' => ReservationRepository::iso($row['cancel_until'] === null ? null : (string) $row['cancel_until']),
             'cancelState' => ReservationRepository::cancelState($row, $this->calendar->rules()->selfCancelEnabled, $this->clock),
             'cancelledAt' => ReservationRepository::iso($row['cancelled_at'] === null ? null : (string) $row['cancelled_at']),
+            'createdAt' => ReservationRepository::iso((string) $row['created_at']),
             'cancelSource' => $row['cancel_source'],
             'token' => $token,
             'orderUrl' => $token === null ? null : $this->links->orderUrl($number, $token),

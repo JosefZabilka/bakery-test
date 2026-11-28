@@ -1,0 +1,3 @@
+.tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--page-margin)); padding: 2px var(--page-margin); }
+.tabs::-webkit-scrollbar { display: none; }
+@media (min-width: 1024px) { .tabs { margin: 0; padding: 2px; } }

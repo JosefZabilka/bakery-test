@@ -14,6 +14,21 @@ import visibility from '@material-symbols/svg-400/outlined/visibility.svg?raw';
 import visibilityOff from '@material-symbols/svg-400/outlined/visibility_off.svg?raw';
 import warning from '@material-symbols/svg-400/outlined/warning.svg?raw';
 
+import schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw';
+import calendaraddon from '@material-symbols/svg-400/outlined/calendar_add_on.svg?raw';
+import checkcircle from '@material-symbols/svg-400/outlined/check_circle.svg?raw';
+import arrowback from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
+import arrowforward from '@material-symbols/svg-400/outlined/arrow_forward.svg?raw';
+import storefront from '@material-symbols/svg-400/outlined/storefront.svg?raw';
+import locationon from '@material-symbols/svg-400/outlined/location_on.svg?raw';
+import payments from '@material-symbols/svg-400/outlined/payments.svg?raw';
+import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
+import linkoff from '@material-symbols/svg-400/outlined/link_off.svg?raw';
+import chevronright from '@material-symbols/svg-400/outlined/chevron_right.svg?raw';
+import eventbusy from '@material-symbols/svg-400/outlined/event_busy.svg?raw';
+import mail from '@material-symbols/svg-400/outlined/mail.svg?raw';
+import personadd from '@material-symbols/svg-400/outlined/person_add.svg?raw';
+
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
 export const icons = {
@@ -31,6 +46,20 @@ export const icons = {
   visibility: pathOf(visibility),
   visibility_off: pathOf(visibilityOff),
   warning: pathOf(warning),
+  schedule: pathOf(schedule),
+  calendar_add_on: pathOf(calendaraddon),
+  check_circle: pathOf(checkcircle),
+  arrow_back: pathOf(arrowback),
+  arrow_forward: pathOf(arrowforward),
+  storefront: pathOf(storefront),
+  location_on: pathOf(locationon),
+  payments: pathOf(payments),
+  refresh: pathOf(refresh),
+  link_off: pathOf(linkoff),
+  chevron_right: pathOf(chevronright),
+  event_busy: pathOf(eventbusy),
+  mail: pathOf(mail),
+  person_add: pathOf(personadd),
 } as const;
 
 export type IconName = keyof typeof icons;

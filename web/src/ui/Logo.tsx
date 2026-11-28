@@ -27,14 +27,20 @@ export function LogoMark({ size = 40, label }: { size?: number; label?: string }
   );
 }
 
-/** Logo/Horizontal: mark + «U Lípy» wordmark (165×46). */
-export function Logo({ height = 46 }: { height?: number }) {
+const onDark = horizontal.replace(/var\(--accent-crust\)/g, 'var(--accent-wheat)').replace(/var\(--text-ink\)/g, 'var(--text-on-dark)').replace(/var\(--text-muted\)/g, 'var(--text-on-dark)').replace(/var\(--text-on-primary\)/g, 'var(--bg-rye)');
+
+/**
+ * Logo/Horizontal: mark + «U Lípy» wordmark (165×46). Without `height` it takes `--logo-h`
+ * (46 px), so a stylesheet can size it per breakpoint (Compact 32 on mobile).
+ */
+export function Logo({ height, tone = 'default', label = 'Pekárna U Lípy' }: { height?: number; tone?: 'default' | 'onDark'; label?: string }) {
+  const h = height === undefined ? 'var(--logo-h, 46px)' : `${height}px`;
   return (
     <span
       role="img"
-      aria-label="Pekárna U Lípy"
-      style={{ display: 'inline-block', height, width: (height * 165) / 46, lineHeight: 0 }}
-      dangerouslySetInnerHTML={{ __html: horizontal }}
+      aria-label={label}
+      style={{ display: 'inline-block', height: h, aspectRatio: '165 / 46', lineHeight: 0 }}
+      dangerouslySetInnerHTML={{ __html: tone === 'onDark' ? onDark : horizontal }}
     />
   );
 }

@@ -1,0 +1,16 @@
+.page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.main { flex: 1; outline: none; }
+.skip { position: absolute; left: 8px; top: -100px; z-index: 100; padding: 12px 16px; border-radius: var(--radius); background: var(--bg-surface); color: var(--text-ink); font: 600 16px/24px var(--font-sans); }
+.skip:focus { top: 8px; }
+.menu { display: flex; flex-direction: column; }
+.menuList { margin: 0; padding: 8px 16px 24px; list-style: none; }
+.menuMain { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--line-default); color: var(--text-ink); text-decoration: none; font: 400 20px/25px var(--font-serif); }
+.menuGroup { border-bottom: 0; }
+.menuSubs { margin: 0 0 0; padding: 0 0 8px; list-style: none; border-bottom: 1px solid var(--line-default); }
+.menuSub { display: flex; align-items: center; min-height: 44px; padding-left: 16px; color: var(--text-muted); text-decoration: none; font: 400 16px/26px var(--font-sans); }
+.menuFoot { display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 32px; }
+.menuCta { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 24px; border-radius: var(--radius); background: var(--accent-crust); color: var(--text-on-primary); font: 600 16px/24px var(--font-sans); text-decoration: none; }
+.menuInfo { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.menuInfo a { color: inherit; }
+.desktopOnly { display: none; }
+@media (min-width: 1024px) { .desktopOnly { display: block; } }

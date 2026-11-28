@@ -1,0 +1,117 @@
+// Shapes of the public Phase 1 API (api/docs/phase1-api.md). Dates YYYY-MM-DD, moments ISO with the Prague offset.
+
+export type Shop = { shopName: string; address: string; phone: string; phoneHref: string; webUrl: string };
+
+export type Settings = {
+  shop: Shop;
+  openingHours: { weekday: number; open: string; close: string }[];
+  ordering: { cutoffTime: string; cutoffDaysBefore: number; daysAhead: number };
+  selfCancel: {
+    enabled: boolean;
+    rule: { daysBefore: number; time: string };
+    largeRule: { daysBefore: number; time: string };
+    largeOrder: { minQty: number; minTotalCzk: number };
+  };
+  now: string;
+};
+
+export type Day = {
+  date: string;
+  weekday: number;
+  open: boolean;
+  closedReason: string | null;
+  note: string | null;
+  bookable: boolean;
+  soldOut: boolean;
+  orderDeadline: string;
+  cancelUntil: string | null;
+};
+
+export type DaysResponse = { days: Day[]; firstBookable: string | null };
+
+export type CategorySlug = 'chleb' | 'pecivo' | 'sladke' | 'vanocka';
+
+export type Photo = { src: string; width: number | null; height: number | null; sources: Record<string, string> | [] };
+
+export type Availability = 'available' | 'last' | 'sold_out' | 'not_baked';
+
+export type Product = {
+  id: number;
+  name: string;
+  slug: string;
+  category: { slug: CategorySlug; name: string };
+  description: string | null;
+  weightG: number | null;
+  priceCzk: number;
+  photo: Photo | null;
+  bakingDays: number[];
+  remaining: number | null;
+  availability: Availability;
+};
+
+export type ProductsResponse = { date: string; bookable: boolean; products: Product[] };
+
+export type PickupWindow = { id: number; start: string; end: string; capacity: number; used: number; free: number; state: 'free' | 'full' };
+
+export type WindowsResponse = { date: string; bookable: boolean; windows: PickupWindow[]; allFull: boolean; nextFreeDay: string | null };
+
+export type CartItem = { productId: number; qty: number };
+
+export type CartIssue = 'reduced' | 'sold_out' | 'not_baked' | 'unavailable';
+
+export type CartLineCheck = {
+  productId: number;
+  name: string;
+  unitPriceCzk: number;
+  requested: number;
+  qty: number;
+  remaining: number | null;
+  issue: CartIssue | null;
+  lineTotalCzk: number;
+};
+
+export type CartCheck = {
+  lines: CartLineCheck[];
+  items: CartItem[];
+  pieces: number;
+  totalCzk: number;
+  changed: boolean;
+  window: (PickupWindow & { free: number }) | null;
+  windowFull: boolean;
+};
+
+export type CartValidateResponse = {
+  date: string;
+  bookable: boolean;
+  cart: CartCheck;
+  large: boolean;
+  cancelUntil: string | null;
+  selfCancelEnabled: boolean;
+};
+
+export type CancelState = 'allowed' | 'deadline_passed' | 'disabled' | 'cancelled' | 'picked_up';
+
+export type ReservationStatus = 'new' | 'confirmed' | 'picked_up' | 'cancelled';
+
+export type Reservation = {
+  number: number;
+  status: ReservationStatus;
+  pickupDate: string;
+  window: { start: string; end: string };
+  items: { productId: number; name: string; qty: number; unitPriceCzk: number; lineTotalCzk: number }[];
+  pieces: number;
+  totalCzk: number;
+  customer: { name: string };
+  note: string | null;
+  cancelUntil: string | null;
+  cancelState: CancelState;
+  cancelledAt: string | null;
+  createdAt: string;
+  cancelSource: 'customer' | 'staff' | 'no_show' | null;
+  token: string | null;
+  orderUrl: string | null;
+  cancelUrl: string | null;
+  icsUrl: string | null;
+};
+
+export type ReservationResponse = { reservation: Reservation; shop?: Shop };
