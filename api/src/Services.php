@@ -35,7 +35,11 @@ use Bakery\Mail\PhpMailerTransport;
 use Bakery\Pickup\PickupCalendar;
 use Bakery\Pickup\PickupSettingsService;
 use Bakery\Pickup\ShopService;
+use Bakery\Production\OrderPartsService;
+use Bakery\Production\OrderStatusSync;
+use Bakery\Production\ProductionRepository;
 use Bakery\Production\ProductionService;
+use Bakery\Production\ProgressService;
 use Bakery\Reservations\Customers;
 use Bakery\Reservations\OrderLinks;
 use Bakery\Reservations\ReservationCancelService;
@@ -59,6 +63,7 @@ use Bakery\Support\Settings;
 use Bakery\Team\SystemStatus;
 use Bakery\Team\TeamService;
 use Bakery\Team\WorkshopService;
+use Bakery\Workshop\WorkshopAuthService;
 
 /** Tiny lazy service container: one place that wires the app (tests swap clock, PDO, mailer). */
 final class Services
@@ -230,6 +235,7 @@ final class Services
             $this->clock,
             $this->config->get('WEB_URL', 'http://localhost:5180'),
             $this->config->int('E08_DELAY_MINUTES', ReservationStatusService::UNDO_MINUTES),
+            $this->config->int('E04_DELAY_MINUTES', ReservationEmails::READY_DELAY_MINUTES),
         );
     }
 
@@ -314,7 +320,34 @@ final class Services
 
     public function production(): ProductionService
     {
-        return new ProductionService($this->pdo(), $this->clock, $this->audit());
+        return new ProductionService($this->pdo(), $this->clock, $this->audit(), $this->productionRepository(), $this->calendar()->rules());
+    }
+
+    // Phase 5 -----------------------------------------------------------------
+
+    public function productionRepository(): ProductionRepository
+    {
+        return new ProductionRepository($this->pdo());
+    }
+
+    public function orderStatusSync(): OrderStatusSync
+    {
+        return new OrderStatusSync($this->pdo(), $this->clock, $this->reservationRepository(), $this->reservationEmails());
+    }
+
+    public function progress(): ProgressService
+    {
+        return new ProgressService($this->pdo(), $this->clock, $this->reservationRepository(), $this->orderStatusSync());
+    }
+
+    public function orderParts(): OrderPartsService
+    {
+        return new OrderPartsService($this->pdo(), $this->clock, $this->reservationRepository(), $this->productionRepository(), $this->audit());
+    }
+
+    public function workshopAuth(): WorkshopAuthService
+    {
+        return new WorkshopAuthService($this->pdo(), $this->clock, $this->audit());
     }
 
     // Phase 4 -----------------------------------------------------------------

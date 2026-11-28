@@ -9,6 +9,7 @@ use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
+use Bakery\Production\OrderStatusSync;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
 use Bakery\Support\Idempotency;
@@ -107,7 +108,9 @@ final class ReservationService
     {
         return Database::retryingTransaction($this->pdo, function () use ($id, $body, $staff, $ip): array {
             $row = $this->repo->get($id, true);
-            if (!in_array($row['status'], ['new', 'confirmed'], true)) {
+            // Staff may still change an order that is being baked; changed lines go back to
+            // K upečení with a new version (queued workshop ticks on them become conflicts).
+            if (!in_array($row['status'], OrderStatusSync::OPEN, true)) {
                 throw new ApiError(409, 'not_editable', 'Vyzvednutou ani zrušenou rezervaci nejde upravit.');
             }
             $oldItems = $this->repo->items([$id])[$id];
@@ -170,8 +173,7 @@ final class ReservationService
             foreach ($oldItems as $old) {
                 $prices[$old['productId']] = $old['unitPriceCzk'];
             }
-            Database::run($this->pdo, 'DELETE FROM reservation_items WHERE reservation_id = ?', [$id]);
-            $total = $this->insertItems($id, $check, $prices);
+            $total = $this->syncItems($id, $check, $prices);
             $pieces = $check->pieces();
             $cancelUntil = $this->calendar->cancelUntil($date, $check->window['start'], $pieces, $total);
             Database::run($this->pdo, 'UPDATE reservations SET customer_id = ?, customer_name = ?, customer_email = ?, customer_phone = ?,
@@ -181,6 +183,7 @@ final class ReservationService
                 $total, $pieces, $note, $cancelUntil?->format(Clock::DB_FORMAT), $now, $id,
             ]);
             $this->repo->addHistory($id, (string) $row['status'], (string) $row['status'], 'edit', 'staff', $staff->userId, null, $now);
+            (new OrderStatusSync($this->pdo, $this->clock, $this->repo, $this->emails))->sync($this->repo->get($id, true), $staff->userId);
 
             $after = $this->repo->get($id);
             $newItems = $this->repo->items([$id])[$id];
@@ -302,8 +305,7 @@ final class ReservationService
 
             $now = $this->clock->nowDb();
             $before = ReservationRepository::adminView($row, $oldItems);
-            Database::run($this->pdo, 'DELETE FROM reservation_items WHERE reservation_id = ?', [$id]);
-            $this->insertItems($id, $check, $prices);
+            $this->syncItems($id, $check, $prices);
             Database::run($this->pdo, 'UPDATE reservations SET pickup_date = ?, window_id = ?, window_start = ?, window_end = ?, total_czk = ?,
                     item_count = ?, note = ?, cancel_until = ?, updated_at = ? WHERE id = ?', [
                 $date->format('Y-m-d'), $windowId, $check->window['start'], $check->window['end'], $total, $pieces, $note,
@@ -338,7 +340,9 @@ final class ReservationService
 
         return [
             'number' => $number,
-            'status' => $row['status'],
+            // The website knows Nová/Potvrzená/Vyzvednutá/Zrušená; baking stages come as `stage`.
+            'status' => in_array($row['status'], ['in_production', 'ready'], true) ? 'confirmed' : $row['status'],
+            'stage' => in_array($row['status'], ['in_production', 'ready'], true) ? $row['status'] : null,
             'pickupDate' => $row['pickup_date'],
             'window' => ['start' => substr((string) $row['window_start'], 0, 5), 'end' => substr((string) $row['window_end'], 0, 5)],
             'items' => array_map(static fn(array $i): array => [
@@ -387,6 +391,62 @@ final class ReservationService
             $price = $keepPrices[$line['productId']] ?? $line['unitPriceCzk'];
             $stmt->execute([$id, $line['productId'], (string) $line['name'], $price, $line['qty']]);
             $total += $price * $line['qty'];
+        }
+
+        return $total;
+    }
+
+    /**
+     * Writes the edited cart onto the existing rows instead of replacing them, so item ids,
+     * parts and production progress survive an edit. A line whose quantity changes goes
+     * back to K upečení and gets a new version; a change is taken from (or added to) the
+     * newest row of a split line. Lines no longer in the cart are deleted.
+     *
+     * @param array<int, int> $keepPrices product id → price already in the order
+     * @return int total in CZK
+     */
+    private function syncItems(int $id, CartCheck $check, array $keepPrices): int
+    {
+        $byProduct = [];
+        foreach (Database::all($this->pdo, 'SELECT id, product_id, qty FROM reservation_items WHERE reservation_id = ? ORDER BY id FOR UPDATE', [$id]) as $r) {
+            $byProduct[(int) $r['product_id']][] = ['id' => (int) $r['id'], 'qty' => (int) $r['qty']];
+        }
+        $insert = $this->pdo->prepare('INSERT INTO reservation_items (reservation_id, product_id, product_name_snapshot, unit_price_snapshot, qty) VALUES (?, ?, ?, ?, ?)');
+        $reset = $this->pdo->prepare('UPDATE reservation_items SET qty = ?, version = version + 1, progress_status = \'to_bake\', done_by = NULL,
+            done_by_name = NULL, done_at = NULL WHERE id = ?');
+        $total = 0;
+        foreach ($check->lines as $line) {
+            $productId = (int) $line['productId'];
+            $qty = (int) $line['qty'];
+            $price = $keepPrices[$productId] ?? $line['unitPriceCzk'];
+            $total += $price * $qty;
+            $rows = $byProduct[$productId] ?? [];
+            unset($byProduct[$productId]);
+            if ($rows === []) {
+                $insert->execute([$id, $productId, (string) $line['name'], $price, $qty]);
+                continue;
+            }
+            $delta = $qty - array_sum(array_column($rows, 'qty'));
+            if ($delta > 0) {
+                $last = $rows[count($rows) - 1];
+                $reset->execute([$last['qty'] + $delta, $last['id']]);
+            }
+            for ($i = count($rows) - 1; $delta < 0 && $i >= 0; $i--) {
+                if ($rows[$i]['qty'] <= -$delta && count($rows) > 1 && $i > 0) {
+                    Database::run($this->pdo, 'DELETE FROM reservation_items WHERE id = ?', [$rows[$i]['id']]);
+                    $delta += $rows[$i]['qty'];
+                    continue;
+                }
+                $reset->execute([$rows[$i]['qty'] + $delta, $rows[$i]['id']]);
+                $delta = 0;
+            }
+        }
+        $gone = [];
+        foreach ($byProduct as $rows) {
+            array_push($gone, ...array_column($rows, 'id'));
+        }
+        if ($gone !== []) {
+            Database::run($this->pdo, 'DELETE FROM reservation_items WHERE id IN (' . Database::placeholders($gone) . ')', $gone);
         }
 
         return $total;

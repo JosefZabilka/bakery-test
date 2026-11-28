@@ -9,11 +9,13 @@ use Bakery\Http\Action\AdminActions;
 use Bakery\Http\Action\CustomerActions;
 use Bakery\Http\Action\CustomerAdminActions;
 use Bakery\Http\Action\HealthAction;
+use Bakery\Http\Action\ProductionActions;
 use Bakery\Http\Action\SettingsActions;
 use Bakery\Http\Action\ShopActions;
 use Bakery\Http\Action\StaffAuthActions;
 use Bakery\Http\Action\StatsActions;
 use Bakery\Http\Action\TeamActions;
+use Bakery\Http\Action\WorkshopActions;
 use Bakery\Http\Middleware\CsrfMiddleware;
 use Bakery\Http\Middleware\CustomerAuthMiddleware;
 use Bakery\Http\Middleware\ErrorMiddleware;
@@ -21,6 +23,7 @@ use Bakery\Http\Middleware\RequirePermission;
 use Bakery\Http\Middleware\SecurityHeadersMiddleware;
 use Bakery\Http\Middleware\StaffAuthMiddleware;
 use Bakery\Http\Middleware\WebAccessMiddleware;
+use Bakery\Http\Middleware\WorkshopAuthMiddleware;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
@@ -115,25 +118,53 @@ final class AppFactory
                 $g->get('/favourites', static fn($rq, $rs) => $customer()->favourites($rq, $rs));
             })->add($customerOnly);
 
+            // Workshop app (phase 5): the shared device's PIN session, never a staff session.
+            $workshop = static fn(): WorkshopActions => new WorkshopActions($services);
+            $deviceOnly = new class ($services) implements \Psr\Http\Server\MiddlewareInterface {
+                public function __construct(private readonly Services $services) {}
+
+                public function process(ServerRequestInterface $request, \Psr\Http\Server\RequestHandlerInterface $handler): ResponseInterface
+                {
+                    return (new WorkshopAuthMiddleware($this->services->workshopAuth()))->process($request, $handler);
+                }
+            };
+            $v1->group('/workshop', function (RouteCollectorProxy $g) use ($workshop, $deviceOnly): void {
+                $id = '{id:[0-9]{1,10}}';
+                $g->post('/auth/pin', static fn($rq, $rs) => $workshop()->signIn($rq, $rs));
+                $g->get('/auth/session', static fn($rq, $rs) => $workshop()->session($rq, $rs));
+                $g->post('/auth/logout', static fn($rq, $rs) => $workshop()->signOut($rq, $rs))->add($deviceOnly);
+                $g->get('/bakers', static fn($rq, $rs) => $workshop()->bakers($rq, $rs))->add($deviceOnly);
+                $g->get('/orders', static fn($rq, $rs) => $workshop()->orders($rq, $rs))->add($deviceOnly);
+                $g->get("/orders/{$id}", static fn($rq, $rs, $a) => $workshop()->order($rq, $rs, $a))->add($deviceOnly);
+                $g->post('/ticks', static fn($rq, $rs) => $workshop()->ticks($rq, $rs))->add($deviceOnly);
+                $g->post("/parts/{$id}/{action:done|reopen}", static fn($rq, $rs, $a) => $workshop()->partAction($rq, $rs, $a))->add($deviceOnly);
+            });
+
             // Admin: every route needs a staff session (CSRF bound to it) and its permission.
             $admin = static fn(): AdminActions => new AdminActions($services);
             $can = static fn(string $permission): RequirePermission => new RequirePermission($permission);
             $customers = static fn(): CustomerAdminActions => new CustomerAdminActions($services);
             $stats = static fn(): StatsActions => new StatsActions($services);
             $settings = static fn(): SettingsActions => new SettingsActions($services);
-            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can, $team, $customers, $stats, $settings): void {
+            $production = static fn(): ProductionActions => new ProductionActions($services);
+            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can, $team, $customers, $stats, $settings, $production): void {
                 $id = '{id:[0-9]{1,10}}';
                 $date = '{date:[0-9]{4}-[0-9]{2}-[0-9]{2}}';
                 $g->get('/reservations', static fn($rq, $rs) => $admin()->reservations($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
                 $g->get("/reservations/{$id}", static fn($rq, $rs, $a) => $admin()->reservation($rq, $rs, $a))->add($can(P::RESERVATIONS_VIEW));
                 $g->post('/reservations', static fn($rq, $rs) => $admin()->createReservation($rq, $rs))->add($can(P::RESERVATIONS_MANAGE));
                 $g->patch("/reservations/{$id}", static fn($rq, $rs, $a) => $admin()->updateReservation($rq, $rs, $a))->add($can(P::RESERVATIONS_MANAGE));
-                $g->post("/reservations/{$id}/{action:confirm|hand-over|cancel|restore|undo}", static fn($rq, $rs, $a) => $admin()->reservationAction($rq, $rs, $a))
+                $g->post("/reservations/{$id}/{action:confirm|hand-over|cancel|restore|undo|ready|no-show}", static fn($rq, $rs, $a) => $admin()->reservationAction($rq, $rs, $a))
                     ->add($can(P::RESERVATIONS_MANAGE));
                 $g->get('/customers/lookup', static fn($rq, $rs) => $admin()->customerLookup($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
 
                 $g->get('/production', static fn($rq, $rs) => $admin()->production($rq, $rs))->add($can(P::PRODUCTION_VIEW));
                 $g->put("/production/{$date}/estimates", static fn($rq, $rs, $a) => $admin()->saveEstimates($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
+                // Phase 5: Velké objednávky, split into parts, ticks from the admin.
+                $g->get('/large-orders', static fn($rq, $rs) => $production()->largeOrders($rq, $rs))->add($can(P::PRODUCTION_VIEW));
+                $g->put("/reservations/{$id}/parts", static fn($rq, $rs, $a) => $production()->saveParts($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
+                $g->post("/items/{$id}/status", static fn($rq, $rs, $a) => $production()->itemStatus($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
+                $g->post("/parts/{$id}/{action:done|reopen}", static fn($rq, $rs, $a) => $production()->partAction($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
 
                 $g->get('/products', static fn($rq, $rs) => $admin()->products($rq, $rs))->add($can(P::PRODUCTS_MANAGE));
                 $g->post('/products', static fn($rq, $rs) => $admin()->createProduct($rq, $rs))->add($can(P::PRODUCTS_MANAGE));

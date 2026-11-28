@@ -14,7 +14,9 @@ use Bakery\Support\Database;
 /**
  * The shared workshop tablet (U04 → T01): the owner sets its 4-digit PIN and the list of
  * bakers shown in the workshop picker = active users with role Pekař + free names.
- * PIN sign-in on the device itself comes with phase 5 (workshop app).
+ * Every picker entry has a bakers row (users with role Pekař get one on first read), so
+ * ticks and parts can point at it; free names keep their row (id) when the list is saved.
+ * PIN sign-in on the device: Workshop\WorkshopAuthService (phase 5).
  */
 final class WorkshopService
 {
@@ -70,6 +72,8 @@ final class WorkshopService
                     $hash, $now, $me->userId, $id,
                 ]);
             }
+            // A new PIN signs every tablet/phone out.
+            Database::run($this->pdo, 'DELETE FROM workshop_sessions WHERE device_id = ?', [$id]);
             // Never the PIN itself in the log.
             $this->audit->record($me->userId, 'workshop.pin_changed', 'workshop_device', (int) $id, null, null, $ip);
         });
@@ -82,10 +86,14 @@ final class WorkshopService
      */
     public function bakers(): array
     {
+        // Give users with role Pekař their bakers row (idempotent; the unique staff_user_id guards races).
+        Database::run($this->pdo, 'INSERT IGNORE INTO bakers (name, staff_user_id, sort, created_at)
+            SELECT u.name, u.id, 0, ? FROM staff_users u JOIN roles r ON r.id = u.role_id LEFT JOIN bakers b ON b.staff_user_id = u.id
+            WHERE r.slug = \'pekar\' AND b.id IS NULL', [$this->clock->nowDb()]);
         $list = [];
-        foreach (Database::all($this->pdo, 'SELECT u.id, u.name FROM staff_users u JOIN roles r ON r.id = u.role_id
-            WHERE r.slug = \'pekar\' AND u.status = \'active\' ORDER BY u.name') as $u) {
-            $list[] = ['id' => null, 'name' => (string) $u['name'], 'source' => 'user', 'staffUserId' => (int) $u['id']];
+        foreach (Database::all($this->pdo, 'SELECT b.id AS baker_id, u.id, u.name FROM staff_users u JOIN roles r ON r.id = u.role_id
+            JOIN bakers b ON b.staff_user_id = u.id WHERE r.slug = \'pekar\' AND u.status = \'active\' ORDER BY u.name') as $u) {
+            $list[] = ['id' => (int) $u['baker_id'], 'name' => (string) $u['name'], 'source' => 'user', 'staffUserId' => (int) $u['id']];
         }
         foreach (Database::all($this->pdo, 'SELECT id, name FROM bakers WHERE staff_user_id IS NULL ORDER BY sort, id') as $b) {
             $list[] = ['id' => (int) $b['id'], 'name' => (string) $b['name'], 'source' => 'name', 'staffUserId' => null];
@@ -124,12 +132,25 @@ final class WorkshopService
         }
 
         Database::transaction($this->pdo, function () use ($clean, $me, $ip): void {
-            $before = array_map('strval', Database::run($this->pdo, 'SELECT name FROM bakers WHERE staff_user_id IS NULL ORDER BY sort, id')->fetchAll(\PDO::FETCH_COLUMN));
-            Database::run($this->pdo, 'DELETE FROM bakers WHERE staff_user_id IS NULL');
-            $sort = 0;
-            foreach ($clean as $name) {
-                Database::run($this->pdo, 'INSERT INTO bakers (name, staff_user_id, sort, created_at) VALUES (?, NULL, ?, ?)', [$name, $sort++, $this->clock->nowDb()]);
+            $rows = Database::all($this->pdo, 'SELECT id, name FROM bakers WHERE staff_user_id IS NULL ORDER BY sort, id FOR UPDATE');
+            $before = array_map(static fn(array $r): string => (string) $r['name'], $rows);
+            $ids = [];
+            foreach ($rows as $r) {
+                $ids[mb_strtolower((string) $r['name'])] = (int) $r['id'];
             }
+            // Same name (any case) = same baker: keep its id, so ticks and parts keep pointing at it.
+            $keep = [];
+            $sort = 0;
+            foreach ($clean as $key => $name) {
+                if (isset($ids[$key])) {
+                    Database::run($this->pdo, 'UPDATE bakers SET name = ?, sort = ? WHERE id = ?', [$name, $sort++, $ids[$key]]);
+                    $keep[] = $ids[$key];
+                } else {
+                    Database::run($this->pdo, 'INSERT INTO bakers (name, staff_user_id, sort, created_at) VALUES (?, NULL, ?, ?)', [$name, $sort++, $this->clock->nowDb()]);
+                    $keep[] = (int) $this->pdo->lastInsertId();
+                }
+            }
+            Database::run($this->pdo, 'DELETE FROM bakers WHERE staff_user_id IS NULL AND id NOT IN (' . Database::placeholders($keep ?: [0]) . ')', $keep ?: [0]);
             $this->audit->record($me->userId, 'workshop.bakers', 'workshop_device', null, ['names' => $before], ['names' => array_values($clean)], $ip);
         });
 

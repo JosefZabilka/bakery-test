@@ -8,70 +8,238 @@ use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
+use Bakery\Pickup\PickupRules;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
 
 /**
- * Výroba – denní list (P01, P03–P05): per product the sum of active reservations of the
- * day (web + phone, incl. already picked up), the manual walk-in estimate and the total
- * to bake, expandable to the orders behind it.
+ * Výroba – denní list (P01–P05): per product the pieces of the day's active orders (web +
+ * phone, incl. picked up; large orders also shown on their own), the walk-in estimate and
+ * the total to bake, with progress (Upečeno x / y), expandable to the orders and their
+ * items behind it. Large orders (Velké objednávky, V01–V05) and the workshop list (T04,
+ * T12, TM05) read the same data.
+ *
+ * Walk-in estimate: the day's saved value, else the average of the saved values of the
+ * last 4 same weekdays (rounded, only weeks that have one). Saving a day makes it manual.
  */
 final class ProductionService
 {
-    public function __construct(private readonly \PDO $pdo, private readonly Clock $clock, private readonly AuditLog $audit) {}
+    public const AVERAGE_WEEKS = 4;
+
+    public function __construct(
+        private readonly \PDO $pdo,
+        private readonly Clock $clock,
+        private readonly AuditLog $audit,
+        private readonly ProductionRepository $production,
+        private readonly PickupRules $rules,
+    ) {}
 
     /** @return array<string, mixed> */
     public function day(\DateTimeImmutable $date): array
     {
         $ymd = $date->format('Y-m-d');
-        $orders = Database::all($this->pdo, 'SELECT ri.product_id, ri.qty, r.id, r.number, r.customer_name, r.status, r.channel,
-                r.window_start, r.window_end
-            FROM reservation_items ri JOIN reservations r ON r.id = ri.reservation_id
+        $orders = Database::all($this->pdo, 'SELECT ri.id AS item_id, ri.product_id, ri.qty, ri.part_id, ri.progress_status, ri.version,
+                r.id, r.number, r.customer_name, r.status, r.channel, r.window_start, r.window_end, r.item_count, r.total_czk, p.name AS part_name
+            FROM reservation_items ri JOIN reservations r ON r.id = ri.reservation_id LEFT JOIN order_parts p ON p.id = ri.part_id
             WHERE r.pickup_date = ? AND r.status IN (' . Database::placeholders(PickupCalendar::ACTIVE) . ')
-            ORDER BY r.window_start, r.number', [$ymd, ...PickupCalendar::ACTIVE]);
-        $estimates = Database::run($this->pdo, 'SELECT product_id, qty FROM production_estimates WHERE date = ?', [$ymd])->fetchAll(\PDO::FETCH_KEY_PAIR);
+            ORDER BY r.window_start, r.number, ri.id', [$ymd, ...PickupCalendar::ACTIVE]);
+        $manual = Database::run($this->pdo, 'SELECT product_id, qty FROM production_estimates WHERE date = ?', [$ymd])->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $averages = $this->averages($date);
 
+        // product → reservation → order entry (one per order even when its line is split)
         $byProduct = [];
         foreach ($orders as $o) {
-            $byProduct[(int) $o['product_id']][] = [
-                'reservationId' => (int) $o['id'],
+            $pid = (int) $o['product_id'];
+            $rid = (int) $o['id'];
+            $entry = $byProduct[$pid][$rid] ?? [
+                'reservationId' => $rid,
                 'number' => (int) $o['number'],
                 'customerName' => $o['customer_name'],
                 'status' => $o['status'],
                 'channel' => $o['channel'],
                 'window' => ['start' => substr((string) $o['window_start'], 0, 5), 'end' => substr((string) $o['window_end'], 0, 5)],
-                'qty' => (int) $o['qty'],
+                'large' => $this->rules->isLarge((int) $o['item_count'], (int) $o['total_czk']),
+                'qty' => 0,
+                'baked' => 0,
+                'packed' => 0,
+                'items' => [],
             ];
+            $qty = (int) $o['qty'];
+            $entry['qty'] += $qty;
+            $entry['baked'] += $o['progress_status'] !== 'to_bake' ? $qty : 0;
+            $entry['packed'] += $o['progress_status'] === 'packed' ? $qty : 0;
+            $entry['items'][] = [
+                'id' => (int) $o['item_id'],
+                'qty' => $qty,
+                'status' => $o['progress_status'],
+                'version' => (int) $o['version'],
+                'part' => $o['part_id'] === null ? null : ['id' => (int) $o['part_id'], 'name' => $o['part_name']],
+            ];
+            $byProduct[$pid][$rid] = $entry;
         }
-        $ids = array_values(array_unique([...array_keys($byProduct), ...array_map('intval', array_keys($estimates))]));
+        $ids = array_values(array_unique([...array_keys($byProduct), ...array_map('intval', array_keys($manual)), ...array_keys($averages)]));
         $products = $ids === [] ? [] : Database::all($this->pdo, 'SELECT p.id, p.name, p.deleted_at, c.slug, c.name AS category_name, c.sort
             FROM products p JOIN product_categories c ON c.id = p.category_id WHERE p.id IN (' . Database::placeholders($ids) . ')
             ORDER BY c.sort, p.sort, p.name', $ids);
 
         $rows = [];
-        $totals = ['reserved' => 0, 'estimate' => 0, 'total' => 0];
+        $totals = ['reserved' => 0, 'large' => 0, 'estimate' => 0, 'total' => 0, 'baked' => 0, 'packed' => 0];
         foreach ($products as $p) {
             $id = (int) $p['id'];
-            $reserved = array_sum(array_column($byProduct[$id] ?? [], 'qty'));
-            $estimate = (int) ($estimates[$id] ?? 0);
+            $entries = array_values($byProduct[$id] ?? []);
+            $reserved = array_sum(array_column($entries, 'qty'));
+            $large = array_sum(array_map(static fn(array $e): int => $e['large'] ? $e['qty'] : 0, $entries));
+            $average = $averages[$id] ?? null;
+            $source = isset($manual[$id]) ? 'manual' : ($average !== null ? 'average' : 'none');
+            $estimate = (int) ($manual[$id] ?? $average ?? 0);
+            $baked = array_sum(array_column($entries, 'baked'));
+            $packed = array_sum(array_column($entries, 'packed'));
             $rows[] = [
                 'productId' => $id,
                 'name' => $p['name'],
                 'category' => ['slug' => $p['slug'], 'name' => $p['category_name']],
                 'reserved' => $reserved,
+                'large' => $large,
+                'regular' => $reserved - $large,
                 'estimate' => $estimate,
+                'estimateSource' => $source,
+                'average' => $average,
                 'total' => $reserved + $estimate,
-                'orders' => $byProduct[$id] ?? [],
+                'baked' => $baked,
+                'packed' => $packed,
+                'orders' => $entries,
             ];
-            $totals['reserved'] += $reserved;
-            $totals['estimate'] += $estimate;
-            $totals['total'] += $reserved + $estimate;
+            foreach (['reserved' => $reserved, 'large' => $large, 'estimate' => $estimate, 'total' => $reserved + $estimate, 'baked' => $baked, 'packed' => $packed] as $k => $v) {
+                $totals[$k] += $v;
+            }
         }
 
         return [
             'date' => $ymd,
             'products' => $rows,
             'totals' => $totals + ['orders' => count(array_unique(array_column($orders, 'id')))],
+            'averageWeeks' => self::AVERAGE_WEEKS,
+        ];
+    }
+
+    /**
+     * Average of the saved walk-in estimates of the last 4 same weekdays.
+     *
+     * @return array<int, int> product id → rounded average
+     */
+    public function averages(\DateTimeImmutable $date): array
+    {
+        $days = [];
+        for ($w = 1; $w <= self::AVERAGE_WEEKS; $w++) {
+            $days[] = $date->modify("-{$w} weeks")->format('Y-m-d');
+        }
+        $out = [];
+        foreach (Database::all($this->pdo, 'SELECT product_id, AVG(qty) AS avg_qty FROM production_estimates WHERE date IN (' . Database::placeholders($days) . ')
+                GROUP BY product_id', $days) as $r) {
+            $out[(int) $r['product_id']] = (int) round((float) $r['avg_qty']);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Velké objednávky of a day (V01–V05): every non-cancelled large order with its parts
+     * and progress; `split` false = «Zatím nerozdělená» (V04).
+     *
+     * @return array<string, mixed>
+     */
+    public function largeOrders(\DateTimeImmutable $date): array
+    {
+        $rows = Database::all($this->pdo, 'SELECT * FROM reservations WHERE pickup_date = ? AND status <> \'cancelled\'
+            AND (item_count >= ? OR total_czk >= ?) ORDER BY window_start, number', [
+            $date->format('Y-m-d'), $this->rules->largeOrderMinQty, $this->rules->largeOrderMinTotalCzk,
+        ]);
+        $byId = [];
+        foreach ($rows as $r) {
+            $byId[(int) $r['id']] = $r;
+        }
+        $blocks = $this->production->orderBlocks(array_keys($byId), $this->rules, $byId);
+        $orders = [];
+        $counts = ['total' => 0, 'split' => 0, 'notSplit' => 0, 'ready' => 0];
+        foreach ($byId as $id => $r) {
+            $block = $blocks[$id];
+            $orders[] = [
+                'id' => $id,
+                'number' => (int) $r['number'],
+                'customerName' => $r['customer_name'],
+                'channel' => $r['channel'],
+                'fulfilment' => $r['fulfilment'],
+                'window' => ['start' => substr((string) $r['window_start'], 0, 5), 'end' => substr((string) $r['window_end'], 0, 5)],
+                'status' => $r['status'],
+                'pieces' => (int) $r['item_count'],
+                'totalCzk' => (int) $r['total_czk'],
+                'note' => $r['note'],
+            ] + $block;
+            $counts['total']++;
+            $counts[$block['split'] ? 'split' : 'notSplit']++;
+            $counts['ready'] += in_array($r['status'], ['ready', 'picked_up'], true) ? 1 : 0;
+        }
+
+        return [
+            'date' => $date->format('Y-m-d'),
+            'threshold' => ['minQty' => $this->rules->largeOrderMinQty, 'minTotalCzk' => $this->rules->largeOrderMinTotalCzk],
+            'orders' => $orders,
+            'counts' => $counts,
+        ];
+    }
+
+    /**
+     * Objednávky dnes for the workshop (T04, T12, TM05): the day's orders that are not
+     * cancelled, by pickup time. Filter groups: in_production (Ve výrobě), waiting (Čekají =
+     * Nová/Potvrzená), done (Hotové = Připravená/Vydaná). No contact data on the shared device.
+     *
+     * @return array<string, mixed>
+     */
+    public function workshopOrders(\DateTimeImmutable $date, string $filter): array
+    {
+        $rows = Database::all($this->pdo, 'SELECT * FROM reservations WHERE pickup_date = ? AND status <> \'cancelled\' ORDER BY window_start, number', [$date->format('Y-m-d')]);
+        $progress = $this->production->progressFor(array_map(static fn(array $r): int => (int) $r['id'], $rows));
+        $counts = ['all' => 0, 'in_production' => 0, 'waiting' => 0, 'done' => 0];
+        $orders = [];
+        foreach ($rows as $r) {
+            $group = self::group((string) $r['status']);
+            $counts['all']++;
+            $counts[$group]++;
+            if ($filter !== 'all' && $filter !== $group) {
+                continue;
+            }
+            $orders[] = $this->workshopRow($r, $progress[(int) $r['id']]) + ['group' => $group];
+        }
+
+        return ['date' => $date->format('Y-m-d'), 'filter' => $filter, 'orders' => $orders, 'counts' => $counts, 'serverTime' => $this->clock->local()->format(DATE_ATOM)];
+    }
+
+    /**
+     * Workshop detail (T04/T13/TM06): parts by due time with item rows, items without a
+     * part, the note (allergies) and the next unfinished order of the day.
+     *
+     * @return array<string, mixed>
+     */
+    public function workshopOrder(int $id): array
+    {
+        $row = Database::run($this->pdo, 'SELECT * FROM reservations WHERE id = ?', [$id])->fetch();
+        if (!is_array($row) || $row['status'] === 'cancelled') {
+            throw new ApiError(404, 'not_found', 'Objednávka nenalezena nebo je zrušená.');
+        }
+        $block = $this->production->orderProduction($row, $this->rules);
+        $next = Database::run($this->pdo, 'SELECT id FROM reservations WHERE pickup_date = ? AND status IN (\'new\', \'confirmed\', \'in_production\') AND id <> ?
+            AND (window_start > ? OR (window_start = ? AND number > ?)) ORDER BY window_start, number LIMIT 1', [
+            $row['pickup_date'], $id, $row['window_start'], $row['window_start'], $row['number'],
+        ])->fetchColumn();
+
+        return $this->workshopRow($row, $block['progress']) + [
+            'group' => self::group((string) $row['status']),
+            'note' => $row['note'],
+            'large' => $block['large'],
+            'parts' => $block['parts'],
+            'unassigned' => $block['unassigned'],
+            'nextOrderId' => $next === false ? null : (int) $next,
+            'serverTime' => $this->clock->local()->format(DATE_ATOM),
         ];
     }
 
@@ -119,5 +287,36 @@ final class ProductionService
         });
 
         return $this->day($date);
+    }
+
+    public static function group(string $status): string
+    {
+        return match ($status) {
+            'in_production' => 'in_production',
+            'ready', 'picked_up' => 'done',
+            default => 'waiting',
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $r reservation row
+     * @param array<string, mixed> $progress
+     * @return array<string, mixed>
+     */
+    private function workshopRow(array $r, array $progress): array
+    {
+        return [
+            'id' => (int) $r['id'],
+            'number' => (int) $r['number'],
+            'pickupDate' => $r['pickup_date'],
+            'customerName' => $r['customer_name'],
+            'fulfilment' => $r['fulfilment'],
+            'window' => ['start' => substr((string) $r['window_start'], 0, 5), 'end' => substr((string) $r['window_end'], 0, 5)],
+            'status' => $r['status'],
+            'pieces' => (int) $r['item_count'],
+            'hasNote' => is_string($r['note']) && $r['note'] !== '',
+            'large' => $this->rules->isLarge((int) $r['item_count'], (int) $r['total_czk']),
+            'progress' => $progress,
+        ];
     }
 }

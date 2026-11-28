@@ -157,6 +157,7 @@ final class ReservationCancelService
             ReservationRepository::adminView($after, $items),
             $ip
         );
+        $this->emails->readyWithdrawn($after);
         $this->emails->cancelled($after, $items);
 
         return $after;

@@ -18,7 +18,7 @@ final class PickupCalendar
 {
     public const TZ = 'Europe/Prague';
     /** Statuses that hold stock and window capacity. */
-    public const ACTIVE = ['new', 'confirmed', 'picked_up'];
+    public const ACTIVE = ['new', 'confirmed', 'in_production', 'ready', 'picked_up'];
 
     public function __construct(
         private readonly \PDO $pdo,
