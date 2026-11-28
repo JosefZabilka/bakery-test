@@ -1,6 +1,0 @@
-.stepper { display: inline-flex; align-items: center; height: 36px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-surface); }
-.button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 34px; border: 0; background: transparent; color: var(--text-primary); cursor: pointer; border-radius: 6px; }
-.button:hover:not(:disabled) { background: var(--bg-subtle); }
-.button:disabled { color: var(--text-disabled); cursor: not-allowed; }
-.value { width: 40px; height: 34px; border: 0; border-inline: 1px solid var(--border-default); text-align: center; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--text-primary); background: transparent; }
-.value:disabled { color: var(--text-disabled); }

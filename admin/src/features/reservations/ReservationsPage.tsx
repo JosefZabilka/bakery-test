@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { Reservation, ReservationStatus } from '../../api/types';
-import { addDays, czk, longDate, phone, plural, pragueToday, shortDate } from '../../lib/format';
+import { addDays, czk, longDate, phone, plural, pragueToday, shortDate, WEEKDAYS_LONG, isoWeekday } from '../../lib/format';
 import { Alert } from '../../ui/Alert';
 import { Badge } from '../../ui/Badge';
 import { Button, ButtonLink } from '../../ui/Button';
@@ -22,22 +22,23 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'tyden', label: 'Týden' },
 ];
 const FILTERS: { id: ReservationStatus | 'all'; label: string }[] = [
-  { id: 'all', label: 'Vše' },
+  { id: 'all', label: 'Všechny stavy' },
   { id: 'new', label: 'Nové' },
   { id: 'confirmed', label: 'Potvrzené' },
   { id: 'picked_up', label: 'Vyzvednuté' },
   { id: 'cancelled', label: 'Zrušené' },
 ];
-const DONE_MESSAGE: Partial<Record<StatusAction, string>> = { confirm: 'potvrzena', 'hand-over': 'vydána' };
-
+/** Toast copy (no frame; pattern of E20/N02, Bragi T-974). */
+export const DONE_MESSAGE: Partial<Record<StatusAction, string>> = { confirm: 'je potvrzená', 'hand-over': 'je vydaná', cancel: 'je zrušená', restore: 'je obnovená' };
 const timeFmt = new Intl.DateTimeFormat('cs-CZ', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Prague' });
+export const windowLabel = (w: { start: string; end: string }) => `${w.start.replace(/^0/, '')} – ${w.end.replace(/^0/, '')}`;
 
-/** R01–R04: Dnes / Zítra / Týden, search, table by pickup window, Potvrdit / Vydat with undo, print. */
+/** R01–R04: Dnes / Zítra / Týden, status filter, table by pickup window, Potvrdit / Vydat with undo, print. */
 export function ReservationsPage() {
   const [params, setParams] = useSearchParams();
   const view: View = (['dnes', 'zitra', 'tyden'] as const).find((v) => v === params.get('den')) ?? 'dnes';
-  const [search, setSearch] = useState(params.get('q') ?? '');
-  const [query, setQuery] = useState(search);
+  // Search comes from the top bar (global search) via ?q=.
+  const query = params.get('q') ?? '';
   const [filter, setFilter] = useState<ReservationStatus | 'all'>('all');
   const today = pragueToday();
   const date = view === 'zitra' ? addDays(today, 1) : today;
@@ -48,22 +49,21 @@ export function ReservationsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);
 
-  // Debounced search (250 ms), kept in the URL with the tab.
-  useEffect(() => {
-    const t = window.setTimeout(() => setQuery(search), 250);
-    return () => window.clearTimeout(t);
-  }, [search]);
-  useEffect(() => {
-    const next = new URLSearchParams();
-    if (view !== 'dnes') next.set('den', view);
-    if (query.trim()) next.set('q', query.trim());
-    setParams(next, { replace: true });
-  }, [view, query, setParams]);
-
-  const title = view === 'tyden' ? `Týden ${shortDate(today)} – ${shortDate(addDays(today, 6))}` : longDate(date);
   useEffect(() => {
     document.title = 'Rezervace · Pekárna U Lípy';
   }, []);
+
+  const setView = (id: string) => {
+    const next = new URLSearchParams(params);
+    if (id === 'dnes') next.delete('den');
+    else next.set('den', id);
+    setParams(next, { replace: true });
+  };
+  const clearSearch = () => {
+    const next = new URLSearchParams(params);
+    next.delete('q');
+    setParams(next, { replace: true });
+  };
 
   const data = list.data;
   const rows = useMemo(() => (data?.reservations ?? []).filter((r) => filter === 'all' || r.status === filter), [data, filter]);
@@ -75,15 +75,8 @@ export function ReservationsPage() {
       { id: r.id, action },
       {
         onSuccess: () => {
-          if (action === 'undo') {
-            toast.show({ message: `Rezervace ${r.number}: krok vrácen` });
-            return;
-          }
-          toast.show({
-            message: `Rezervace ${r.number} ${DONE_MESSAGE[action] ?? 'změněna'}`,
-            actionLabel: 'Vrátit',
-            onAction: () => run(r, 'undo'),
-          });
+          if (action === 'undo') toast.show({ message: `Rezervace ${r.number}: změna vrácena.` });
+          else toast.show({ message: `Rezervace ${r.number} ${DONE_MESSAGE[action] ?? 'je změněná'}.`, actionLabel: 'Vrátit', onAction: () => run(r, 'undo') });
         },
         onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Změnu se nepodařilo uložit.'),
         onSettled: () => setPendingId(null),
@@ -91,17 +84,23 @@ export function ReservationsPage() {
     );
   };
 
-  const updatedAt = list.dataUpdatedAt ? timeFmt.format(new Date(list.dataUpdatedAt)) : null;
+  const dayName = (d: string) => `${WEEKDAYS_LONG[isoWeekday(d) - 1]} ${shortDate(d).split(' ').slice(1).join(' ')}`;
+  const waiting = data ? data.counts.new + data.counts.confirmed : 0;
+  const summary = data ? ` · ${data.counts.total} ${plural(data.counts.total, 'rezervace', 'rezervace', 'rezervací')}, ${waiting} čeká na vyzvednutí` : '';
+  const lead =
+    view === 'tyden' ? `Týden ${shortDate(today)} – ${shortDate(addDays(today, 6))}${summary}` : `${view === 'dnes' ? 'Dnes' : 'Zítra'} ${dayName(date)}${summary}`;
+  const updatedAt = list.dataUpdatedAt ? timeFmt.format(new Date(list.dataUpdatedAt)) : '';
+  const stale = list.isError && Boolean(data);
 
   return (
     <div className={styles.page}>
       <PageHeader
         title="Rezervace"
-        lead={title}
+        lead={lead}
         actions={
           <>
             <Button variant="secondary" icon="print" onClick={() => window.print()} disabled={!data || rows.length === 0}>
-              Vytisknout
+              Tisk
             </Button>
             <ButtonLink to="/rezervace/nova" icon="add">
               Nová rezervace
@@ -109,49 +108,35 @@ export function ReservationsPage() {
           </>
         }
       />
-      <p className={styles.printTitle}>
-        Rezervace – {title}
-        {filter !== 'all' ? ` (${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()})` : ''}
-      </p>
+      <p className={styles.printTitle}>Rezervace – {view === 'tyden' ? lead.split(' · ')[0] : longDate(date)}</p>
 
-      <div className={styles.toolbar}>
-        <Tabs
-          label="Den"
-          idPrefix="rezervace"
-          tabs={VIEWS}
-          value={view}
-          onChange={(id) => {
-            const next = new URLSearchParams(params);
-            if (id === 'dnes') next.delete('den');
-            else next.set('den', id);
-            setParams(next, { replace: true });
-          }}
-        />
-        <div className={styles.search}>
-          <Icon name="search" className={styles.searchIcon} />
-          <input
-            type="search"
-            aria-label="Hledat rezervaci"
-            placeholder="Hledat číslo, jméno, telefon, e-mail"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={styles.searchInput}
-          />
-        </div>
+      <Tabs label="Den" idPrefix="rezervace" tabs={VIEWS} value={view} onChange={setView} />
+
+      <div className={styles.filters}>
+        <label className={styles.selectWrap}>
+          <span className="visually-hidden">Stav</span>
+          <select value={filter} onChange={(e) => setFilter(e.target.value as ReservationStatus | 'all')} className={styles.select}>
+            {FILTERS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+                {data && f.id !== 'all' ? ` (${data.counts[f.id]})` : ''}
+              </option>
+            ))}
+          </select>
+          <Icon name="keyboard_arrow_down" className={styles.chevron} />
+        </label>
+        {query ? (
+          <span className={styles.searchChip}>
+            Hledáte „{query}“
+            <button type="button" onClick={clearSearch} aria-label="Zrušit hledání">
+              <Icon name="close" size={16} />
+            </button>
+          </span>
+        ) : null}
+        <span className={styles.counter} aria-live="polite">
+          {data && !list.isPending && !stale ? `Zobrazeno ${rows.length} z ${data.counts.total}` : ''}
+        </span>
       </div>
-
-      {data ? (
-        <div className={styles.filters} role="group" aria-label="Filtrovat podle stavu">
-          {FILTERS.map((f) => {
-            const count = f.id === 'all' ? data.counts.total : data.counts[f.id];
-            return (
-              <button key={f.id} type="button" aria-pressed={filter === f.id} className={styles.chip} onClick={() => setFilter(f.id)}>
-                {f.label} <span className={styles.chipCount}>{count}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
 
       {actionError ? (
         <Alert title="Změnu se nepodařilo uložit">
@@ -162,60 +147,60 @@ export function ReservationsPage() {
         </Alert>
       ) : null}
 
-      {list.isError && data ? (
-        <Alert tone="warning" title="Nepodařilo se načíst aktuální rezervace">
-          Zobrazujeme stav z {updatedAt}. Nové rezervace z webu se můžou lišit.{' '}
-          <Button variant="text" icon="refresh" onClick={() => void list.refetch()} loading={list.isFetching}>
+      {list.isError ? (
+        <div className={styles.errorRow}>
+          <Alert title="Rezervace se nepodařilo načíst">
+            {list.error instanceof ApiError && list.error.status !== 0 && list.error.status < 500
+              ? list.error.message
+              : data
+                ? `Nejde připojení k serveru. Zobrazujeme stav z ${updatedAt}, nové rezervace z webu se zatím neukážou.`
+                : 'Nejde připojení k serveru. Zkuste to prosím znovu.'}
+          </Alert>
+          <Button variant="secondary" icon="refresh" onClick={() => void list.refetch()} loading={list.isFetching}>
             Zkusit znovu
           </Button>
-        </Alert>
+        </div>
       ) : null}
 
-      <div id="rezervace-panel" role="tabpanel" aria-labelledby={`rezervace-tab-${view}`} aria-busy={list.isFetching}>
+      <div id="rezervace-panel" role="tabpanel" aria-labelledby={`rezervace-tab-${view}`} className={stale ? styles.stale : undefined}>
         {list.isPending ? (
           <TableSkeleton />
-        ) : list.isError && !data ? (
-          <Alert title="Rezervace se nepodařilo načíst">
-            {list.error.message}{' '}
-            <Button variant="text" icon="refresh" onClick={() => void list.refetch()} loading={list.isFetching}>
-              Zkusit znovu
-            </Button>
-          </Alert>
-        ) : data && data.reservations.length === 0 ? (
-          query.trim() ? (
-            <EmptyState
-              icon="search"
-              title={`Nic jsme nenašli pro „${query.trim()}“`}
-              action={
-                <Button variant="secondary" onClick={() => setSearch('')}>
-                  Zrušit hledání
-                </Button>
-              }
-            >
-              Zkuste číslo rezervace, jméno, telefon nebo e-mail.
-            </EmptyState>
-          ) : (
-            <EmptyState icon="event_busy" title={view === 'tyden' ? 'Na tento týden zatím nikdo nerezervoval' : 'Na tento den zatím nikdo nerezervoval'} action={<ButtonLink to="/rezervace/nova" icon="add">Nová rezervace</ButtonLink>}>
-              Rezervace z webu se tu objeví samy, telefonické zapíšete tlačítkem Nová rezervace.
-            </EmptyState>
-          )
-        ) : data && rows.length === 0 ? (
-          <EmptyState
-            icon="search"
-            title="V tomto stavu nic není"
-            action={
-              <Button variant="secondary" onClick={() => setFilter('all')}>
-                Zobrazit vše
-              </Button>
-            }
-          />
-        ) : data ? (
-          range === 'week' ? (
-            <WeekList rows={rows} onAction={run} pendingId={pendingId} />
-          ) : (
-            <DayTable rows={rows} windows={data.windows ?? []} onAction={run} pendingId={pendingId} />
-          )
-        ) : null}
+        ) : !data ? null : data.reservations.length === 0 ? (
+          <div className={styles.tableWrap}>
+            {query ? (
+              <EmptyState icon="search" title={`Nic jsme nenašli pro „${query}“`} action={<Button variant="secondary" icon="close" onClick={clearSearch}>Zrušit hledání</Button>}>
+                Hledá se v čísle rezervace, jménu, telefonu a e-mailu.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon="receipt_long"
+                title={view === 'tyden' ? 'Na tento týden zatím nikdo nerezervoval' : 'Na tento den zatím nikdo nerezervoval'}
+                action={
+                  <span className={styles.emptyActions}>
+                    <ButtonLink to="/rezervace/nova" icon="add">
+                      Nová rezervace
+                    </ButtonLink>
+                    {view === 'dnes' ? (
+                      <Button variant="secondary" onClick={() => setView('zitra')}>
+                        Zobrazit zítřek
+                      </Button>
+                    ) : null}
+                  </span>
+                }
+              >
+                Rezervace z webu se tu objeví samy. Telefonickou objednávku zapíšete tlačítkem Nová rezervace.
+              </EmptyState>
+            )}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className={styles.tableWrap}>
+            <EmptyState icon="search" title="V tomto stavu nic není" action={<Button variant="secondary" onClick={() => setFilter('all')}>Všechny stavy</Button>} />
+          </div>
+        ) : range === 'week' ? (
+          <WeekList rows={rows} onAction={run} pendingId={pendingId} />
+        ) : (
+          <DayTable rows={rows} onAction={run} pendingId={pendingId} />
+        )}
       </div>
     </div>
   );
@@ -232,33 +217,28 @@ function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   return [...map.entries()];
 }
 
-function DayTable({ rows, windows, onAction, pendingId }: RowProps & { windows: { id: number; start: string; end: string; capacity: number; used: number }[] }) {
-  const groups = groupBy(rows, (r) => `${r.window.start}–${r.window.end}`).sort(([a], [b]) => a.localeCompare(b));
+function DayTable({ rows, onAction, pendingId }: RowProps) {
+  const groups = groupBy(rows, (r) => r.window.start + r.window.end).sort(([a], [b]) => a.localeCompare(b));
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table}>
         <caption className="visually-hidden">Rezervace podle času vyzvednutí</caption>
         <TableHead />
-        {groups.map(([label, group]) => {
-          const first = group[0];
-          const win = first ? windows.find((w) => w.id === first.window.id) : undefined;
-          return (
-            <tbody key={label}>
-              <tr className={styles.groupRow}>
-                <th scope="rowgroup" colSpan={8}>
-                  <span className={styles.groupTitle}>{label.replace(/^0/, '').replace('–0', '–')}</span>
-                  <span className={styles.groupMeta}>
-                    {group.length} {plural(group.length, 'rezervace', 'rezervace', 'rezervací')} · {group.reduce((s, r) => s + (r.status === 'cancelled' ? 0 : r.pieces), 0)}&nbsp;ks
-                    {win ? ` · obsazeno ${win.used} z ${win.capacity}` : ''}
-                  </span>
-                </th>
-              </tr>
-              {group.map((r) => (
-                <ReservationRow key={r.id} r={r} onAction={onAction} pending={pendingId === r.id} />
-              ))}
-            </tbody>
-          );
-        })}
+        {groups.map(([key, group]) => (
+          <tbody key={key}>
+            <tr className={styles.groupRow}>
+              <th scope="rowgroup" colSpan={7}>
+                <span className={styles.groupTitle}>{group[0] ? windowLabel(group[0].window) : ''}</span>
+                <span className={styles.groupMeta}>
+                  {group.length} {plural(group.length, 'rezervace', 'rezervace', 'rezervací')}
+                </span>
+              </th>
+            </tr>
+            {group.map((r) => (
+              <ReservationRow key={r.id} r={r} onAction={onAction} pending={pendingId === r.id} />
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );
@@ -272,19 +252,19 @@ function WeekList({ rows, onAction, pendingId }: RowProps) {
         <section key={day} className={styles.weekDay} aria-labelledby={`den-${day}`}>
           <h2 id={`den-${day}`} className={styles.weekTitle}>
             <span className="t-section-title">{longDate(day).replace(/ \d{4}$/, '')}</span>
-            <span className="t-small t-secondary">
+            <span className="t-small t-muted">
               {group.length} {plural(group.length, 'rezervace', 'rezervace', 'rezervací')}
             </span>
           </h2>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <caption className="visually-hidden">Rezervace na {longDate(day)}</caption>
-              <TableHead withWindow />
+              <TableHead withTime />
               <tbody>
                 {[...group]
                   .sort((a, b) => a.window.start.localeCompare(b.window.start))
                   .map((r) => (
-                    <ReservationRow key={r.id} r={r} onAction={onAction} pending={pendingId === r.id} withWindow />
+                    <ReservationRow key={r.id} r={r} onAction={onAction} pending={pendingId === r.id} withTime />
                   ))}
               </tbody>
             </table>
@@ -295,26 +275,35 @@ function WeekList({ rows, onAction, pendingId }: RowProps) {
   );
 }
 
-function TableHead({ withWindow = false }: { withWindow?: boolean }) {
+function TableHead({ withTime = false }: { withTime?: boolean }) {
   return (
     <thead>
       <tr>
         <th scope="col" className={styles.colNumber}>
-          Číslo
+          Č.
         </th>
-        {withWindow ? <th scope="col">Čas</th> : null}
-        <th scope="col">Zákazník</th>
+        {withTime ? (
+          <th scope="col" className={styles.colTime}>
+            Čas
+          </th>
+        ) : null}
+        <th scope="col" className={styles.colCustomer}>
+          Zákazník
+        </th>
         <th scope="col" className={styles.colItems}>
           Položky
         </th>
-        <th scope="col" className={styles.num}>
-          Ks
+        <th scope="col" className={`${styles.num} ${styles.colPrice}`}>
+          Cena
         </th>
-        <th scope="col" className={styles.num}>
-          Celkem
+        {withTime ? null : (
+          <th scope="col" className={styles.colWay}>
+            Způsob
+          </th>
+        )}
+        <th scope="col" className={styles.colStatus}>
+          Stav
         </th>
-        <th scope="col">Stav</th>
-        {withWindow ? null : <th scope="col">Zdroj</th>}
         <th scope="col" className={styles.colAction}>
           <span className="visually-hidden">Akce</span>
         </th>
@@ -323,43 +312,52 @@ function TableHead({ withWindow = false }: { withWindow?: boolean }) {
   );
 }
 
-function ReservationRow({ r, onAction, pending, withWindow = false }: { r: Reservation; onAction: (r: Reservation, a: StatusAction) => void; pending: boolean; withWindow?: boolean }) {
-  const cancelled = r.status === 'cancelled';
+function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reservation; onAction: (r: Reservation, a: StatusAction) => void; pending: boolean; withTime?: boolean }) {
+  const navigate = useNavigate();
+  const muted = r.status === 'cancelled' || r.status === 'picked_up';
   const items = r.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
   return (
-    <tr className={[cancelled ? styles.cancelled : '', r.status === 'picked_up' ? styles.done : ''].join(' ')}>
+    // The number link is the keyboard way in; a click anywhere on the row is a mouse shortcut.
+    <tr
+      className={`${styles.row} ${muted ? styles.muted : ''}`}
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest('a, button')) navigate(`/rezervace/${r.id}`);
+      }}
+    >
       <td className={styles.colNumber}>
         <Link to={`/rezervace/${r.id}`} className={styles.numberLink} aria-label={`Rezervace ${r.number}, ${r.customer.name}`}>
           {r.number}
         </Link>
       </td>
-      {withWindow ? (
-        <td className={styles.nowrap}>
-          {r.window.start.replace(/^0/, '')}–{r.window.end.replace(/^0/, '')}
-        </td>
-      ) : null}
-      <td>
+      {withTime ? <td className={`${styles.nowrap} ${styles.dim}`}>{windowLabel(r.window)}</td> : null}
+      <td className={styles.colCustomer}>
         <span className={styles.customer}>
-          <span className="t-body-strong">{r.customer.name}</span>
-          <span className="t-small t-secondary">{r.customer.phone ? phone(r.customer.phone) : (r.customer.email ?? '')}</span>
+          <span className={styles.name}>{r.customer.name}</span>
+          <span className="t-small t-muted">{r.customer.phone ? phone(r.customer.phone) : (r.customer.email ?? '')}</span>
         </span>
       </td>
       <td className={styles.colItems}>
-        <span className={styles.items} title={items}>
-          {cancelled ? <s>{items}</s> : items}
+        <span className={`${styles.items} ${styles.dim}`} title={items}>
+          {items}
         </span>
         {r.note ? <span className={styles.note}>Pozn.: {r.note}</span> : null}
       </td>
-      <td className={styles.num}>{r.pieces}</td>
-      <td className={styles.num}>{czk(r.totalCzk)}</td>
-      <td>
+      <td className={`${styles.num} ${styles.price}`}>{czk(r.totalCzk)}</td>
+      {withTime ? null : (
+        <td className={styles.colWay}>
+          <span className={styles.way}>
+            <Icon name="storefront" size={16} />
+            Osobně
+          </span>
+          <span className="t-small t-muted">{r.channel === 'web' ? 'z webu' : 'z telefonu'}</span>
+        </td>
+      )}
+      <td className={styles.colStatus}>
         <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
-        {cancelled && r.cancelSource === 'customer' ? <span className={styles.byCustomer}>zákazník</span> : null}
       </td>
-      {withWindow ? null : <td className="t-secondary">{r.channel === 'web' ? 'Web' : 'Telefon'}</td>}
       <td className={styles.colAction}>
         {r.status === 'new' ? (
-          <Button variant="secondary" icon="check" loading={pending} onClick={() => onAction(r, 'confirm')} aria-label={`Potvrdit rezervaci ${r.number}`}>
+          <Button variant="secondary" loading={pending} onClick={() => onAction(r, 'confirm')} aria-label={`Potvrdit rezervaci ${r.number}`}>
             Potvrdit
           </Button>
         ) : r.status === 'confirmed' ? (
@@ -379,13 +377,20 @@ function TableSkeleton() {
       <table className={styles.table} aria-hidden="true">
         <TableHead />
         <tbody>
-          {Array.from({ length: 6 }, (_, i) => (
+          {Array.from({ length: 7 }, (_, i) => (
             <tr key={i}>
-              {[48, 160, 220, 24, 60, 72, 48, 80].map((w, j) => (
-                <td key={j} className={j === 2 ? styles.colItems : undefined}>
-                  <Skeleton width={w} height={14} />
-                </td>
-              ))}
+              <td><Skeleton width={48} height={12} /></td>
+              <td>
+                <span className={styles.customer}>
+                  <Skeleton width={160} height={12} />
+                  <Skeleton width={96} height={10} />
+                </span>
+              </td>
+              <td className={styles.colItems}><Skeleton width={200} height={12} /></td>
+              <td><Skeleton width={60} height={12} /></td>
+              <td><Skeleton width={80} height={12} /></td>
+              <td><Skeleton width={84} height={20} /></td>
+              <td><Skeleton width={84} height={12} /></td>
             </tr>
           ))}
         </tbody>

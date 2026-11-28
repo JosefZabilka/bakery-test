@@ -62,13 +62,21 @@ export function useDayLimit() {
   });
 }
 
-/** Stock badge text + tone for a product on a day (E11 "Dnes"). */
+/** «Dnes» badge of a product row (E11): hidden, not baked, no limit, sold out, last ≤ 5, «Zbývá N z M». */
 export function stockBadge(p: Pick<Product, 'stock' | 'visibleOnWeb' | 'deletedAt'>): { label: string; tone: 'neutral' | 'warning' | 'danger' } {
   const s = p.stock;
+  if (!p.visibleOnWeb) return { label: 'Skryto', tone: 'neutral' };
   if (!s) return { label: '–', tone: 'neutral' };
-  if (!s.baked) return { label: 'Nepečeme', tone: 'neutral' };
+  if (!s.baked) return { label: 'Dnes se nepeče', tone: 'neutral' };
   if (s.remaining === null) return { label: 'Bez limitu', tone: 'neutral' };
   if (s.remaining === 0) return { label: 'Vyprodáno', tone: 'danger' };
   if (s.remaining <= 5) return { label: `Poslední ${s.remaining} ks`, tone: 'warning' };
   return { label: `Zbývá ${s.remaining} z ${s.limit ?? 0}`, tone: 'neutral' };
+}
+
+/** «Pečeme» column: «Každý den» when it bakes on every opening day, else «Út, Čt, So». */
+export function bakingLabel(days: number[], openDays: number[] | null): string {
+  const sorted = [...days].sort((a, b) => a - b);
+  if (openDays && openDays.length > 0 && openDays.every((d) => sorted.includes(d))) return 'Každý den';
+  return sorted.map((d) => ['', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'][d]).join(', ');
 }

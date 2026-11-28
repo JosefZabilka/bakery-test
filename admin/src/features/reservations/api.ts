@@ -54,20 +54,3 @@ export async function lookupCustomers(by: { phone?: string; email?: string }): P
   if (by.email) params.set('email', by.email);
   return (await api.get<{ customers: KnownCustomer[] }>(`/admin/customers/lookup?${params.toString()}`)).customers;
 }
-
-const ACTION_LABEL: Record<string, string> = {
-  create: 'Vytvořena',
-  confirm: 'Potvrzena',
-  hand_over: 'Vydána zákazníkovi',
-  cancel: 'Zrušena',
-  restore: 'Obnovena',
-  undo: 'Krok vrácen',
-  edit: 'Upravena',
-  update: 'Upravena',
-};
-
-export function historyLabel(action: string, actor: 'staff' | 'customer' | 'system', to: ReservationStatus): string {
-  if (action === 'cancel' && actor === 'customer') return 'Zrušil zákazník';
-  if (action === 'create') return to === 'new' ? 'Přijata z webu' : 'Zapsána z telefonu';
-  return ACTION_LABEL[action] ?? STATUS_LABEL[to];
-}

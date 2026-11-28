@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useBeforeUnload, useBlocker } from 'react-router';
 import { api, ApiError } from '../../api/client';
 import type { ClosedDay, PickupSettings } from '../../api/types';
-import { longDate, pragueToday, WEEKDAY_TITLES } from '../../lib/format';
+import { longDate, pragueToday, WEEKDAY_SHORT_TITLES, WEEKDAY_TITLES } from '../../lib/format';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -16,22 +16,26 @@ import { SkeletonRows } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { Toggle } from '../../ui/Toggle';
 import {
+  CUTOFF_OPTIONS,
   LARGE_CANCEL_OPTIONS,
   mapServerErrors,
   optionsWith,
   ruleKey,
   ruleLabel,
   SELF_CANCEL_OPTIONS,
+  timeOptions,
   toForm,
   toPayload,
   validate,
   windowKey,
   type DayForm,
   type PickupForm,
+  type WindowForm,
 } from './rules';
 import styles from './PickupSettingsPage.module.css';
 
 const key = ['settings', 'pickup'] as const;
+const hm = (t: string) => t.replace(/^0/, '');
 
 /** F01/F02: opening days and hours, pickup windows with capacity, order rules incl. self-cancel deadlines, closed days. */
 export function PickupSettingsPage() {
@@ -39,27 +43,35 @@ export function PickupSettingsPage() {
   useEffect(() => {
     document.title = 'Časy vyzvednutí · Pekárna U Lípy';
   }, []);
-  return (
-    <div className={styles.page}>
-      <PageHeader title="Časy vyzvednutí" lead="Kdy si zákazníci můžou rezervace vyzvednout a do kdy objednávat. Platí pro web i telefonické rezervace." />
-      {settings.isPending ? (
-        <SkeletonRows rows={10} label="Načítáme nastavení…" />
-      ) : settings.isError ? (
-        <Alert title="Nastavení se nepodařilo načíst">
-          {settings.error.message}{' '}
-          <Button variant="text" icon="refresh" onClick={() => void settings.refetch()} loading={settings.isFetching}>
+  if (settings.isPending) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title="Časy vyzvednutí" lead="Kdy si zákazníci můžou rezervaci vyzvednout a do kdy objednávat." actions={<Button icon="check" disabled>Uložit změny</Button>} />
+        <div className={styles.columns}>
+          <Card title="Otevírací doba">
+            <SkeletonRows rows={7} label="Načítáme nastavení…" />
+          </Card>
+          <Card title="Časová okna pro vyzvednutí">
+            <SkeletonRows rows={5} />
+          </Card>
+        </div>
+      </div>
+    );
+  }
+  if (settings.isError) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title="Časy vyzvednutí" lead="Kdy si zákazníci můžou rezervaci vyzvednout a do kdy objednávat." />
+        <div className={styles.errorRow}>
+          <Alert title="Časy vyzvednutí se nepodařilo načíst">Zkontrolujte připojení k internetu. Web dál používá naposledy uložené časy.</Alert>
+          <Button variant="secondary" icon="refresh" onClick={() => void settings.refetch()} loading={settings.isFetching}>
             Zkusit znovu
           </Button>
-        </Alert>
-      ) : (
-        <>
-          <SettingsForm key={settings.dataUpdatedAt} saved={settings.data} />
-          {/* Below the form only once it is there, so the card doesn't jump (CLS). */}
-          <ClosedDays />
-        </>
-      )}
-    </div>
-  );
+        </div>
+      </div>
+    );
+  }
+  return <SettingsForm key={settings.dataUpdatedAt} saved={settings.data} />;
 }
 
 function SettingsForm({ saved }: { saved: PickupSettings }) {
@@ -67,6 +79,8 @@ function SettingsForm({ saved }: { saved: PickupSettings }) {
   const [form, setForm] = useState<PickupForm>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
+  const openDays = form.days.filter((d) => d.open).map((d) => d.weekday);
+  const [windowDay, setWindowDay] = useState<number>(openDays[0] ?? 1);
   const qc = useQueryClient();
   const toast = useToast();
   const dirty = JSON.stringify(toPayload(form).body) !== JSON.stringify(toPayload(initial).body);
@@ -76,7 +90,7 @@ function SettingsForm({ saved }: { saved: PickupSettings }) {
     onSuccess: (data) => {
       qc.setQueryData(key, data);
       void qc.invalidateQueries({ queryKey: ['public'] });
-      toast.show({ message: 'Časy vyzvednutí uloženy. Web je ukazuje hned.' });
+      toast.show({ message: 'Časy vyzvednutí uloženy. Na webu budou do minuty.' });
     },
   });
 
@@ -87,166 +101,264 @@ function SettingsForm({ saved }: { saved: PickupSettings }) {
   });
 
   const setDay = (weekday: number, patch: Partial<DayForm>) => setForm((f) => ({ ...f, days: f.days.map((d) => (d.weekday === weekday ? { ...d, ...patch } : d)) }));
-  const setWindow = (weekday: number, wKey: string, patch: Partial<DayForm['windows'][number]>) =>
+  const setWindow = (weekday: number, wKey: string, patch: Partial<WindowForm>) =>
     setForm((f) => ({ ...f, days: f.days.map((d) => (d.weekday === weekday ? { ...d, windows: d.windows.map((w) => (w.key === wKey ? { ...w, ...patch } : w)) } : d)) }));
   const setRules = (patch: Partial<PickupForm['rules']>) => setForm((f) => ({ ...f, rules: { ...f.rules, ...patch } }));
 
+  const dayOfKey = (k: string) => form.days.find((d) => d.windows.some((w) => k.startsWith(w.key)) || k === `day${d.weekday}`)?.weekday;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
     const found = validate(form);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const show = (errs: Record<string, string>) => {
+      // Jump to the first weekday with a window error, so it is visible.
+      const day = Object.keys(errs).map(dayOfKey).find((d) => d !== undefined);
+      if (day !== undefined) setWindowDay(day);
+    };
+    if (Object.keys(found).length > 0) {
+      show(found);
+      return;
+    }
     const { body, order } = toPayload(form);
     save.mutate(body, {
       onError: (err) => {
-        if (err instanceof ApiError && err.code === 'validation_failed') setErrors(mapServerErrors(err.fields, order));
-        else setSaveError(err instanceof ApiError ? err.message : 'Uložení se nepovedlo.');
+        if (err instanceof ApiError && err.code === 'validation_failed') {
+          const mapped = mapServerErrors(err.fields, order);
+          setErrors(mapped);
+          show(mapped);
+        } else setSaveError(err instanceof ApiError && err.status !== 0 && err.status < 500 ? err.message : 'Server neodpověděl. Zadané údaje zůstaly, zkuste uložit znovu.');
       },
     });
   };
+  const discard = () => {
+    setForm(initial);
+    setErrors({});
+    setSaveError(null);
+  };
 
-  const errorCount = Object.keys(errors).length;
   const selfOptions = optionsWith(SELF_CANCEL_OPTIONS, form.rules.selfCancel);
   const largeOptions = optionsWith(LARGE_CANCEL_OPTIONS, form.rules.largeSelfCancel);
   const largeOrder = saved.rules.largeOrder;
+  const shownDay = form.days.find((d) => d.weekday === windowDay && d.open) ?? form.days.find((d) => d.open);
+  const dayHasError = (d: DayForm) => Boolean(errors[`day${d.weekday}`]) || d.windows.some((w) => errors[w.key] || errors[`${w.key}.capacity`]);
 
   return (
-    <form className={styles.form} onSubmit={submit} noValidate>
-      {errorCount > 0 ? (
-        <Alert title={errorCount === 1 ? 'Opravte 1 pole, pak půjde uložit' : `Opravte ${errorCount} ${errorCount < 5 ? 'pole' : 'polí'}, pak půjde uložit`}>
-          Chybná pole jsou zvýrazněná červeně.
-        </Alert>
-      ) : null}
-      {saveError ? (
-        <Alert title="Uložení se nepovedlo">
-          {saveError} Vaše změny zůstaly ve formuláři.
-        </Alert>
-      ) : null}
-
-      <Card title="Otevírací doba a časy vyzvednutí" flush>
-        <ul className={styles.days}>
-          {form.days.map((d) => (
-            <li key={d.weekday} className={styles.day}>
-              <div className={styles.dayHead}>
-                <Toggle checked={d.open} onChange={(open) => setDay(d.weekday, { open, windows: open && d.windows.length === 0 ? [{ key: windowKey(), start: d.from, end: d.to, capacity: '10' }] : d.windows })} label={WEEKDAY_TITLES[d.weekday] ?? ''} />
-                {d.open ? (
-                  <div className={styles.hours}>
-                    <label className={styles.timeLabel}>
-                      <span className="visually-hidden">{WEEKDAY_TITLES[d.weekday]}: otevíráme od</span>
-                      <input type="time" className={styles.time} value={d.from} onChange={(e) => setDay(d.weekday, { from: e.target.value })} aria-invalid={errors[`day${d.weekday}`] ? true : undefined} />
-                    </label>
-                    <span aria-hidden="true">–</span>
-                    <label className={styles.timeLabel}>
-                      <span className="visually-hidden">{WEEKDAY_TITLES[d.weekday]}: zavíráme v</span>
-                      <input type="time" className={styles.time} value={d.to} onChange={(e) => setDay(d.weekday, { to: e.target.value })} aria-invalid={errors[`day${d.weekday}`] ? true : undefined} />
-                    </label>
-                  </div>
-                ) : (
-                  <span className="t-secondary">Zavřeno</span>
-                )}
-              </div>
-              {errors[`day${d.weekday}`] ? <FieldError>{errors[`day${d.weekday}`]}</FieldError> : null}
-              {d.open ? (
-                <div className={styles.windows}>
-                  <span className="t-small t-secondary">Časy vyzvednutí · max. rezervací</span>
-                  {d.windows.map((w) => (
-                    <div key={w.key} className={styles.windowRow}>
-                      <div className={`${styles.window} ${errors[w.key] ? styles.invalid : ''}`}>
-                        <input type="time" className={styles.time} aria-label={`${WEEKDAY_TITLES[d.weekday]}: čas od`} value={w.start} onChange={(e) => setWindow(d.weekday, w.key, { start: e.target.value })} aria-invalid={errors[w.key] ? true : undefined} />
-                        <span aria-hidden="true">–</span>
-                        <input type="time" className={styles.time} aria-label={`${WEEKDAY_TITLES[d.weekday]}: čas do`} value={w.end} onChange={(e) => setWindow(d.weekday, w.key, { end: e.target.value })} aria-invalid={errors[w.key] ? true : undefined} />
-                        <input
-                          className={`${styles.capacity} ${errors[`${w.key}.capacity`] ? styles.invalidInput : ''}`}
-                          inputMode="numeric"
-                          aria-label={`${WEEKDAY_TITLES[d.weekday]} ${w.start}–${w.end}: max. rezervací`}
-                          value={w.capacity}
-                          onChange={(e) => setWindow(d.weekday, w.key, { capacity: e.target.value.replace(/\D/g, '') })}
-                          aria-invalid={errors[`${w.key}.capacity`] ? true : undefined}
-                        />
-                        <Button variant="text" icon="close" aria-label={`Odebrat čas ${w.start}–${w.end}`} onClick={() => setDay(d.weekday, { windows: d.windows.filter((x) => x.key !== w.key) })}>
-                          <span className="visually-hidden">Odebrat</span>
-                        </Button>
-                      </div>
-                      {errors[w.key] ? <FieldError>{errors[w.key]}</FieldError> : null}
-                      {errors[`${w.key}.capacity`] ? <FieldError>{errors[`${w.key}.capacity`]}</FieldError> : null}
-                    </div>
-                  ))}
-                  <Button
-                    variant="text"
-                    icon="add"
-                    onClick={() => {
-                      const last = d.windows[d.windows.length - 1];
-                      const start = last?.end ?? d.from;
-                      setDay(d.weekday, { windows: [...d.windows, { key: windowKey(), start, end: start < d.to ? d.to : start, capacity: last?.capacity ?? '10' }] });
-                    }}
-                  >
-                    Přidat čas
-                  </Button>
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <Card title="Pravidla objednávek">
-        <div className={styles.rules}>
-          <Input label="Objednávky přijímáme do" helper="Předchozího dne. Pak už pečeme podle seznamu." type="time" value={form.rules.cutoffTime} error={errors.cutoffTime} onChange={(e) => setRules({ cutoffTime: e.target.value })} />
-          <Input label="Objednat jde dopředu nejvýš" unit="dní" inputMode="numeric" value={form.rules.daysAhead} error={errors.daysAhead} onChange={(e) => setRules({ daysAhead: e.target.value.replace(/\D/g, '') })} />
-        </div>
-        <div className={styles.selfCancel}>
-          <Toggle checked={form.rules.selfCancelEnabled} onChange={(v) => setRules({ selfCancelEnabled: v })} label="Zákazník může objednávku zrušit sám" />
-          <p className="t-small t-secondary">Přes odkaz v potvrzovacím e-mailu, bez volání do prodejny. Po lhůtě už jen po telefonu.</p>
-          {form.rules.selfCancelEnabled ? (
-            <div className={styles.rules}>
-              <Select
-                label="Zrušit sám může do"
-                value={ruleKey(form.rules.selfCancel)}
-                error={errors.selfCancel}
-                onChange={(e) => setRules({ selfCancel: selfOptions.find((o) => ruleKey(o) === e.target.value) ?? form.rules.selfCancel })}
-                options={selfOptions.map((o) => ({ value: ruleKey(o), label: ruleLabel(o) }))}
-              />
-              <Select
-                label="Velké objednávky zrušit do"
-                helper={`Velká objednávka = od ${largeOrder.minQty} ks nebo ${new Intl.NumberFormat('cs-CZ').format(largeOrder.minTotalCzk)} Kč.`}
-                value={ruleKey(form.rules.largeSelfCancel)}
-                error={errors.largeSelfCancel}
-                onChange={(e) => setRules({ largeSelfCancel: largeOptions.find((o) => ruleKey(o) === e.target.value) ?? form.rules.largeSelfCancel })}
-                options={largeOptions.map((o) => ({ value: ruleKey(o), label: ruleLabel(o) }))}
-              />
-            </div>
-          ) : null}
-          <Alert tone="info" title="Změna platí jen pro nové objednávky">
-            Objednávky, které už máte, si nechají lhůtu, se kterou vznikly.
-          </Alert>
-        </div>
-      </Card>
-
+    <form className={styles.page} onSubmit={submit} noValidate>
+      <PageHeader
+        title="Časy vyzvednutí"
+        lead="Kdy si zákazníci můžou rezervaci vyzvednout a do kdy objednávat."
+        actions={
+          dirty ? undefined : (
+            <Button type="submit" icon="check" disabled>
+              Uložit změny
+            </Button>
+          )
+        }
+      />
       {dirty ? (
         <div className={styles.unsaved} role="region" aria-label="Neuložené změny">
-          <span>
-            <Icon name="info" /> Máte neuložené změny
-          </span>
-          <div className={styles.unsavedActions}>
-            <Button
-              variant="text"
-              className={styles.onInverse}
-              onClick={() => {
-                setForm(initial);
-                setErrors({});
-                setSaveError(null);
-              }}
-              disabled={save.isPending}
-            >
-              Vrátit uložené hodnoty
-            </Button>
-            <Button type="submit" loading={save.isPending}>
-              {saveError ? 'Uložit znovu' : 'Uložit změny'}
-            </Button>
-          </div>
+          <Icon name="info" />
+          <span className={styles.unsavedText}>Máte neuložené změny</span>
+          <Button variant="secondary" onClick={discard} disabled={save.isPending}>
+            Zahodit
+          </Button>
+          <Button type="submit" icon="check" loading={save.isPending}>
+            Uložit změny
+          </Button>
         </div>
       ) : null}
+      {saveError ? <Alert title="Změny se neuložily">{saveError}</Alert> : null}
+
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <Card title={<CardTitle title="Otevírací doba" sub="Ve zavřené dny nejde rezervovat." />} flush>
+            <table className={styles.table}>
+              <caption className="visually-hidden">Otevírací doba</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Den</th>
+                  <th scope="col">Otevřeno</th>
+                  <th scope="col">Od</th>
+                  <th scope="col">Do</th>
+                </tr>
+              </thead>
+              <tbody>
+                {form.days.map((d) => (
+                  <tr key={d.weekday}>
+                    <th scope="row" className={d.open ? undefined : styles.closedDay}>
+                      {WEEKDAY_TITLES[d.weekday]}
+                    </th>
+                    <td>
+                      <Toggle
+                        checked={d.open}
+                        hideLabel
+                        label={`${WEEKDAY_TITLES[d.weekday]}: otevřeno`}
+                        onChange={(open) => setDay(d.weekday, { open, windows: open && d.windows.length === 0 ? [{ key: windowKey(), start: d.from, end: d.to, capacity: '10' }] : d.windows })}
+                      />
+                    </td>
+                    {d.open ? (
+                      <>
+                        <td>
+                          <TimeSelect label={`${WEEKDAY_TITLES[d.weekday]}: od`} value={d.from} invalid={Boolean(errors[`day${d.weekday}`])} onChange={(from) => setDay(d.weekday, { from })} />
+                        </td>
+                        <td>
+                          <TimeSelect label={`${WEEKDAY_TITLES[d.weekday]}: do`} value={d.to} invalid={Boolean(errors[`day${d.weekday}`])} onChange={(to) => setDay(d.weekday, { to })} />
+                          {errors[`day${d.weekday}`] ? <FieldError>{errors[`day${d.weekday}`]}</FieldError> : null}
+                        </td>
+                      </>
+                    ) : (
+                      <td colSpan={2} className="t-muted">
+                        Zavřeno
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <ClosedDays />
+        </div>
+
+        <div className={styles.column}>
+          <Card
+            title={<CardTitle title="Časová okna pro vyzvednutí" sub="Kapacita = kolik rezervací se vejde do jednoho okna." />}
+            actions={
+              shownDay ? (
+                <Button
+                  variant="secondary"
+                  icon="add"
+                  onClick={() => {
+                    const last = shownDay.windows[shownDay.windows.length - 1];
+                    const start = last?.end ?? shownDay.from;
+                    setDay(shownDay.weekday, { windows: [...shownDay.windows, { key: windowKey(), start, end: start < shownDay.to ? shownDay.to : start, capacity: last?.capacity ?? '10' }] });
+                  }}
+                >
+                  Přidat okno
+                </Button>
+              ) : undefined
+            }
+            flush
+          >
+            {shownDay ? (
+              <>
+                <div className={styles.dayPicker} role="group" aria-label="Den">
+                  {form.days
+                    .filter((d) => d.open)
+                    .map((d) => (
+                      <button key={d.weekday} type="button" aria-pressed={d.weekday === shownDay.weekday} className={`${styles.dayChip} ${dayHasError(d) ? styles.dayChipError : ''}`} onClick={() => setWindowDay(d.weekday)} aria-label={`${WEEKDAY_TITLES[d.weekday]}${dayHasError(d) ? ' (chyba)' : ''}`}>
+                        {WEEKDAY_SHORT_TITLES[d.weekday]}
+                        {dayHasError(d) ? <Icon name="error" size={16} /> : null}
+                      </button>
+                    ))}
+                  <Button
+                    variant="text"
+                    className={styles.copy}
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        days: f.days.map((d) => (d.open && d.weekday !== shownDay.weekday ? { ...d, windows: shownDay.windows.map((w) => ({ ...w, key: windowKey(), id: d.windows.find((x) => x.start === w.start && x.end === w.end)?.id })) } : d)),
+                      }))
+                    }
+                  >
+                    Použít pro všechny otevřené dny
+                  </Button>
+                </div>
+                <table className={styles.table}>
+                  <caption className="visually-hidden">Časová okna – {WEEKDAY_TITLES[shownDay.weekday]}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Od</th>
+                      <th scope="col">Do</th>
+                      <th scope="col">Kapacita</th>
+                      <th scope="col">
+                        <span className="visually-hidden">Smazat</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownDay.windows.map((w) => (
+                      <tr key={w.key}>
+                        <td>
+                          <TimeSelect label={`${WEEKDAY_TITLES[shownDay.weekday]}: okno od`} value={w.start} invalid={Boolean(errors[w.key])} onChange={(start) => setWindow(shownDay.weekday, w.key, { start })} />
+                          {errors[w.key] ? <FieldError>{errors[w.key]}</FieldError> : null}
+                        </td>
+                        <td>
+                          <TimeSelect label={`${WEEKDAY_TITLES[shownDay.weekday]}: okno do`} value={w.end} invalid={Boolean(errors[w.key])} onChange={(end) => setWindow(shownDay.weekday, w.key, { end })} />
+                        </td>
+                        <td>
+                          <Input
+                            label={`${WEEKDAY_TITLES[shownDay.weekday]} ${hm(w.start)} – ${hm(w.end)}: kapacita`}
+                            className={styles.capacity}
+                            unit="rezervací"
+                            inputMode="numeric"
+                            value={w.capacity}
+                            error={errors[`${w.key}.capacity`]}
+                            onChange={(e) => setWindow(shownDay.weekday, w.key, { capacity: e.target.value.replace(/\D/g, '') })}
+                          />
+                        </td>
+                        <td className={styles.removeCell}>
+                          <Button variant="text" icon="delete" aria-label={`Smazat okno ${hm(w.start)} – ${hm(w.end)}`} onClick={() => setDay(shownDay.weekday, { windows: shownDay.windows.filter((x) => x.key !== w.key) })}>
+                            <span className="visually-hidden">Smazat</span>
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {errors[`day${shownDay.weekday}`] && shownDay.windows.length === 0 ? <p className={styles.padded}><FieldError>{errors[`day${shownDay.weekday}`]}</FieldError></p> : null}
+              </>
+            ) : (
+              <p className={`${styles.padded} t-muted`}>Všechny dny máte zavřeno. Otevřete aspoň jeden den v Otevírací době.</p>
+            )}
+          </Card>
+
+          <Card title="Pravidla objednávek">
+            <div className={styles.row2}>
+              <Select
+                label="Uzávěrka"
+                helper="Potom se rezervace na další den zavřou."
+                value={form.rules.cutoffTime}
+                error={errors.cutoffTime}
+                onChange={(e) => setRules({ cutoffTime: e.target.value })}
+                options={[...new Set([...CUTOFF_OPTIONS, form.rules.cutoffTime])].sort().map((t) => ({ value: t, label: `${hm(t)} předchozího dne` }))}
+              />
+              <Input label="Rezervace dopředu" unit="dní" inputMode="numeric" value={form.rules.daysAhead} error={errors.daysAhead} onChange={(e) => setRules({ daysAhead: e.target.value.replace(/\D/g, '') })} />
+            </div>
+            <div className={styles.toggleRow}>
+              <Toggle checked={form.rules.selfCancelEnabled} onChange={(v) => setRules({ selfCancelEnabled: v })} label="Zákazník může objednávku zrušit sám" hideLabel />
+              <span className={styles.toggleText}>
+                <span className="t-body-strong">Zákazník může objednávku zrušit sám</span>
+                <span className="t-small t-muted">Na webu odkazem z e-mailu, bez přihlášení. Položky se vrátí do limitu.</span>
+              </span>
+            </div>
+            {form.rules.selfCancelEnabled ? (
+              <fieldset className={styles.fieldset}>
+                <legend className="t-label">Lhůty zrušení zákazníkem</legend>
+                <div className={styles.row2}>
+                  <Select
+                    label="Zrušit sám může do"
+                    helper="Běžné objednávky. Pak jen telefonem."
+                    value={ruleKey(form.rules.selfCancel)}
+                    error={errors.selfCancel}
+                    onChange={(e) => setRules({ selfCancel: selfOptions.find((o) => ruleKey(o) === e.target.value) ?? form.rules.selfCancel })}
+                    options={selfOptions.map((o) => ({ value: ruleKey(o), label: ruleLabel(o) }))}
+                  />
+                  <Select
+                    label="Velké objednávky zrušit do"
+                    helper={`Velká = od ${largeOrder.minQty} ks nebo ${new Intl.NumberFormat('cs-CZ').format(largeOrder.minTotalCzk)} Kč.`}
+                    value={ruleKey(form.rules.largeSelfCancel)}
+                    error={errors.largeSelfCancel}
+                    onChange={(e) => setRules({ largeSelfCancel: largeOptions.find((o) => ruleKey(o) === e.target.value) ?? form.rules.largeSelfCancel })}
+                    options={largeOptions.map((o) => ({ value: ruleKey(o), label: ruleLabel(o) }))}
+                  />
+                </div>
+              </fieldset>
+            ) : null}
+            <p className="t-small t-muted">Změna lhůt platí jen pro nové objednávky. Ty, které už máte, si nechají lhůtu, se kterou vznikly.</p>
+          </Card>
+        </div>
+      </div>
 
       <Dialog
         open={blocker.state === 'blocked'}
@@ -269,20 +381,45 @@ function SettingsForm({ saved }: { saved: PickupSettings }) {
   );
 }
 
-function FieldError({ children }: { children: React.ReactNode }) {
+function CardTitle({ title, sub }: { title: string; sub: string }) {
   return (
-    <p className={styles.error}>
-      <Icon name="error" size={16} />
-      {children}
-    </p>
+    <span className={styles.cardTitle}>
+      {title}
+      <span className="t-small t-muted">{sub}</span>
+    </span>
   );
 }
 
-/** Exceptional closed days (holidays): add with a note, remove with undo. Existing reservations are not cancelled. */
+function TimeSelect({ label, value, onChange, invalid }: { label: string; value: string; onChange: (v: string) => void; invalid?: boolean }) {
+  return (
+    <span className={`${styles.timeWrap} ${invalid ? styles.invalid : ''}`}>
+      <select aria-label={label} aria-invalid={invalid || undefined} value={value} onChange={(e) => onChange(e.target.value)} className={styles.time}>
+        {timeOptions(value).map((t) => (
+          <option key={t} value={t}>
+            {hm(t)}
+          </option>
+        ))}
+      </select>
+      <Icon name="keyboard_arrow_down" className={styles.chevron} />
+    </span>
+  );
+}
+
+function FieldError({ children }: { children: ReactNode }) {
+  return (
+    <span className={styles.error}>
+      <Icon name="error" size={16} />
+      {children}
+    </span>
+  );
+}
+
+/** «Výjimečně zavřeno»: add a day inline (date + reason), remove with undo. Existing reservations are not cancelled. */
 function ClosedDays() {
   const qc = useQueryClient();
   const toast = useToast();
   const list = useQuery({ queryKey: ['settings', 'closed-days'], queryFn: async () => (await api.get<{ closedDays: ClosedDay[] }>('/admin/closed-days')).closedDays });
+  const [adding, setAdding] = useState(false);
   const [date, setDate] = useState('');
   const [note, setNote] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -291,10 +428,7 @@ function ClosedDays() {
     void qc.invalidateQueries({ queryKey: ['settings', 'closed-days'] });
     void qc.invalidateQueries({ queryKey: ['public'] });
   };
-  const add = useMutation({
-    mutationFn: (body: { date: string; note: string | null }) => api.post<{ closedDay: ClosedDay }>('/admin/closed-days', body),
-    onSuccess: refresh,
-  });
+  const add = useMutation({ mutationFn: (body: { date: string; note: string | null }) => api.post<{ closedDay: ClosedDay }>('/admin/closed-days', body), onSuccess: refresh });
   const remove = useMutation({ mutationFn: (d: string) => api.delete<unknown>(`/admin/closed-days/${d}`), onSuccess: refresh });
 
   const submit = () => {
@@ -310,8 +444,9 @@ function ClosedDays() {
         onSuccess: ({ closedDay }) => {
           setDate('');
           setNote('');
-          if ((closedDay.reservations ?? 0) > 0) setWarning(`Na ${longDate(closedDay.date)} už máte ${closedDay.reservations} rezervací. Nezrušily se, dejte zákazníkům vědět.`);
-          toast.show({ message: `${longDate(closedDay.date)}: zavřeno` });
+          setAdding(false);
+          if ((closedDay.reservations ?? 0) > 0) setWarning(`Na ${longDate(closedDay.date)} už je ${closedDay.reservations} rezervací. Nezrušily se – zrušte je nebo přesuňte a dejte zákazníkům vědět.`);
+          toast.show({ message: `${longDate(closedDay.date)}: zavřeno.` });
         },
         onError: (e) => setFields(e instanceof ApiError && e.code === 'validation_failed' ? e.fields : { date: e instanceof ApiError ? e.message : 'Den se nepodařilo přidat.' }),
       },
@@ -319,55 +454,117 @@ function ClosedDays() {
   };
 
   return (
-    <Card title="Výjimečně zavřeno">
-      <p className="t-small t-secondary">Svátky, dovolená. Web na tyto dny nenabídne vyzvednutí.</p>
-      {warning ? <Alert tone="warning" title="Pozor na existující rezervace">{warning}</Alert> : null}
-      {list.isPending ? (
-        <SkeletonRows rows={2} />
-      ) : list.isError ? (
-        <Alert title="Zavřené dny se nepodařilo načíst">
-          <Button variant="text" icon="refresh" onClick={() => void list.refetch()}>
-            Zkusit znovu
-          </Button>
-        </Alert>
-      ) : list.data.length === 0 ? (
-        <p className="t-secondary">Žádné výjimečně zavřené dny.</p>
-      ) : (
-        <ul className={styles.closedList}>
-          {list.data.map((d) => (
-            <li key={d.date}>
-              <span className="t-body-strong">{longDate(d.date)}</span>
-              <span className="t-secondary">{d.note ?? ''}</span>
-              {d.reservations ? <span className={styles.warnText}>{d.reservations} rezervací</span> : <span />}
-              <Button
-                variant="text"
-                icon="close"
-                aria-label={`Zrušit zavřeno ${longDate(d.date)}`}
-                loading={remove.isPending && remove.variables === d.date}
-                onClick={() =>
-                  remove.mutate(d.date, {
-                    onSuccess: () => toast.show({ message: `${longDate(d.date)}: zase otevřeno`, actionLabel: 'Vrátit', onAction: () => add.mutate({ date: d.date, note: d.note }) }),
-                  })
-                }
-              >
-                Odebrat
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {remove.isError ? <Alert title="Den se nepodařilo odebrat">{remove.error.message}</Alert> : null}
-      <div className={styles.addClosed}>
-        <label className={styles.dateField}>
-          <span className="t-label">Den</span>
-          <input type="date" className={`${styles.time} ${fields.date ? styles.invalidInput : ''}`} min={pragueToday()} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={fields.date ? true : undefined} />
-        </label>
-        <Input label="Poznámka (nepovinné)" placeholder="Např. Vánoce" value={note} maxLength={200} error={fields.note} onChange={(e) => setNote(e.target.value)} />
-        <Button variant="secondary" icon="add" onClick={submit} loading={add.isPending} className={styles.addButton}>
-          Přidat zavřený den
+    <Card
+      title="Výjimečně zavřeno"
+      flush
+      actions={
+        <Button variant="secondary" icon="add" onClick={() => setAdding(true)} disabled={adding}>
+          Přidat den
         </Button>
-      </div>
-      {fields.date ? <FieldError>{fields.date}</FieldError> : null}
+      }
+    >
+      {warning ? (
+        <div className={styles.padded}>
+          <Alert tone="warning" title="Pozor na existující rezervace">
+            {warning}
+          </Alert>
+        </div>
+      ) : null}
+      {list.isPending ? (
+        <div className={styles.padded}>
+          <SkeletonRows rows={2} />
+        </div>
+      ) : list.isError ? (
+        <div className={styles.padded}>
+          <Alert title="Zavřené dny se nepodařilo načíst">
+            <Button variant="text" icon="refresh" onClick={() => void list.refetch()}>
+              Zkusit znovu
+            </Button>
+          </Alert>
+        </div>
+      ) : (
+        <table className={styles.table}>
+          <caption className="visually-hidden">Výjimečně zavřené dny</caption>
+          <thead>
+            <tr>
+              <th scope="col">Datum</th>
+              <th scope="col">Důvod</th>
+              <th scope="col">
+                <span className="visually-hidden">Smazat</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.map((d) => (
+              <tr key={d.date}>
+                <td>
+                  {Number(d.date.slice(8))}. {Number(d.date.slice(5, 7))}. {d.date.slice(0, 4)}
+                </td>
+                <td>
+                  {d.note ?? <span className="t-muted">–</span>}
+                  {d.reservations ? <span className={styles.warnText}> · {d.reservations} rezervací</span> : null}
+                </td>
+                <td className={styles.removeCell}>
+                  <Button
+                    variant="text"
+                    icon="delete"
+                    aria-label={`Smazat zavřený den ${longDate(d.date)}`}
+                    loading={remove.isPending && remove.variables === d.date}
+                    onClick={() =>
+                      remove.mutate(d.date, {
+                        onSuccess: () => toast.show({ message: `${longDate(d.date)}: zase otevřeno.`, actionLabel: 'Vrátit', onAction: () => add.mutate({ date: d.date, note: d.note }) }),
+                      })
+                    }
+                  >
+                    <span className="visually-hidden">Smazat</span>
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {adding ? (
+              <tr className={styles.newRow}>
+                <td>
+                  <input type="date" aria-label="Datum" className={`${styles.dateInput} ${fields.date ? styles.invalidInput : ''}`} min={pragueToday()} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={fields.date ? true : undefined} />
+                  {fields.date ? <FieldError>{fields.date}</FieldError> : null}
+                </td>
+                <td>
+                  <span className={styles.newReason}>
+                    <Input label="Důvod" className={styles.reasonInput} placeholder="Například Dovolená" value={note} maxLength={200} error={fields.note} onChange={(e) => setNote(e.target.value)} />
+                    <Button variant="secondary" onClick={submit} loading={add.isPending}>
+                      Přidat
+                    </Button>
+                  </span>
+                </td>
+                <td className={styles.removeCell}>
+                  <Button
+                    variant="text"
+                    icon="close"
+                    aria-label="Zrušit přidání"
+                    onClick={() => {
+                      setAdding(false);
+                      setFields({});
+                    }}
+                  >
+                    <span className="visually-hidden">Zrušit</span>
+                  </Button>
+                </td>
+              </tr>
+            ) : null}
+            {list.data.length === 0 && !adding ? (
+              <tr>
+                <td colSpan={3} className="t-muted">
+                  Žádné výjimečně zavřené dny.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      )}
+      {remove.isError ? (
+        <div className={styles.padded}>
+          <Alert title="Den se nepodařilo smazat">{remove.error.message}</Alert>
+        </div>
+      ) : null}
     </Card>
   );
 }

@@ -7,3 +7,7 @@
 .header { padding: 20px 24px 0; }
 .body { padding: 16px 24px 24px; flex: 1; overflow: auto; }
 .footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 24px; background: var(--bg-page); border-top: 1px solid var(--border-default); }
+.panelHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 69px; padding: 16px 24px; border-bottom: 1px solid var(--border-default); }
+.panel .body { padding: 20px 24px; }
+.close { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.close:hover { background: var(--bg-subtle); }

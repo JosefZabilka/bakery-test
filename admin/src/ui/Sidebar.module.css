@@ -1,6 +1,8 @@
-.sidebar { display: flex; flex-direction: column; gap: 16px; width: 240px; min-height: 100vh; padding: 16px; background: var(--bg-surface); border-right: 1px solid var(--border-default); }
-.brand { display: flex; align-items: center; gap: 10px; height: 32px; }
+.sidebar { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; flex: none; width: 240px; height: 100vh; padding: 16px 12px; background: var(--bg-surface); border-right: 1px solid var(--border-default); overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; }
+.brandText { display: flex; flex-direction: column; }
+.action { margin-bottom: 12px; }
 .action > * { width: 100%; }
-.nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-.footer { border-top: 1px solid var(--border-default); padding-top: 12px; }
+.nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.footer { border-top: 1px solid var(--border-default); padding: 12px 8px 0; }
 @media print { .sidebar { display: none; } }

@@ -29,6 +29,8 @@ import mail from '@material-symbols/svg-400/outlined/mail.svg?raw';
 import remove from '@material-symbols/svg-400/outlined/remove.svg?raw';
 import visibility_off from '@material-symbols/svg-400/outlined/visibility_off.svg?raw';
 import event_busy from '@material-symbols/svg-400/outlined/event_busy.svg?raw';
+import storefront from '@material-symbols/svg-400/outlined/storefront.svg?raw';
+import cloud_off from '@material-symbols/svg-400/outlined/cloud_off.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -63,6 +65,8 @@ export const icons = {
   remove: pathOf(remove),
   visibility_off: pathOf(visibility_off),
   event_busy: pathOf(event_busy),
+  storefront: pathOf(storefront),
+  cloud_off: pathOf(cloud_off),
 } as const;
 
 export type IconName = keyof typeof icons;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Icon } from './Icon';
 import styles from './Dialog.module.css';
 
 type Props = {
@@ -35,10 +36,15 @@ export function Dialog({ open, onClose, title, children, footer, variant = 'dial
     >
       {open ? (
         <div className={styles.inner}>
-          <header className={styles.header}>
+          <header className={`${styles.header} ${variant === 'panel' ? styles.panelHeader : ''}`}>
             <h2 id="dialog-title" className="t-section-title">
               {title}
             </h2>
+            {variant === 'panel' ? (
+              <button type="button" className={styles.close} onClick={onClose} aria-label="Zavřít">
+                <Icon name="close" />
+              </button>
+            ) : null}
           </header>
           <div className={styles.body}>{children}</div>
           {footer ? <footer className={styles.footer}>{footer}</footer> : null}
