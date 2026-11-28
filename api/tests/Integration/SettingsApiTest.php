@@ -58,7 +58,7 @@ final class SettingsApiTest extends AdminPhase4TestCase
         self::assertSame("První řádek.\nDruhý řádek.", $v['cancel_terms_text']);
         self::assertSame('2026-11-27T10:00:00+00:00', $saved['savedAt']);
 
-        $audit = Database::run($this->pdo, "SELECT entity_id, before_json, after_json FROM audit_log WHERE action = 'settings.save'")->fetch(\PDO::FETCH_ASSOC);
+        $audit = Database::all($this->pdo, "SELECT entity_id, before_json, after_json FROM audit_log WHERE action = 'settings.save'")[0];
         self::assertSame('bakery', $audit['entity_id']);
         $after = json_decode((string) $audit['after_json'], true);
         self::assertArrayNotHasKey('shop_name', $after, 'unchanged after trimming');

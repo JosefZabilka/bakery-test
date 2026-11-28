@@ -78,7 +78,7 @@ final class SiteKeysCorsTest extends AdminPhase4TestCase
         self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame(self::PARTNER, $response->getHeaderLine('Access-Control-Allow-Origin'));
 
-        $traffic = Database::run($this->pdo, 'SELECT * FROM web_traffic')->fetch(\PDO::FETCH_ASSOC);
+        $traffic = Database::all($this->pdo, 'SELECT * FROM web_traffic')[0];
         self::assertSame(['2026-11-27', self::PARTNER, 1, 0, 1], [$traffic['day'], $traffic['origin'], (int) $traffic['accepted'], (int) $traffic['rejected'], (int) $traffic['reservations']]);
         self::assertSame(self::PARTNER, Database::run($this->pdo, 'SELECT last_origin FROM site_keys')->fetchColumn());
 
