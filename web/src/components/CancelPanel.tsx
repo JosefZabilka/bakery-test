@@ -26,19 +26,27 @@ type Props = {
   onCancel: () => void;
   /** Where «Objednat znovu» leads (phase 1: the offer). */
   orderAgainHref?: string;
+  /** Profile (phase 3): «Objednat znovu» puts the items into the cart instead of linking. */
+  onOrderAgain?: () => void;
+  orderAgainBusy?: boolean;
 };
 
 /**
  * Zrušení objednávky – panel 101:11090, the one cancel component for the guest page now and the
  * profile in phase 3. States: Lze zrušit · Zrušeno · Po lhůtě · Už zrušená · Vyzvednutá · Chyba.
  */
-export function CancelPanel({ reservation: r, state, phone, phoneHref, email, onCancel, orderAgainHref = '/nabidka' }: Props) {
+export function CancelPanel({ reservation: r, state, phone, phoneHref, email, onCancel, orderAgainHref = '/nabidka', onOrderAgain, orderAgainBusy = false }: Props) {
   const call = (variant: 'secondary' | 'ghost') => (
     <a href={phoneHref} className={`${styles.btn} ${styles[variant]}`}>
       <Icon name="call" size={20} /> Zavolat {phone}
     </a>
   );
-  const again = (variant: 'primary' | 'secondary') => (
+  const again = (variant: 'primary' | 'secondary') =>
+    onOrderAgain ? (
+      <Button variant={variant} icon="refresh" fullWidth loading={orderAgainBusy} onClick={onOrderAgain}>
+        Objednat znovu
+      </Button>
+    ) : (
     <Link to={orderAgainHref} className={`${styles.btn} ${styles[variant]}`}>
       <Icon name="refresh" size={20} /> Objednat znovu
     </Link>

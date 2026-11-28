@@ -22,10 +22,12 @@ type Props = {
   menu: ReactNode;
   /** Search: icon (mobile) / field with dropdown (desktop), before the cart. */
   search?: ReactNode;
+  /** Account button (phase 3): mobile after the menu button, desktop between search and cart. */
+  account?: { href: string; label: string; current?: boolean };
 };
 
 /** Web · Header mobile 16:308 / desktop 16:259 with announcement bar, plus the W-M56 menu. */
-export function Header({ links, cartCount, cartHref, announcement, announcementShort, menuAnnouncement, cta, menu, search }: Props) {
+export function Header({ links, cartCount, cartHref, announcement, announcementShort, menuAnnouncement, cta, menu, search, account }: Props) {
   const [open, setOpen] = useState(false);
   const { pathname, hash } = useLocation();
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -100,8 +102,8 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
           >
             <Icon name={open ? 'close' : 'menu'} size={24} />
           </button>
-          {/* Keeps the logo centred against the search + cart pair (no account button before phase 3). */}
-          {search ? <span className={styles.spacer} aria-hidden="true" /> : null}
+          {/* Keeps the logo centred against the search + cart pair. */}
+          {account ? <AccountLink {...account} /> : search ? <span className={styles.spacer} aria-hidden="true" /> : null}
         </div>
         <Link to="/" className={styles.logo}>
           <Logo />
@@ -125,6 +127,7 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
         </nav>
         <div className={styles.right}>
           {search}
+          {account ? <AccountLink {...account} desktop /> : null}
           <Link to={cartHref} className={styles.iconBtn} aria-label={cartCount > 0 ? `Košík, ${formatPieces(cartCount)}` : 'Košík, prázdný'}>
             <Icon name="cart" size={24} />
             {cartCount > 0 ? (
@@ -148,5 +151,14 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
         </div>
       ) : null}
     </header>
+  );
+}
+
+/** Icon/person 48×48; same look signed in and out (Figma has no signed-in variant), only target and label differ. */
+function AccountLink({ href, label, current, desktop = false }: { href: string; label: string; current?: boolean; desktop?: boolean }) {
+  return (
+    <Link to={href} className={`${styles.iconBtn} ${desktop ? styles.accountDesktop : ''}`} aria-label={label} aria-current={current ? 'page' : undefined}>
+      <Icon name="person" size={24} />
+    </Link>
   );
 }

@@ -91,6 +91,17 @@ export const cart = {
   clear(): void {
     set({ ...EMPTY, date: state.date });
   },
+  /** «Objednat znovu»: a new cart for that day with the lines the server said fit (ends an open edit). */
+  replace(date: string, lines: CartLine[]): void {
+    if (state.editing) {
+      try {
+        localStorage.removeItem(STASH);
+      } catch {
+        // nothing kept
+      }
+    }
+    set({ date, windowId: null, lines });
+  },
   /** Open an order for editing: its lines, day and window go into the cart; the old cart waits aside. */
   startEdit(editing: CartEditing, date: string, windowId: number | null, lines: CartLine[]): void {
     try {

@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
+import { useMe } from '../account/api';
+import { loginPath } from '../account/returnTo';
 import { useDays, useSettings } from '../api/queries';
 import { cartPieces, useCart } from '../cart/cart';
 import { announcement } from '../lib/announcement';
@@ -18,11 +20,21 @@ const CATEGORIES = [
   { slug: 'vanocka', label: 'Vánočka' },
 ];
 
+function isAuthPage(pathname: string): boolean {
+  return ['/prihlaseni', '/registrace', '/zapomenute-heslo', '/ucet/overeni-emailu', '/ucet/nove-heslo'].includes(pathname);
+}
+
 export function SiteLayout() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, search } = useLocation();
   const settings = useSettings();
   const days = useDays();
   const cart = useCart();
+  const me = useMe();
+  // Signed out (or not known yet, e.g. prerendered HTML): login, back to this page afterwards.
+  const onAccount = pathname === '/ucet' || pathname.startsWith('/ucet/objednavky');
+  const account = me.data
+    ? { href: '/ucet', label: 'Můj účet', current: onAccount }
+    : { href: isAuthPage(pathname) ? pathname + search : loginPath(pathname === '/' ? undefined : pathname + search), label: 'Přihlásit se' };
 
   // A new page starts at the top; «/#kde», «/#velke», «/#co» scroll to their section.
   useEffect(() => {
@@ -49,6 +61,7 @@ export function SiteLayout() {
           { href: '/#kde', label: 'Kontakt' },
         ]}
         search={<HeaderSearch />}
+        account={account}
         cartCount={cartPieces(cart)}
         cartHref="/kosik"
         announcement={bar?.long}
@@ -92,6 +105,12 @@ export function SiteLayout() {
                 </Link>
               </li>
               <li>
+                <Link to={account.href} className={styles.menuMain}>
+                  {me.data ? 'Můj profil' : 'Přihlásit se'}
+                  <Icon name="chevron_right" size={24} />
+                </Link>
+              </li>
+              <li>
                 <Link to="/#kde" className={styles.menuMain}>
                   Kontakt
                   <Icon name="chevron_right" size={24} />
@@ -118,8 +137,8 @@ export function SiteLayout() {
       <main id="obsah" tabIndex={-1} className={styles.main}>
         <Outlet />
       </main>
-      {/* No footer on the mobile checkout steps (W-M07–W-M15). */}
-      <div className={['/kosik', '/vyzvednuti', '/kontakt'].includes(pathname) ? styles.desktopOnly : undefined}>
+      {/* No footer on the mobile checkout steps (W-M07–W-M15) nor on the auth pages (Auth v5). */}
+      <div className={['/kosik', '/vyzvednuti', '/kontakt'].includes(pathname) ? styles.desktopOnly : isAuthPage(pathname) ? styles.hidden : undefined}>
       <Footer
         address={shop?.address ?? ''}
         phone={shop?.phone ?? ''}

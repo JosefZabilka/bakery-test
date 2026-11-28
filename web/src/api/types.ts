@@ -212,6 +212,8 @@ export type MyReservation = Reservation & {
 export type MyReservationsResponse = {
   reservations: MyReservation[];
   paging: { page: number; perPage: number; total: number; hasMore: boolean } | null;
+  /** productId → small photo (empty list when none). */
+  photos: Record<string, string> | [];
 };
 
 export type ReorderResponse = CartValidateResponse & { fromNumber: number };

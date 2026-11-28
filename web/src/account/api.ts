@@ -86,7 +86,7 @@ export function useMyReservation(number: string, enabled: boolean) {
 }
 
 export function useFavourites(enabled: boolean) {
-  return useQuery({ queryKey: ['my', 'favourites'], queryFn: () => api.get<FavouritesResponse>('/me/favourites?limit=2'), enabled, staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: ['my', 'favourites'], queryFn: () => api.get<FavouritesResponse>('/me/favourites?limit=4'), enabled, staleTime: 5 * 60_000 });
 }
 
 export function cancelMine(number: number) {

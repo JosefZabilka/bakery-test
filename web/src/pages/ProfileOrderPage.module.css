@@ -1,0 +1,29 @@
+/* P-M01–P-M04 / P-D01–P-D04: guest page blocks + back link + profile side menu (desktop). */
+.page { display: flex; flex-direction: column; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 16px var(--page-margin) 40px; }
+.main { display: flex; flex-direction: column; gap: 24px; flex: 1; min-width: 0; }
+.back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: 44px; color: var(--accent-crust); font: 600 14px/20px var(--font-sans); text-decoration: none; }
+.back:hover, .back:focus-visible { text-decoration: underline; }
+.heading { display: flex; flex-direction: column; gap: 8px; }
+.titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.h1 { margin: 0; font: 600 32px/35px var(--font-serif); color: var(--text-ink); }
+.small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.lead { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
+.columns { display: flex; flex-direction: column; gap: 24px; }
+.left, .right { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.message { display: flex; flex-direction: column; gap: 16px; max-width: 560px; }
+.toastArea { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: center; }
+.skeleton { display: flex; flex-direction: column; gap: 16px; }
+.skelTitle, .skelLine, .skelBlock { display: block; border-radius: var(--radius); background: var(--bg-sunken); animation: pulse 1.4s ease-in-out infinite; }
+.skelTitle { width: 60%; height: 35px; }
+.skelLine { width: 40%; height: 21px; }
+.skelBlock { height: 240px; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .skelTitle, .skelLine, .skelBlock { animation: none; } }
+@media (min-width: 1024px) {
+  .page { flex-direction: row; gap: 64px; padding: 48px var(--page-margin) 96px; }
+  .main { gap: 32px; }
+  .h1 { font: 600 40px/44px var(--font-serif); }
+  .columns { display: grid; grid-template-columns: minmax(0, 576px) 352px; gap: 48px; align-items: start; }
+  .left { gap: 32px; }
+  .toastArea { left: auto; right: 24px; bottom: 24px; }
+}
