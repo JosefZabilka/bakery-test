@@ -1,0 +1,12 @@
+.alert { display: flex; gap: 12px; padding: 12px 16px; border-radius: 8px; border: 1px solid; }
+.text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.title { font: 500 14px/20px var(--font-sans); }
+.message { font: 400 14px/20px var(--font-sans); color: var(--text-primary); }
+.danger { background: var(--danger-bg); border-color: var(--danger-fg); }
+.danger .icon, .danger .title { color: var(--danger-fg); }
+.warning { background: var(--warning-bg); border-color: var(--warning-fg); }
+.warning .icon, .warning .title { color: var(--warning-fg); }
+.info { background: var(--info-bg); border-color: var(--info-fg); }
+.info .icon, .info .title { color: var(--info-fg); }
+.success { background: var(--success-bg); border-color: var(--success-fg); }
+.success .icon, .success .title { color: var(--success-fg); }

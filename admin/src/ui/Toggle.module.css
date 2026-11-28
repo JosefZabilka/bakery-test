@@ -1,0 +1,8 @@
+.row { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--text-primary); font: 400 14px/20px var(--font-sans); cursor: pointer; }
+.track { position: relative; width: 40px; height: 24px; border-radius: 12px; background: var(--bg-muted); transition: background-color 150ms; }
+.knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); transition: transform 150ms; }
+.row[aria-checked='true'] .track { background: var(--accent-default); }
+.row[aria-checked='true'] .knob { transform: translateX(16px); }
+.row:disabled { opacity: 0.5; cursor: not-allowed; }
+.row:focus-visible { box-shadow: none; }
+.row:focus-visible .track { box-shadow: var(--ring); }

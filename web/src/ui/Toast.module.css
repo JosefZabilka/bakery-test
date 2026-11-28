@@ -1,0 +1,19 @@
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--bg-rye);
+  color: var(--text-on-dark);
+}
+.message { flex: 1; font: 400 14px/21px var(--font-sans); }
+.action {
+  margin: -12px -8px;
+  padding: 12px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-wheat);
+  font: 600 14px/21px var(--font-sans);
+  cursor: pointer;
+}

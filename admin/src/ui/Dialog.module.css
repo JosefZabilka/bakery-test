@@ -1,0 +1,9 @@
+.dialog { padding: 0; border: 0; background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-xl); }
+.dialog::backdrop { background: color-mix(in srgb, var(--overlay-scrim) 40%, transparent); }
+.dialog.panel::backdrop { background: color-mix(in srgb, var(--overlay-scrim) 30%, transparent); }
+.dialog { width: min(480px, calc(100vw - 32px)); border-radius: 12px; }
+.panel { width: min(480px, 100vw); height: 100vh; max-height: none; margin: 0 0 0 auto; border-radius: 0; }
+.inner { display: flex; flex-direction: column; height: 100%; }
+.header { padding: 20px 24px 0; }
+.body { padding: 16px 24px 24px; flex: 1; overflow: auto; }
+.footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 24px; background: var(--bg-page); border-top: 1px solid var(--border-default); }

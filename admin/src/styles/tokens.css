@@ -1,0 +1,121 @@
+/*
+ * Admin color (Figma c9z2hwtSSV5xOypMwK7TLz, "Admin – design system" 0:1), Light + Dark.
+ * Stock Tailwind gray + blue values. Dark follows the OS unless <html class="light|dark">.
+ * src/styles/tokens.test.ts keeps the light and dark blocks in sync.
+ */
+:root {
+  color-scheme: light;
+  --bg-page: #f9fafb;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f4f6;
+  --bg-muted: #e5e7eb;
+  --bg-inverse: #111827;
+  --border-default: #e5e7eb;
+  --border-strong: #d1d5db;
+  --border-input: #6b7280;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --text-inverse: #ffffff;
+  --text-disabled: #9ca3af;
+  --accent-default: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-subtle: #eff6ff;
+  --accent-text: #1d4ed8;
+  --accent-on: #ffffff;
+  --success-bg: #f0fdf4;
+  --success-fg: #15803d;
+  --success-solid: #16a34a;
+  --warning-bg: #fffbeb;
+  --warning-fg: #b45309;
+  --danger-bg: #fef2f2;
+  --danger-fg: #b91c1c;
+  --danger-solid: #dc2626;
+  --info-bg: #eff6ff;
+  --info-fg: #1d4ed8;
+  --focus-ring: #3b82f6;
+  --overlay-scrim: #111827;
+  /* Logo mark (Web color accent/crust + on-primary) */
+  --logo-stamp: #8c4a22;
+  --logo-leaf: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --bg-page: #030712;
+    --bg-surface: #111827;
+    --bg-subtle: #1f2937;
+    --bg-muted: #374151;
+    --bg-inverse: #f9fafb;
+    --border-default: #1f2937;
+    --border-strong: #374151;
+    --border-input: #6b7280;
+    --text-primary: #f9fafb;
+    --text-secondary: #9ca3af;
+    --text-muted: #9ca3af;
+    --text-inverse: #111827;
+    --text-disabled: #4b5563;
+    --accent-default: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-subtle: #172554;
+    --accent-text: #93c5fd;
+    --accent-on: #030712;
+    --success-bg: #052e16;
+    --success-fg: #4ade80;
+    --success-solid: #22c55e;
+    --warning-bg: #451a03;
+    --warning-fg: #fbbf24;
+    --danger-bg: #450a0a;
+    --danger-fg: #f87171;
+    --danger-solid: #ef4444;
+    --info-bg: #172554;
+    --info-fg: #93c5fd;
+    --focus-ring: #60a5fa;
+    --overlay-scrim: #000000;
+    --logo-stamp: #d98c5a;
+    --logo-leaf: #1b1511;
+  }
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg-page: #030712;
+  --bg-surface: #111827;
+  --bg-subtle: #1f2937;
+  --bg-muted: #374151;
+  --bg-inverse: #f9fafb;
+  --border-default: #1f2937;
+  --border-strong: #374151;
+  --border-input: #6b7280;
+  --text-primary: #f9fafb;
+  --text-secondary: #9ca3af;
+  --text-muted: #9ca3af;
+  --text-inverse: #111827;
+  --text-disabled: #4b5563;
+  --accent-default: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-subtle: #172554;
+  --accent-text: #93c5fd;
+  --accent-on: #030712;
+  --success-bg: #052e16;
+  --success-fg: #4ade80;
+  --success-solid: #22c55e;
+  --warning-bg: #451a03;
+  --warning-fg: #fbbf24;
+  --danger-bg: #450a0a;
+  --danger-fg: #f87171;
+  --danger-solid: #ef4444;
+  --info-bg: #172554;
+  --info-fg: #93c5fd;
+  --focus-ring: #60a5fa;
+  --overlay-scrim: #000000;
+  --logo-stamp: #d98c5a;
+  --logo-leaf: #1b1511;
+}
+
+:root {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}

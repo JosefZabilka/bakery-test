@@ -1,3 +1,112 @@
 # Pekárna U Lípy
 
-Monorepo: api/ (PHP), web/ (React), admin/ (React).
+Reservations for a small bakery: customers reserve bread and pastries for pickup on the website,
+staff see the reservations and the bake list in the admin. Development plan: `outputs/t943/phases.md`
+(den project "Testovací projekt pekárny"). This repository holds **Phase 0 – foundations**.
+
+| Folder | What | Stack |
+|---|---|---|
+| `api/` | REST JSON API `/api/v1/…`, mail worker | PHP 8.3+, Slim 4, Phinx, PHPMailer, PHPUnit, PHPStan, php-cs-fixer |
+| `web/` | Customer website (Czech) | React 19, Vite, TypeScript, CSS modules |
+| `admin/` | Staff admin at `/admin` (Czech) | React 19, Vite, TypeScript, React Router, TanStack Query |
+
+## Run it locally
+
+Prerequisites: PHP 8.3+ with `pdo_mysql` and Argon2 (Homebrew PHP has both), Composer (`brew install composer`),
+Node 22, Docker (for MariaDB and Mailpit only).
+
+```bash
+make install                    # composer install + npm ci
+cp api/.env.example api/.env    # local settings; set OWNER_PASSWORD or the seed prints a random one
+make db                         # terminal 1: MariaDB 11.4 on 127.0.0.1:3316 (+ test DB bakery_test)
+make mailpit                    # terminal 2: SMTP 127.0.0.1:1025, inbox http://localhost:8025
+make migrate seed               # schema + roles, settings, owner account, mock catalogue
+make api                        # terminal 3: http://localhost:8180/api/v1/health
+make worker                     # terminal 4: sends the e-mail outbox every 10 s
+make web                        # terminal 5: http://localhost:5180 (design kit for now)
+make admin                      # terminal 6: http://localhost:5181/admin
+```
+
+In the den the same six commands are services of the `monorepo` subproject (`db`, `mailpit`, `api`,
+`mail-worker`, `web`, `admin`); start them with `start_services`.
+
+The Vite dev servers proxy `/api` to the PHP server, so the session cookie stays first-party.
+Sign in at http://localhost:5181/admin with `OWNER_EMAIL` / `OWNER_PASSWORD` from `api/.env`.
+"Zapomenuté heslo" sends the reset e-mail to Mailpit (http://localhost:8025); the link opens
+`/admin/nove-heslo`.
+
+## Checks
+
+```bash
+make check          # = scripts/ci.sh: php-cs-fixer, PHPStan (level 8), PHPUnit, composer audit,
+                    #   ESLint (+ jsx-a11y), tsc, Vitest, Vite build, npm audit
+```
+
+PHPUnit integration tests run against `bakery_test` (created by the DB container, migrated by the
+script). GitHub Actions runs the same in `.github/workflows/ci.yml`.
+
+## Phase 0 contents
+
+- **DB** (`api/db/migrations`): `staff_users`, `roles`, `role_permissions`, `staff_sessions`, `login_attempts`,
+  `password_resets`, `email_outbox`, `email_log`, `settings`, `audit_log`, `migrations` (Phinx), plus
+  `product_categories`, `products`, `product_baking_days`, `opening_hours`, `pickup_windows`, `closed_days`
+  for the mock seed. Phase 1 adds reservations on top.
+- **Seed** (`api/db/seeds`, idempotent): 5 roles with the permission map (`api/src/Auth/Permissions.php`),
+  shop settings, the owner account, 14 mock products in 4 categories, opening hours and pickup windows.
+- **API**: `GET /api/v1/health`, `GET /api/v1/csrf`, `POST /api/v1/admin/auth/login`, `POST …/logout`,
+  `GET …/me`, `POST …/forgot-password`, `POST …/reset-password`. Errors are JSON
+  `{"error": {"code", "message", "fields"?}}` with Czech messages.
+- **Staff auth**: Argon2id hashes; server-side sessions (cookie `bakery_staff`, HttpOnly, SameSite=Lax,
+  Secure behind HTTPS, only the token hash is stored); "Zůstat přihlášen 30 dní" = 30-day session,
+  otherwise 12 h sliding; 5 failed logins within 10 min lock the e-mail for 10 min (same answer for unknown
+  e-mails, dummy hash against timing); 30 failures per IP in 10 min throttle the IP. CSRF: double-submit
+  token (`bakery_csrf` cookie + `X-CSRF-Token` header) bound to the session, plus an `Origin` allow-list.
+  Reset links: 30 min, single use, only the newest works, max 3 per hour; a reset signs out every device
+  and signs in the current one. Every admin route checks a permission (`RequirePermission`).
+- **Audit log**: `audit_log` records staff logins, logouts, reset requests and resets (who, when, before/after);
+  `Bakery\Audit\AuditLog` is the service phase 1 uses for reservations, products and settings.
+- **E-mail**: every e-mail goes into `email_outbox` in the transaction of the change; `api/bin/mail-worker.php`
+  sends it with PHPMailer (5 attempts, back-off 1/5/15/60 min, `email_log` per attempt, `SKIP LOCKED` for
+  parallel workers). The v6 layout (`api/src/Mail/EmailLayout.php`): 600 px tables, inline CSS, preheader,
+  bulletproof button with VML, dark-mode media query, plain-text part.
+- **Design tokens**: `web/src/styles/tokens.css` (Web color) and `admin/src/styles/tokens.css` (Admin color),
+  light + dark (`prefers-color-scheme`, or force with `<html class="light|dark">`).
+- **UI kits** from Figma c9z2hwtSSV5xOypMwK7TLz (specs `outputs/t957`): web Button, Input, Password input,
+  Badge, Chip, Stepper, Alert, Toast, Product card, Line item, Time slot, Day tab, Cart bar, Header, Footer,
+  Logo/Mark, favicon, apple-touch-icon (preview at `/`); admin Button, Badge, Checkbox, Toggle, Radio, Input,
+  Alert, Nav item + Sidebar, Tabs, Toast, Dialog, Side panel, Table, Skeleton (preview at `/admin/kit`) and
+  the login screens A01, U08, A02 + reset page.
+
+## Defaults for the plan's open questions
+
+Answers we assumed until the owner decides (from `outputs/t944/context.md`):
+
+| # | Question | Default used |
+|---|---|---|
+| Q1 | Hosting | Local only. PHP built-in server + MariaDB 11.4 (Docker only for DB and Mailpit). Mail worker = loop script locally, cron every minute on hosting (`php bin/mail-worker.php`). No staging deploy script yet: there is no staging target. |
+| Q2 | PHP framework | Slim 4 + PHPMailer. |
+| Q3 | Opening days | Út–Pá 7–18, So 7–12 (website version); admin can change them in phase 1. Seeded windows: Út–Pá 7–9, 9–11, 11–13, 13–15, 15–18; So 7–9, 9–11, 11–12. |
+| Q5 | Real data | Mock: 14 products in Chléb / Pečivo / Sladké / Vánočka, address "Lipová 12", phone +420 601 234 567, sender objednavky@pekarnaulipy.cz, cutoff 18:00 the day before, 7 days ahead. |
+| Q6 | Guest cancel link | Guests cancel by phone; no guest link in phase 1; E02/E07 show the phone instead of links. |
+| Q10 | Undesigned pages | Built from existing components (week view = list grouped by day). |
+| Q13 | Legal texts | Placeholder text, clearly marked (phase 1). |
+| Q14 | System e-mails | v6 layout with short copy (staff password reset is the first one). |
+| Q17 | "Nevyzvednutá" | Not in phase 1. |
+| Q20 | SMTP account | PHPMailer → Mailpit (127.0.0.1:1025) only. Real SMTP = set `MAIL_*` in `.env` after the decision. |
+| Q21 | Photos | Pixabay stand-ins from `outputs/t922/photos` (seed paths `mock/<name>.jpg`), placeholders otherwise. |
+| – | Third parties | All faked: no SMS, no one-time codes, no payments, no maps. |
+
+Other choices made in Phase 0:
+
+- Timestamps (`*_at`) are stored in UTC; business dates and times (pickup day, cutoff) are Europe/Prague and
+  computed in PHP only. The API's `time` fields are returned with the Prague offset.
+- Admin reset link validity 30 min (admin copy on A02 says 30; the customer reset in phase 3 says 60).
+- Password rule: at least 8 characters with a letter and a digit (WA-D13 copy).
+- "Přihlásit PINem" (tablet) is hidden until the workshop app (phase 5).
+- Admin login lockout message and the "Poslat znovu" toast are not designed; copy from Bragi's proposal.
+
+## Conventions
+
+Code and comments in English, UI copy in Czech. Czech formats: `89 Kč` (NBSP before Kč), 24 h time,
+"so 28. 11.", kus/kusy/kusů via `Intl.PluralRules('cs')` (`web/src/lib/format.ts`). No secrets in the
+repository: `.env` files are gitignored; `api/.env.example` lists every setting.

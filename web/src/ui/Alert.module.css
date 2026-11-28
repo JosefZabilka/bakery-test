@@ -1,0 +1,8 @@
+.alert { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--radius); color: var(--text-ink); }
+.text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.title { margin: 0; font: 600 14px/21px var(--font-sans); }
+.message { font: 400 14px/21px var(--font-sans); }
+.info { background: var(--accent-crust-subtle); }
+.warning { background: var(--status-wheat-bg); }
+.error { background: var(--status-warn-bg); color: var(--status-warn); }
+.success { background: var(--status-ok-bg); color: var(--status-ok); }
