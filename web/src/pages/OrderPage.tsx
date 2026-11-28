@@ -12,6 +12,8 @@ import { CancelDialog } from '../components/CancelDialog';
 import { CancelPanel, panelState } from '../components/CancelPanel';
 import { CancelTerms } from '../components/CancelTerms';
 import { OrderFacts, OrderItems } from '../components/OrderBlocks';
+import { DeliveryStatus } from '../delivery/DeliveryStatus';
+import { isDelivery } from '../delivery/model';
 import { formatMomentAt } from '../lib/format';
 import { usePageMeta } from '../lib/usePageMeta';
 import { useNoReferrer } from '../lib/usePrivatePage';
@@ -121,7 +123,8 @@ function OrderDetail({ reservation: r, shop, token, number, openCancel }: { rese
           <h1 className={styles.h1}>Objednávka č. {r.number}</h1>
           <Badge type={status.type}>{status.label}</Badge>
         </div>
-        <p className={styles.small}>{`Vyzvednutí na jméno ${r.customer.name} · odesláno ${formatMomentAt(r.createdAt)}`}</p>
+        <p className={styles.small}>{`${isDelivery(r) ? 'Doručení' : 'Vyzvednutí'} na jméno ${r.customer.name} · odesláno ${formatMomentAt(r.createdAt)}`}</p>
+        <DeliveryStatus reservation={r} className={styles.small} />
       </div>
       <div className={styles.columns}>
         <div className={styles.left}>

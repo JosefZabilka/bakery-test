@@ -58,11 +58,9 @@ function Choice({ value, title, subtitle, checked, disabled = false, onSelect }:
         }}
       />
       <span className={styles.choiceRadio} aria-hidden="true" />
-      <span className={styles.optionText}>
-        <span className={styles.strong}>{title}</span>
-        <span id={descId} className={styles.small}>
-          {subtitle}
-        </span>
+      <span className={styles.strong}>{title}</span>
+      <span id={descId} className={styles.small}>
+        {subtitle}
       </span>
     </label>
   );

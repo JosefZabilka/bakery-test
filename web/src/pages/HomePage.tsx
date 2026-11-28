@@ -5,6 +5,8 @@ import { useAddToCart } from '../cart/useAddToCart';
 import { CartChanges } from '../components/CartChanges';
 import { CatalogCard } from '../components/CatalogCard';
 import { CategoryTiles } from '../components/CategoryTiles';
+import type { DeliveryRules, Settings, Shop } from '../api/types';
+import { bandFacts, deliveryState, type DeliveryState } from '../delivery/model';
 import { addDays } from '../lib/announcement';
 import { dayAcc, onDay } from '../lib/czechDays';
 import { formatCzk, formatTime } from '../lib/format';
@@ -44,6 +46,9 @@ export function HomePage() {
   const featured = (data?.featured ?? []).slice(0, 4);
   const offerCount = data?.categories.reduce((n, c) => n + c.productCount, 0) ?? 0;
   const large = settings.data?.selfCancel;
+  // Phase 6: delivery wording only while delivery is on (06); off in admin = the phase 2 pickup band.
+  const delivery = settings.data?.delivery ?? null;
+  const bandState = deliveryState(delivery, 0);
 
   return (
     <div className={styles.page}>
@@ -152,6 +157,9 @@ export function HomePage() {
         ) : null}
       </section>
 
+      {delivery && bandState !== 'hidden' ? (
+        <DeliveryBand rules={delivery} state={bandState} shop={shop} hours={hours} />
+      ) : (
       <section id="velke" className={styles.band} aria-labelledby="velke-title">
         <div className={styles.bandText}>
           <p className={`t-overline ${styles.wheat}`}>Oslavy, porady, školy</p>
@@ -195,6 +203,7 @@ export function HomePage() {
         </dl>
         <BandButtons phone={shop?.phone} phoneHref={shop?.phoneHref} className="only-mobile" />
       </section>
+      )}
 
       <section id="kde" className={styles.where} aria-labelledby="kde-title">
         <Picture name="shopfront" widths={[640, 1280]} sizes="(min-width: 1024px) 620px, 100vw" alt="Výloha pekárny U Lípy na Lipové ulici" width={620} height={413} className={styles.wherePhoto} />
@@ -227,6 +236,58 @@ export function HomePage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * «Velké objednávky dovezeme» (W-M01 / W-D01) bound to GET /public/settings `delivery`; paused (W-M53 /
+ * W-D20) adds the badge, the owner's message and «Znovu vozíme»; «Do odvolání» drops that row.
+ */
+function DeliveryBand({ rules, state, shop, hours }: { rules: DeliveryRules; state: Exclude<DeliveryState, 'hidden'>; shop: Shop | undefined; hours: Settings['openingHours'] }) {
+  const off = state === 'paused' || state === 'off';
+  const pickup = `${shop?.address ?? 'Lipová 12'}${hours.length ? `, ${hoursCompact(hours, false).split(' · ').join(', ')}` : ''}`;
+  const facts = bandFacts(state, rules, pickup);
+  const button = (className: string) => (
+    <div className={`${styles.bandButtons} ${className}`}>
+      <ButtonLink to="/nabidka" variant="secondary">
+        {off ? 'Objednat k vyzvednutí' : 'Objednat s doručením'}
+      </ButtonLink>
+    </div>
+  );
+  return (
+    <section id="velke" className={styles.band} aria-labelledby="velke-title">
+      <div className={styles.bandText}>
+        <p className={`t-overline ${styles.wheat}`}>Oslavy, porady, školy</p>
+        {off ? (
+          <p className={styles.bandBadge}>
+            <Badge type="warn">Doručení dočasně nedostupné</Badge>
+          </p>
+        ) : null}
+        <h2 id="velke-title" className={styles.bandTitle}>
+          Velké objednávky dovezeme
+        </h2>
+        <p className={styles.bandLead}>
+          {off ? (
+            (rules.paused.message ?? 'Doručení je teď dočasně nedostupné. Objednávku si můžete vyzvednout v prodejně.')
+          ) : (
+            <>
+              Napečeme na firemní snídani i na svatbu<span className="only-mobile"> a přivezeme až k vám.</span>
+              <span className="only-desktop">. Objednávku rozdělíme do várek, aby bylo všechno čerstvé ve stejnou chvíli.</span>
+            </>
+          )}
+        </p>
+        {button('only-desktop')}
+      </div>
+      <dl className={styles.facts}>
+        {facts.map((f) => (
+          <div key={f.label}>
+            <dt>{f.label}</dt>
+            <dd>{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {button('only-mobile')}
+    </section>
   );
 }
 

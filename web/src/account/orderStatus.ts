@@ -1,4 +1,5 @@
-import type { ReservationStage, ReservationStatus } from '../api/types';
+import type { ReservationDelivery, ReservationStage, ReservationStatus } from '../api/types';
+import { deliveryBadge } from '../delivery/model';
 import type { BadgeType } from '../ui/Badge';
 
 /** Status names for customers (phases.md phase 3): Přijatá, Vyzvednutá, Zrušená. */
@@ -15,8 +16,10 @@ export const STAGE: Record<ReservationStage, { label: string; type: BadgeType }>
   ready: { label: 'Připravená k vyzvednutí', type: 'ok' },
 };
 
-/** The badge a customer sees: the stage wins while the order is still open. */
-export function statusOf(r: { status: ReservationStatus; stage?: ReservationStage | null }): { label: string; type: BadgeType } {
+/** The badge a customer sees: a delivery request's state (phase 6), else the stage while the order is still open. */
+export function statusOf(r: { status: ReservationStatus; stage?: ReservationStage | null; delivery?: ReservationDelivery | null }): { label: string; type: BadgeType } {
+  const delivery = deliveryBadge(r.status, r.delivery);
+  if (delivery) return delivery;
   return r.status === 'confirmed' && r.stage ? STAGE[r.stage] : STATUS[r.status];
 }
 

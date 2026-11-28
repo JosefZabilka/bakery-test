@@ -64,12 +64,12 @@
 /* Phase 6 – «Jak si pečivo převezmete?» radio cards (t1069 04 §1): Selected / Unselected / Disabled. */
 .choiceList { display: flex; flex-direction: column; gap: 12px; }
 .choicePair { display: grid; grid-template-columns: repeat(2, minmax(0, 401px)); gap: 16px; }
-.choice { display: flex; gap: 12px; padding: 16px; border-radius: var(--radius); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
+.choice { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 12px; align-items: start; padding: 16px; border-radius: var(--radius); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
 .choiceChecked { background: var(--accent-crust-subtle); box-shadow: inset 0 0 0 2px var(--accent-crust); }
 .choiceDisabled { background: var(--bg-sunken); cursor: default; }
 .choiceDisabled .strong { color: var(--text-muted); }
 .choice:has(input:focus-visible) { outline: 2px solid var(--accent-crust); outline-offset: 2px; }
-.choiceRadio { position: relative; flex: none; width: 20px; height: 20px; margin-top: 3px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line-strong); }
+.choiceRadio { grid-row: span 2; position: relative; width: 20px; height: 20px; margin-top: 3px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line-strong); }
 .choiceChecked .choiceRadio { box-shadow: inset 0 0 0 2px var(--accent-crust); }
 .choiceChecked .choiceRadio::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--accent-crust); }
 .choiceDisabled .choiceRadio { box-shadow: inset 0 0 0 2px var(--line-default); }
