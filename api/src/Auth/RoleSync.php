@@ -11,8 +11,8 @@ final class RoleSync
     {
         $sort = 0;
         foreach (Permissions::roles() as $slug => $role) {
-            $pdo->prepare('INSERT INTO roles (slug, name, locked, sort) VALUES (?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE name = VALUES(name), locked = VALUES(locked), sort = VALUES(sort)')
+            $pdo->prepare('INSERT INTO roles (slug, name, locked, sort) VALUES (?, ?, ?, ?) AS new
+                ON DUPLICATE KEY UPDATE name = new.name, locked = new.locked, sort = new.sort')
                 ->execute([$slug, $role['name'], (int) $role['locked'], $sort++]);
             $find = $pdo->prepare('SELECT id FROM roles WHERE slug = ?');
             $find->execute([$slug]);

@@ -9,16 +9,16 @@ jobs:
   api:
     runs-on: ubuntu-latest
     services:
-      mariadb:
-        image: mariadb:11.4
+      mysql:
+        image: mysql:8.4
         env:
-          MARIADB_RANDOM_ROOT_PASSWORD: '1'
-          MARIADB_DATABASE: bakery_test
-          MARIADB_USER: bakery
-          MARIADB_PASSWORD: bakery_ci
+          MYSQL_RANDOM_ROOT_PASSWORD: '1'
+          MYSQL_DATABASE: bakery_test
+          MYSQL_USER: bakery
+          MYSQL_PASSWORD: bakery_ci
         ports: ['3306:3306']
         options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ubakery -pbakery_ci --silent"
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       DB_HOST: 127.0.0.1

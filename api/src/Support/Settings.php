@@ -49,8 +49,8 @@ final class Settings
     /** Upsert; call inside the transaction of the change. */
     public function set(string $key, string $value, string $nowDb): void
     {
-        Database::run($this->pdo, 'INSERT INTO settings (`key`, `value`, updated_at) VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), updated_at = VALUES(updated_at)', [$key, $value, $nowDb]);
+        Database::run($this->pdo, 'INSERT INTO settings (`key`, `value`, updated_at) VALUES (?, ?, ?) AS new
+            ON DUPLICATE KEY UPDATE `value` = new.`value`, updated_at = new.updated_at', [$key, $value, $nowDb]);
         $this->cache = null;
     }
 
