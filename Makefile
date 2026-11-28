@@ -17,15 +17,15 @@ install: ## Install PHP and Node dependencies
 	cd api && $(COMPOSER_BIN) install
 	npm ci
 
-db: ## MariaDB 11.4 in Docker on 127.0.0.1:$(DB_PORT) (dev data in volume bakery-db-data)
+db: ## MySQL 8.4 LTS in Docker on 127.0.0.1:$(DB_PORT) (dev data in volume bakery-mysql-data)
 	docker rm -f bakery-db >/dev/null 2>&1 || true
 	docker run --rm --name bakery-db -p 127.0.0.1:$(DB_PORT):3306 \
-	  -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE=bakery \
-	  -e MARIADB_USER=bakery -e MARIADB_PASSWORD=bakery_dev \
+	  -e MYSQL_RANDOM_ROOT_PASSWORD=1 -e MYSQL_DATABASE=bakery \
+	  -e MYSQL_USER=bakery -e MYSQL_PASSWORD=bakery_dev \
 	  -e TZ=Europe/Prague \
-	  -v bakery-db-data:/var/lib/mysql \
+	  -v bakery-mysql-data:/var/lib/mysql \
 	  -v $(ROOT)api/db/docker-init:/docker-entrypoint-initdb.d:ro \
-	  mariadb:11.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_czech_ci
+	  mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_czech_ci
 
 mailpit: ## Mailpit mail catcher: SMTP 127.0.0.1:1025, inbox http://localhost:8025
 	docker rm -f bakery-mailpit >/dev/null 2>&1 || true

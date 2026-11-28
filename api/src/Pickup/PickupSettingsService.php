@@ -125,7 +125,7 @@ final class PickupSettingsService
         }
         $note = is_string($note) && trim($note) !== '' ? trim($note) : null;
         Database::transaction($this->pdo, function () use ($date, $note, $staff, $ip): void {
-            Database::run($this->pdo, 'INSERT INTO closed_days (date, note) VALUES (?, ?) ON DUPLICATE KEY UPDATE note = VALUES(note)', [$date->format('Y-m-d'), $note]);
+            Database::run($this->pdo, 'INSERT INTO closed_days (date, note) VALUES (?, ?) AS new ON DUPLICATE KEY UPDATE note = new.note', [$date->format('Y-m-d'), $note]);
             $this->audit->record($staff->userId, 'closed_day.add', 'closed_day', $date->format('Y-m-d'), null, ['note' => $note], $ip);
         });
         foreach ($this->closedDays() as $day) {
