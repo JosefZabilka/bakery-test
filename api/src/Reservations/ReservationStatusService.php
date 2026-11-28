@@ -11,7 +11,7 @@ use Bakery\Pickup\PickupCalendar;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
 
-/** Staff status steps: Potvrdit, Vydat, Obnovit (after cancel) and undo of the last step. */
+/** Staff status steps: Potvrdit, Vydat (+ E08 Děkujeme), Obnovit (after cancel) and undo of the last step. */
 final class ReservationStatusService
 {
     /** Undo toast lasts 6 s; the server accepts an undo for a while longer (slow networks, reloads). */
@@ -73,6 +73,9 @@ final class ReservationStatusService
             Database::run($this->pdo, 'UPDATE reservations SET status = ?, updated_at = ? WHERE id = ?', [$from, $now, $id]);
             $this->repo->addHistory($id, (string) $row['status'], $from, 'undo', 'staff', $staff->userId, null, $now);
             $this->audit->record($staff->userId, 'reservation.undo', 'reservation', $id, ['status' => $row['status']], ['status' => $from], $ip);
+            if ($last['action'] === 'hand_over') {
+                $this->emails->thanksWithdrawn($row); // E08 is still held back, it never leaves
+            }
 
             return $this->repo->get($id);
         });
@@ -96,8 +99,12 @@ final class ReservationStatusService
             Database::run($this->pdo, 'UPDATE reservations SET status = ?, updated_at = ? WHERE id = ?', [$to, $now, $id]);
             $this->repo->addHistory($id, (string) $row['status'], $to, $action, 'staff', $staff->userId, null, $now);
             $this->audit->record($staff->userId, 'reservation.' . $action, 'reservation', $id, ['status' => $row['status']], ['status' => $to], $ip);
+            $after = $this->repo->get($id);
+            if ($to === 'picked_up') {
+                $this->emails->thanks($after);
+            }
 
-            return $this->repo->get($id);
+            return $after;
         });
     }
 

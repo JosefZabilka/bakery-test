@@ -32,6 +32,22 @@ final class Settings
         ];
     }
 
+    /**
+     * Declined shop name for Czech copy ("na webu Pekárny U Lípy", "v Pekárně U Lípy"); a short
+     * one-letter word in the name is bound to the next one with a no-break space.
+     *
+     * @return array{genitive: string, locative: string}
+     */
+    public function shopNameForms(): array
+    {
+        $bind = static fn(string $s): string => (string) preg_replace('/(?<=^|\s)([AIKOSUVZaikosuvz]) /u', "\$1\u{00A0}", $s);
+
+        return [
+            'genitive' => $bind($this->get('shop_name_genitive', 'Pekárny U Lípy')),
+            'locative' => $bind($this->get('shop_name_locative', 'Pekárně U Lípy')),
+        ];
+    }
+
     public function int(string $key, int $default): int
     {
         $value = $this->get($key, (string) $default);
