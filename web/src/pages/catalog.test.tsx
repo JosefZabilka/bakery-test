@@ -78,8 +78,9 @@ describe('Co pečeme (W-M46–W-M52)', () => {
   it('texts from the admin, facts as label/value, count title, CTA to the filtered Nabídka, «Znovu v …»', async () => {
     fakeApi({ ...base, 'GET /public/categories/chleb': () => ({ status: 200, body: page() }) });
     renderAt('/co-peceme/chleb');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Chléb' })).toBeInTheDocument();
-    expect(screen.getByText('Kvas zraje').nextSibling).toHaveTextContent('18 hodin');
+    expect(await screen.findByRole('heading', { name: 'Načítáme chleby…' })).toBeInTheDocument(); // W-M50
+    expect((await screen.findByText('Kvas zraje')).nextSibling).toHaveTextContent('18 hodin');
+    expect(screen.getByRole('heading', { level: 1, name: 'Chléb' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '2 druhy chleba' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Rezervovat chléb na zítřek' })).toHaveAttribute('href', '/nabidka?kategorie=chleb&den=2026-11-28');
     expect(screen.getByText(/Znovu v út 1\.\s12\./)).toBeInTheDocument();
@@ -196,10 +197,10 @@ describe('Detail produktu (W-M18, W-M19)', () => {
   });
 
   it('helpers: unit price, allergen-free / unknown copy rules via the badge', () => {
-    expect(weightLine(70, 39)).toBe('70 g · 557 Kč/kg');
+    expect(weightLine(70, 39)).toBe('70\u00a0g · 557\u00a0Kč/kg');
     expect(weightLine(null, 39)).toBeNull();
-    expect(stockBadge(pday('2026-11-28', 6, 'last', 3), undefined, false)).toEqual({ type: 'warn', label: 'So 28. 11. · poslední 3 ks' });
-    expect(stockBadge(pday('2026-11-28', 6, 'available', null), undefined, false)?.label).toBe('So 28. 11. · k rezervaci');
+    expect(stockBadge(pday('2026-11-28', 6, 'last', 3), undefined, false)).toEqual({ type: 'warn', label: 'So 28.\u00a011. · poslední 3\u00a0ks' });
+    expect(stockBadge(pday('2026-11-28', 6, 'available', null), undefined, false)?.label).toBe('So 28.\u00a011. · k rezervaci');
   });
 });
 

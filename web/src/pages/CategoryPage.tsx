@@ -43,7 +43,7 @@ export function CategoryPage() {
   const add = useAddToCart();
   const data = query.data;
   const category = data?.category;
-  const copy = copyOf(slug, category?.name ?? '');
+  const copy = copyOf(slug, category?.name ?? slug);
   usePageMeta(category ? (category.title ?? category.name) : 'Co pečeme', { description: category?.lead ?? undefined });
 
   // Skeletons only after 300 ms (W-M50), so fast answers don't flash.
@@ -55,6 +55,37 @@ export function CategoryPage() {
   }, [query.isPending]);
 
   if (query.error instanceof ApiError && query.error.status === 404) return <NotFoundPage />;
+  // W-M50: one skeleton for the whole page, replaced at once (growing parts would shift the layout).
+  if (query.isPending) {
+    return (
+      <div key="pending" className={`${styles.page} ${styles.pending}`} aria-busy="true">
+        <section className={styles.hero}>
+          <div className={styles.heroText}>
+            <h1 className={styles.title}>{copy.name}</h1>
+            <span className={styles.skeletonText} aria-hidden="true" />
+            {!desktop ? <span className={styles.heroPhoto} /> : null}
+          </div>
+          {desktop ? <span className={styles.heroPhoto} /> : null}
+        </section>
+        <section className={styles.products} aria-labelledby="cat-products">
+          <h2 id="cat-products" className={styles.h2} aria-live="polite">
+            {copy.loading}
+          </h2>
+          <div className={styles.grid} aria-hidden="true" style={slow ? undefined : { visibility: 'hidden' }}>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className={styles.skeleton}>
+                <span className={styles.skeletonPhoto} />
+                <span className={styles.skeletonLine} style={{ width: '76%', height: 18 }} />
+                <span className={styles.skeletonLine} style={{ width: '52%' }} />
+                <span className={styles.skeletonLine} style={{ width: '35%' }} />
+                <span className={styles.skeletonBtn} />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   const today = settings.data?.now.slice(0, 10);
   const shop = settings.data?.shop;
@@ -66,7 +97,7 @@ export function CategoryPage() {
   const name = category?.name ?? '';
 
   return (
-    <div className={styles.page}>
+    <div key="loaded" className={styles.page}>
       <section className={styles.hero} aria-labelledby="cat-title">
         <div className={styles.heroText}>
           <nav aria-label="Drobečková navigace">

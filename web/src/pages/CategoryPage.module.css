@@ -1,4 +1,5 @@
 .page { display: flex; flex-direction: column; --side: var(--page-margin); }
+.pending { min-height: 100vh; }
 .crust { color: var(--accent-crust); }
 .hero { display: flex; flex-direction: column; padding: 16px var(--side) 40px; }
 .heroText { display: flex; flex-direction: column; gap: 16px; }
@@ -7,8 +8,9 @@
 .crumbs a { color: var(--accent-crust); text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
 .title { font: 600 32px/35px var(--font-serif); color: var(--text-ink); }
-.lead { margin: 0; font: 400 18px/27px var(--font-sans); color: var(--text-ink); }
-.skeletonText { display: block; height: 54px; border-radius: var(--radius-badge); background: var(--bg-sunken); }
+.lead { min-height: 81px; margin: 0; font: 400 18px/27px var(--font-sans); color: var(--text-ink); }
+/* Lead and its placeholder reserve 3 lines, so the photo below doesn't jump when the text arrives. */
+.skeletonText { display: block; height: 81px; border-radius: var(--radius-badge); background: var(--bg-sunken); }
 .heroPhoto { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius); background: var(--bg-sunken); }
 .heroPhoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .facts { margin: 0; }
@@ -51,6 +53,8 @@
   .heroPhoto { flex: 1 1 640px; max-width: 640px; }
   .title { font: 600 36px/38px var(--font-serif); }
   .lead { font: 400 20px/30px var(--font-sans); }
+  .skeletonText, .lead { min-height: 90px; height: auto; }
+  .skeletonText { height: 90px; }
   .heroCta { align-self: flex-start; }
   .products { gap: 32px; padding: 0 var(--side) 80px; }
   .headRow { flex-direction: row; align-items: flex-end; justify-content: space-between; }

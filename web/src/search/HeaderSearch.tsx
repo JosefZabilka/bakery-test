@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { searchPath } from '../lib/paths';
 import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { Icon } from '../ui/Icon';
 import { rememberSearch } from './recent';
-import { SearchPanel } from './SearchPanel';
 import { useDebounced } from './useDebounced';
 import styles from './HeaderSearch.module.css';
+
+// The dropdown body loads on first focus; the field itself stays in the main bundle.
+const SearchPanel = lazy(async () => ({ default: (await import('./SearchPanel')).SearchPanel }));
 
 /**
  * Header search: on mobile the icon opens the full-screen search (W-M20); on desktop the field opens
@@ -99,7 +101,9 @@ export function HeaderSearch() {
         <>
           <button type="button" className={styles.scrim} aria-label="Zavřít hledání" tabIndex={-1} onClick={() => setOpen(false)} />
           <div id="hledani-naseptavac" ref={panel} className={styles.dropdown} role="region" aria-label="Výsledky hledání">
-            <SearchPanel query={query} variant="dropdown" onPick={setValue} onLeave={() => setOpen(false)} />
+            <Suspense fallback={<p className={styles.loading}>Načítáme…</p>}>
+              <SearchPanel query={query} variant="dropdown" onPick={setValue} onLeave={() => setOpen(false)} />
+            </Suspense>
           </div>
         </>
       ) : null}

@@ -1,6 +1,8 @@
 // Static per-category copy of the Co pečeme pages (Figma W-M46–W-M52). The lead, facts and tips
 // come from the admin (Kategorie na webu); these are the grammatical forms and decorations around them.
 export type CategoryCopy = {
+  /** Name shown before the API answers (no jump in the hero). */
+  name: string;
   /** «chleba», «pečiva»: genitive after a count («6 druhů chleba»). */
   gen: string;
   /** «chléb», «pečivo»: accusative in the CTA («Rezervovat chléb na zítřek»). */
@@ -17,6 +19,7 @@ export type CategoryCopy = {
 
 export const CATEGORY_COPY: Record<string, CategoryCopy> = {
   chleb: {
+    name: 'Chléb',
     gen: 'chleba',
     acc: 'chléb',
     related: 'K chlebu si lidé berou',
@@ -27,6 +30,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     tips: { overline: 'Z pekárny', title: 'Jak chleba skladovat', photo: 'flour', widths: [580], alt: 'Mouka a chléb na dřevěném stole' },
   },
   pecivo: {
+    name: 'Pečivo',
     gen: 'pečiva',
     acc: 'pečivo',
     related: 'K pečivu si lidé berou',
@@ -37,6 +41,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     tips: { overline: 'Pro firmy a oslavy', title: 'Pečivo na snídani pro víc lidí', photo: 'shop', widths: [640, 1280], alt: 'Bochníky a pečivo v regálu prodejny' },
   },
   sladke: {
+    name: 'Sladké',
     gen: 'sladkého',
     acc: 'sladké',
     related: 'Ke sladkému si lidé berou',
@@ -47,6 +52,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     tips: { overline: 'Z pekárny', title: 'Croissanty jsou nejlepší ráno', photo: 'dough', widths: [640, 1280], alt: 'Pekař hněte těsto' },
   },
   vanocka: {
+    name: 'Vánočka',
     gen: 'vánočky',
     acc: 'vánočku',
     related: 'K vánočce si lidé berou',
@@ -60,6 +66,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
 
 export const copyOf = (slug: string, name: string): CategoryCopy =>
   CATEGORY_COPY[slug] ?? {
+    name,
     gen: name.toLowerCase(),
     acc: name.toLowerCase(),
     related: 'Lidé si k tomu berou',

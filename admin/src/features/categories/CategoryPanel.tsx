@@ -149,7 +149,7 @@ export function CategoryPanel({ category, onClose, onSaved }: { category: WebCat
         </div>
 
         <Input label="Název" value={form.name} error={fields.name} maxLength={64} helper="V menu webu a ve filtrech Nabídky." onChange={(e) => set('name', e.target.value)} />
-        <Input label="Nadpis stránky" value={form.title} error={fields.title} maxLength={120} placeholder={category.name} helper="Prázdné = název kategorie." onChange={(e) => set('title', e.target.value)} />
+        <Input label="Titulek v prohlížeči" value={form.title} error={fields.title} maxLength={120} placeholder={category.name} helper="Název záložky a výsledku ve vyhledávači. Prázdné = název kategorie." onChange={(e) => set('title', e.target.value)} />
         <TextArea label="Úvodní text" value={form.lead} error={fields.lead} max={400} onChange={(v) => set('lead', v)} />
 
         <hr className={styles.divider} />

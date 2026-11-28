@@ -65,7 +65,7 @@ describe('Kategorie na webu (Q8)', () => {
     const panel = await screen.findByRole('dialog');
     await userEvent.click(within(panel).getByRole('button', { name: 'Uložit kategorii' }));
     expect(await within(panel).findByText('Nadpis je moc dlouhý.')).toBeInTheDocument();
-    expect(within(panel).getByLabelText('Nadpis stránky')).toHaveValue('Chléb z kvásku');
+    expect(within(panel).getByLabelText('Titulek v prohlížeči')).toHaveValue('Chléb z kvásku');
   });
 
   it('validates before sending: empty name blocks the save', async () => {
