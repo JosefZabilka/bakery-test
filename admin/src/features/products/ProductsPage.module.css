@@ -1,0 +1,24 @@
+.page { display: flex; flex-direction: column; gap: 20px; }
+.toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border-default); }
+.search { position: relative; width: 280px; max-width: 100%; margin-bottom: 8px; }
+.searchIcon { position: absolute; left: 10px; top: 8px; color: var(--text-muted); pointer-events: none; }
+.searchInput { width: 100%; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 400 14px/20px var(--font-sans); }
+.searchInput::placeholder { color: var(--text-muted); }
+.searchInput:focus-visible { border: 2px solid var(--accent-default); padding-left: 35px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 25%, transparent); }
+.tableWrap { overflow-x: auto; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
+.table { width: 100%; border-collapse: collapse; font: 400 14px/20px var(--font-sans); }
+.table thead th { height: 36px; padding: 0 12px; background: var(--bg-subtle); color: var(--text-secondary); font: 500 12px/16px var(--font-sans); text-align: left; white-space: nowrap; }
+.table td { height: 60px; padding: 0 12px; border-top: 1px solid var(--border-default); vertical-align: middle; }
+.photoCol { width: 64px; }
+.thumb { display: block; width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--bg-subtle); }
+.noPhoto { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 6px; background: var(--bg-subtle); color: var(--text-muted); }
+.name { display: block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.warnText { font: 400 12px/16px var(--font-sans); color: var(--warning-fg); }
+.num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.actions { width: 150px; text-align: right !important; white-space: nowrap; }
+.deleteBtn { color: var(--danger-fg) !important; padding: 0 8px !important; }
+.highlight td { background: var(--accent-subtle); transition: background-color 600ms; }
+.hiddenRow .name { color: var(--text-muted); }
+.dialogBody { display: flex; flex-direction: column; gap: 12px; }
+.skeletonRow { display: grid; grid-template-columns: 52px 1fr 90px 80px 100px 60px; align-items: center; gap: 16px; padding: 10px 12px; border-top: 1px solid var(--border-default); }
+@media (max-width: 1199px) { .catCol { display: none; } .name { max-width: 180px; } }

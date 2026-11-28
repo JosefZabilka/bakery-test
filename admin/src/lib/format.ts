@@ -78,3 +78,15 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (n >= 2 && n <= 4) return few;
   return many;
 }
+
+/** Baking days [2,3,4,5,6] → «Út–So», [5,6] → «Pá, So», [1,3,5] → «Po, St, Pá». */
+export function weekdaysLabel(days: number[]): string {
+  const sorted = [...new Set(days)].sort((a, b) => a - b);
+  if (sorted.length === 0) return '–';
+  if (sorted.length === 7) return 'Každý den';
+  const first = sorted[0] ?? 1;
+  const last = sorted[sorted.length - 1] ?? 1;
+  const consecutive = sorted.length >= 3 && last - first === sorted.length - 1;
+  if (consecutive) return `${WEEKDAY_SHORT_TITLES[first]}–${WEEKDAY_SHORT_TITLES[last]}`;
+  return sorted.map((d) => WEEKDAY_SHORT_TITLES[d]).join(', ');
+}
