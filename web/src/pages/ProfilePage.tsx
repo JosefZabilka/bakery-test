@@ -22,10 +22,10 @@ import { Button, ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Input } from '../ui/Input';
 import { Toast } from '../ui/Toast';
+import { DeliveryStatus } from '../delivery/DeliveryStatus';
+import { isDelivery } from '../delivery/model';
 import styles from './ProfilePage.module.css';
 
-/** Delivery (and its address row) ships in phase 6; the address edit is built and waits for it. */
-const DELIVERY = false;
 const SNAPSHOT = 'bakery_my_upcoming_v1';
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -270,7 +270,9 @@ type CardProps = {
 /** Order card «objednavka 2481» (W-M26 / W-D08). */
 export function OrderCard({ reservation: r, photos, shop, readOnly = false, editing = false, error = null, onEdit, onCancel }: CardProps) {
   const status = statusOf(r);
-  const active = r.status === 'new' || r.status === 'confirmed';
+  const delivery = isDelivery(r);
+  // From «Na cestě» on there is nothing to change any more (05 §2).
+  const active = (r.status === 'new' || r.status === 'confirmed') && !(delivery && (r.delivery.stage === 'on_the_way' || r.delivery.stage === 'delivered'));
   const thumbs = r.items.slice(0, r.items.length > 4 ? 4 : r.items.length);
   const more = r.items.length - thumbs.length;
   return (
@@ -278,7 +280,9 @@ export function OrderCard({ reservation: r, photos, shop, readOnly = false, edit
       <div className={styles.cardTop}>
         <div className={styles.cardText}>
           <h3 id={`card-${r.number}`} className={styles.strong}>{`${capital(formatDay(r.pickupDate))} · ${formatWindow(r.window.start, r.window.end)}`}</h3>
-          <p className={styles.small}>{`Vyzvednutí · č. ${r.number} · ${formatPieces(r.pieces)} · ${formatCzk(r.totalCzk)}`}</p>
+          <p className={styles.small}>
+            {delivery ? `Doručení na ${r.delivery.address.street} · č. ${r.number} · ${formatCzk(r.delivery.payableCzk)}` : `Vyzvednutí · č. ${r.number} · ${formatPieces(r.pieces)} · ${formatCzk(r.totalCzk)}`}
+          </p>
         </div>
         <Badge type={status.type}>{status.label}</Badge>
       </div>
@@ -290,6 +294,7 @@ export function OrderCard({ reservation: r, photos, shop, readOnly = false, edit
         ))}
         {more > 0 ? <li className={`${styles.thumb} ${styles.more}`} aria-hidden="true">{`+${more}`}</li> : null}
       </ul>
+      <DeliveryStatus reservation={r} className={styles.small} />
       {readOnly ? (
         <>
           {active && r.editState === 'allowed' && r.editUntil ? <p className={styles.small}>{`Upravit nebo zrušit můžete do ${formatMoment(r.editUntil)}.`}</p> : null}
@@ -297,13 +302,21 @@ export function OrderCard({ reservation: r, photos, shop, readOnly = false, edit
         </>
       ) : (
         <>
-          {active && shop ? <CancelDeadline cancelUntil={r.cancelUntil} passed={r.cancelState !== 'allowed'} phone={shop.phone} phoneHref={shop.phoneHref} /> : null}
+          {active && shop ? (
+            <CancelDeadline cancelUntil={r.cancelUntil} passed={r.cancelState !== 'allowed'} phone={shop.phone} phoneHref={shop.phoneHref} prefix={delivery ? 'Doručení zrušíte sami do' : undefined} />
+          ) : null}
           {error ? <Alert type="error" title={error} /> : null}
           {active && r.editState === 'allowed' ? (
             <div className={styles.actions}>
               <Button variant="secondary" size="M" loading={editing} onClick={onEdit}>
                 Upravit
               </Button>
+              <Button variant="ghost" size="M" onClick={onCancel} aria-haspopup="dialog">
+                Zrušit objednávku
+              </Button>
+            </div>
+          ) : active && delivery && r.cancelState === 'allowed' ? (
+            <div className={styles.actions}>
               <Button variant="ghost" size="M" onClick={onCancel} aria-haspopup="dialog">
                 Zrušit objednávku
               </Button>
@@ -391,6 +404,8 @@ type Field = 'name' | 'phone' | 'address';
 function ContactSection({ customer, readOnly, onSaved }: { customer: Customer; readOnly: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState<Field | null>(null);
   const a = customer.address;
+  // «Adresa pro doručení» only while the bakery delivers (or the customer already has one saved).
+  const delivery = Boolean(useSettings().data?.delivery?.enabled) || a !== null;
   return (
     <section id="kontakt" className={styles.section} aria-labelledby="kontakt-h">
       <h2 id="kontakt-h" className={styles.h2}>
@@ -405,7 +420,7 @@ function ContactSection({ customer, readOnly, onSaved }: { customer: Customer; r
             <span className={styles.body}>{customer.email}</span>
           </span>
         </li>
-        {DELIVERY ? (
+        {delivery ? (
           <EditableRow
             field="address"
             label="Adresa pro doručení"

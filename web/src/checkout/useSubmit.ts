@@ -3,10 +3,10 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { createReservation, type ReservationBody } from '../api/queries';
-import { saveEdit, storeMine } from '../account/api';
+import { ME_KEY, saveEdit, storeMine } from '../account/api';
 import type { CartCheck, CartLineCheck } from '../api/types';
 import { cart, cartItems } from '../cart/cart';
-import { contactDraft, forgetIdempotencyKey, idempotencyKeyFor, lastOrder } from './session';
+import { contactDraft, deliveryDraft, forgetIdempotencyKey, idempotencyKeyFor, lastOrder } from './session';
 import { fromApiFields, type Contact, type ContactErrors } from './validate';
 
 export type SubmitProblem =
@@ -16,7 +16,11 @@ export type SubmitProblem =
   | { kind: 'day'; message: string }
   /** Editing an order: the deadline passed meanwhile, or it was picked up / cancelled. */
   | { kind: 'not_editable'; message: string }
+  /** Phase 6: delivery paused/off/too late for the day, address outside the area, below the minimum. */
+  | { kind: 'delivery'; message: string }
   | { kind: 'other'; message: string };
+
+const DELIVERY_DAY_CODES = ['delivery_unavailable', 'delivery_paused', 'delivery_deadline_passed', 'delivery_day_unavailable'];
 
 /** Sends the reservation (W-M13) and turns the answers into W-M14 / W-M15 states. */
 export function useSubmitReservation() {
@@ -35,6 +39,21 @@ export function useSubmitReservation() {
       if (check) cart.applyCheck(check.lines);
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       setProblem({ kind: 'stock', lines: (check?.lines ?? []).filter((l) => l.issue !== null), totalCzk: check?.totalCzk ?? 0, pieces: check?.pieces ?? 0 });
+    } else if (DELIVERY_DAY_CODES.includes(e.code)) {
+      void queryClient.invalidateQueries({ queryKey: ['settings'] });
+      void queryClient.invalidateQueries({ queryKey: ['delivery-slots'] });
+      setProblem({ kind: 'delivery', message: e.message });
+    } else if (e.code === 'slot_full') {
+      cart.setSlot(null);
+      void queryClient.invalidateQueries({ queryKey: ['delivery-slots'] });
+      setProblem({ kind: 'window_full', message: e.message });
+    } else if (e.code === 'out_of_area') {
+      void queryClient.invalidateQueries({ queryKey: ['delivery-check'] });
+      setProblem({ kind: 'delivery', message: e.message });
+    } else if (e.code === 'below_minimum') {
+      const check = e.extra.cart as CartCheck | undefined;
+      if (check?.changed) cart.applyCheck(check.lines);
+      setProblem({ kind: 'delivery', message: e.message });
     } else if (e.code === 'window_full') {
       const check = e.extra.cart as CartCheck | undefined;
       if (check?.changed) cart.applyCheck(check.lines);
@@ -55,21 +74,35 @@ export function useSubmitReservation() {
     }
   };
 
-  const submit = async (contact: Contact) => {
+  /** `asDelivery`: step 2 has «Doručit na adresu» chosen and delivery is possible for this cart. */
+  const submit = async (contact: Contact, asDelivery = false) => {
     if (inFlight.current) return; // double tap
     const state = cart.get();
-    if (!state.date || state.windowId === null || state.lines.length === 0) return;
+    const address = asDelivery ? deliveryDraft.get() : null;
+    if (!state.date || state.lines.length === 0) return;
+    if (asDelivery ? !address || !state.slotId : state.windowId === null) return;
     inFlight.current = true;
     setSending(true);
     setProblem(null);
     setServerErrors({});
-    if (state.editing) {
+    if (state.editing && state.windowId !== null) {
       await submitEdit(state.editing.number, { date: state.date, windowId: state.windowId, items: cartItems(state), note: state.editing.note?.trim() ?? '' });
       return;
     }
+    const where: Pick<ReservationBody, 'windowId' | 'fulfilment' | 'delivery'> =
+      asDelivery && address && state.slotId
+        ? {
+            fulfilment: 'delivery',
+            delivery: {
+              address: { street: address.street.trim(), city: address.city.trim(), postcode: address.postcode.replace(/\s/g, '') },
+              ...(address.note.trim() ? { note: address.note.trim() } : {}),
+              slotId: state.slotId,
+            },
+          }
+        : { windowId: state.windowId ?? undefined };
     const body: ReservationBody = {
       date: state.date,
-      windowId: state.windowId,
+      ...where,
       items: cartItems(state),
       customer: { name: contact.name.trim(), email: contact.email.trim(), ...(contact.phone.trim() ? { phone: contact.phone.trim() } : {}) },
       ...(contact.note.trim() ? { note: contact.note.trim() } : {}),
@@ -86,6 +119,8 @@ export function useSubmitReservation() {
       void queryClient.invalidateQueries({ queryKey: ['windows'] });
       void queryClient.invalidateQueries({ queryKey: ['days'] });
       void queryClient.invalidateQueries({ queryKey: ['my'] });
+      void queryClient.invalidateQueries({ queryKey: ['delivery-slots'] });
+      if (asDelivery) void queryClient.invalidateQueries({ queryKey: ME_KEY });
     } catch (e) {
       handleError(e);
     } finally {

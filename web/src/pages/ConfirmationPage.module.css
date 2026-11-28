@@ -4,6 +4,9 @@
 .head:focus-visible { box-shadow: inset var(--focus-ring); }
 .ok { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 14px/21px var(--font-sans); color: var(--status-ok); }
 .h1 { font: 400 24px/28px var(--font-serif); color: var(--text-ink); }
+/* W-M17 «Doručení čeká na potvrzení» */
+.waiting { background: var(--status-wheat-bg); }
+.pending { color: var(--text-ink); }
 .h2 { font: 400 24px/28px var(--font-serif); }
 .lead { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
 .mobileOnly { display: flex; flex-direction: column; gap: 16px; padding: 24px var(--page-margin) 8px; }
@@ -22,6 +25,7 @@
   .layout { display: grid; grid-template-columns: minmax(0, 760px) 440px; gap: 80px; align-items: start; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 64px var(--page-margin) 96px; }
   .main { gap: 20px; }
   .head { padding: 0; background: none; }
+  .head.waiting { padding: 32px; border-radius: var(--radius); background: var(--status-wheat-bg); }
   .ok { font: 600 16px/26px var(--font-sans); }
   .h1 { font: 600 36px/38px var(--font-serif); }
   .lead { font: 400 20px/30px var(--font-sans); }

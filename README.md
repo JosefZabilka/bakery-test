@@ -5,7 +5,7 @@ staff see the reservations and the bake list.
 
 | Folder | What |
 |---|---|
-| `web/` | Customer website (Czech): offer, cart, pickup, order page |
+| `web/` | Customer website (Czech): offer, cart, pickup or delivery, order page, customer accounts |
 | `admin/` | Staff admin at `/admin` (Czech): reservations, production, products, customers, stats, messages, delivery, e-mails, users |
 | `workshop/` | PIN app for the bakery floor at `/dilna/` (works offline) |
 | `api/` | PHP 8.3 + Slim 4 REST JSON API `/api/v1/…`, the mail worker and the export worker |

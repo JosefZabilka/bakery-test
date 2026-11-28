@@ -12,6 +12,7 @@ import { CancelDialog } from '../components/CancelDialog';
 import { CancelPanel, panelState } from '../components/CancelPanel';
 import { CancelTerms } from '../components/CancelTerms';
 import { OrderFacts, OrderItems } from '../components/OrderBlocks';
+import { DeliveryStatus } from '../delivery/DeliveryStatus';
 import { ProfileMenu } from '../components/ProfileMenu';
 import { formatMomentAt } from '../lib/format';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -97,6 +98,7 @@ function Detail({ reservation: r, shop, email, edited }: { reservation: MyReserv
           <Badge type={status.type}>{status.label}</Badge>
         </div>
         <p className={styles.small}>{`Odesláno ${formatMomentAt(r.createdAt)}`}</p>
+        <DeliveryStatus reservation={r} className={styles.small} />
       </div>
       <div className={styles.columns}>
         <div className={styles.left}>

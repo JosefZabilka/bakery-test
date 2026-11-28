@@ -7,7 +7,8 @@ import type { CartItem, CartLineCheck } from '../api/types';
 export type CartLine = { productId: number; name: string; unitPriceCzk: number; qty: number; photo?: string | null };
 /** «Upravit» (Q7): the cart holds a signed-in customer's order until it is saved or given up. */
 export type CartEditing = { number: number; editUntil: string | null; note: string | null };
-export type CartState = { date: string | null; windowId: number | null; lines: CartLine[]; editing?: CartEditing | null };
+/** Phase 6: «Doručit na adresu» chosen in step 2 and its 1-hour slot (the address itself stays per tab, checkout/session). */
+export type CartState = { date: string | null; windowId: number | null; lines: CartLine[]; editing?: CartEditing | null; fulfilment?: 'pickup' | 'delivery'; slotId?: number | null };
 
 const KEY = 'bakery_cart_v1';
 /** The cart the customer had before «Upravit», put back when the edit ends. */
@@ -27,7 +28,8 @@ function load(): CartState {
       : [];
     const e = parsed.editing;
     const editing = e && typeof e.number === 'number' ? { number: e.number, editUntil: typeof e.editUntil === 'string' ? e.editUntil : null, note: typeof e.note === 'string' ? e.note : null } : null;
-    return { date: typeof parsed.date === 'string' ? parsed.date : null, windowId: typeof parsed.windowId === 'number' ? parsed.windowId : null, lines, ...(editing ? { editing } : {}) };
+    const delivery = parsed.fulfilment === 'delivery' ? { fulfilment: 'delivery' as const, slotId: typeof parsed.slotId === 'number' ? parsed.slotId : null } : {};
+    return { date: typeof parsed.date === 'string' ? parsed.date : null, windowId: typeof parsed.windowId === 'number' ? parsed.windowId : null, lines, ...(editing ? { editing } : {}), ...delivery };
   } catch {
     return EMPTY;
   }
@@ -60,10 +62,17 @@ export const cart = {
   },
   setDate(date: string): void {
     if (state.date === date) return;
-    set({ ...state, date, windowId: null });
+    set({ ...state, date, windowId: null, slotId: null });
   },
   setWindow(windowId: number | null): void {
     set({ ...state, windowId });
+  },
+  setFulfilment(fulfilment: 'pickup' | 'delivery'): void {
+    if ((state.fulfilment ?? 'pickup') === fulfilment) return;
+    set({ ...state, fulfilment, slotId: null });
+  },
+  setSlot(slotId: number | null): void {
+    set({ ...state, slotId });
   },
   setQty(product: Omit<CartLine, 'qty'>, qty: number): void {
     const others = state.lines.filter((l) => l.productId !== product.productId);

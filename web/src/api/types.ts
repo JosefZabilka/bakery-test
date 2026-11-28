@@ -13,6 +13,51 @@ export type Settings = {
     largeOrder: { minQty: number; minTotalCzk: number };
   };
   now: string;
+  /** Phase 6 delivery rules (no `area`); older API answers have none. */
+  delivery?: DeliveryRules;
+};
+
+// Phase 6 delivery requests (api/docs/phase6-api.md).
+
+export type DeliveryRules = {
+  enabled: boolean;
+  /** On and not paused today. */
+  available: boolean;
+  minOrderCzk: number;
+  feeCzk: number;
+  freeFromCzk: number | null;
+  areaKm: number;
+  orderDeadline: { daysBefore: number; time: string };
+  windowMinutes: number;
+  replyWithinHours: number;
+  cancelDeadline: { daysBefore: number; time: string };
+  paused: { active: boolean; until: string | null; resumesOn: string | null; message: string | null };
+};
+
+export type DeliveryAddress = { street: string; city: string; postcode: string };
+
+export type AddressCheck = { inArea: boolean; reason: null | 'not_listed' | 'too_far'; distanceKm: number | null; city: string | null; message: string | null };
+
+export type DeliverySlot = { id: number; start: string; end: string; capacity: number; free: number; state: 'free' | 'full' };
+
+export type DeliverySlotsReason = 'disabled' | 'paused' | 'out_of_range' | 'closed' | 'deadline_passed' | 'no_slots' | 'full';
+
+export type DeliverySlotsResponse = { date: string; available: boolean; reason: DeliverySlotsReason | null; orderDeadline: string; slots: DeliverySlot[] };
+
+export type DeliveryStage = 'pending' | 'accepted' | 'on_the_way' | 'delivered' | 'declined';
+
+/** Customer view of a delivery request (W-M17, profile, guest page). */
+export type ReservationDelivery = {
+  status: 'pending' | 'accepted' | 'declined';
+  stage: DeliveryStage;
+  slot: { start: string; end: string };
+  feeCzk: number;
+  address: DeliveryAddress;
+  note: string | null;
+  payableCzk: number;
+  replyBy: string | null;
+  eta: { from: string | null; to: string | null } | null;
+  deliveredAt: string | null;
 };
 
 export type Day = {
@@ -117,6 +162,10 @@ export type Reservation = {
   orderUrl: string | null;
   cancelUrl: string | null;
   icsUrl: string | null;
+  /** Phase 6: «delivery» while delivery is asked for or arranged; «jen osobně» turns the order back into pickup. */
+  fulfilment?: 'pickup' | 'delivery';
+  /** The delivery request (kept after «jen osobně» with stage declined); null/absent for plain pickup. */
+  delivery?: ReservationDelivery | null;
 };
 
 export type ReservationResponse = { reservation: Reservation; shop?: Shop };

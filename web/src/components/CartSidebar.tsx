@@ -2,25 +2,27 @@ import { Link } from 'react-router';
 import { useCartCheck } from '../api/queries';
 import type { Day, Product, Shop } from '../api/types';
 import { cart, cartItems, cartPieces, cartTotal, useCart } from '../cart/cart';
+import { DeliveryMeter, useDelivery } from '../delivery/DeliveryMeter';
 import { dayAcc } from '../lib/czechDays';
-import { formatCzk, formatDay, formatPieces } from '../lib/format';
+import { formatCzk, formatPieces } from '../lib/format';
 import { LineItem } from '../ui/LineItem';
 import { CancelDeadline } from './CancelDeadline';
 import styles from './CartSidebar.module.css';
 
-/** W-D03 «kosik» sidebar (desktop only): lines, total, «Pokračovat k vyzvednutí», Lhůta zrušení. */
+/** W-D03 «kosik» sidebar (desktop only): lines, delivery meter, total, «Pokračovat k …», Lhůta zrušení. */
 export function CartSidebar({ day, shop, productsById }: { day: Day | null; shop: Shop | null; productsById: Map<number, Product> }) {
   const state = useCart();
   const pieces = cartPieces(state);
   // Cart's own deadline (large-order rule) comes from the server.
   const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
   const cancelUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : (day?.cancelUntil ?? null);
+  const delivery = useDelivery(cartTotal(state));
 
   return (
     <div className={styles.card}>
       <div className={styles.head}>
         <h2 className={styles.title}>Košík</h2>
-        {state.date ? <span className={styles.muted}>vyzvednutí {formatDay(state.date)}</span> : null}
+        {state.date ? <span className={styles.muted}>{`na ${dayAcc(state.date)}`}</span> : null}
       </div>
       {pieces === 0 ? (
         <div className={styles.empty}>
@@ -45,13 +47,14 @@ export function CartSidebar({ day, shop, productsById }: { day: Day | null; shop
               );
             })}
           </ul>
+          {state.editing ? null : <DeliveryMeter subtotal={cartTotal(state)} />}
           <div className={styles.total}>
             <span className={styles.strong}>Celkem · {formatPieces(pieces)}</span>
             <span className={styles.price}>{formatCzk(cartTotal(state))}</span>
           </div>
-          <p className={styles.muted}>Platíte až při vyzvednutí, hotově nebo kartou.</p>
+          <p className={styles.muted}>{delivery.state === 'hidden' ? 'Platíte až při vyzvednutí, hotově nebo kartou.' : 'Platíte až při převzetí, hotově nebo kartou.'}</p>
           <Link to="/vyzvednuti" className={styles.cta}>
-            Pokračovat k vyzvednutí
+            {delivery.state === 'reached' && !state.editing ? 'Pokračovat k převzetí' : 'Pokračovat k vyzvednutí'}
           </Link>
           {shop && (check.data || day) ? <CancelDeadline cancelUntil={cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} /> : null}
         </>

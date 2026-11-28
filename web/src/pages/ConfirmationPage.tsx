@@ -6,6 +6,7 @@ import { cart } from '../cart/cart';
 import { lastOrder } from '../checkout/session';
 import { CancelDeadline } from '../components/CancelDeadline';
 import { OrderFacts, OrderItems } from '../components/OrderBlocks';
+import { isDelivery, replyLabel } from '../delivery/model';
 import { onDay } from '../lib/czechDays';
 import { formatTime } from '../lib/format';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -17,13 +18,14 @@ function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Potvrzení – vyzvednutí (W-M16 / W-D05). Data from the submit answer kept in this tab. */
+/** Potvrzení – vyzvednutí (W-M16 / W-D05) or «Doručení čeká na potvrzení» (W-M17). Data from the submit answer kept in this tab. */
 export function ConfirmationPage() {
   const order = lastOrder.get();
   const r = order?.reservation;
   usePageMeta(r ? `Rezervace č. ${r.number} je přijatá` : 'Potvrzení rezervace', { noindex: true });
   useNoReferrer();
-  const shop = useSettings().data?.shop ?? null;
+  const settings = useSettings().data;
+  const shop = settings?.shop ?? null;
   // Signed in: the order is in the profile (P-M01), not only behind the e-mail link.
   const signedIn = Boolean(useMe().data);
   const headRef = useRef<HTMLDivElement>(null);
@@ -49,25 +51,43 @@ export function ConfirmationPage() {
     );
   }
 
+  const delivery = isDelivery(r) && r.delivery.stage === 'pending';
   const title = `${capital(onDay(r.pickupDate, true))} mezi ${formatTime(r.window.start)} a ${formatTime(r.window.end)} to na vás bude čekat`;
   const canCancel = r.cancelState === 'allowed';
+  const reply = replyLabel(settings?.delivery?.replyWithinHours ?? 2);
 
   return (
     <div className={styles.layout}>
       <div className={styles.main}>
-        <div ref={headRef} tabIndex={-1} className={styles.head}>
-          <p className={styles.ok}>
-            <Icon name="check" size={24} /> Rezervace č. {r.number} je přijatá
-          </p>
-          <h1 className={styles.h1}>{title}</h1>
-          <p className={styles.lead}>{`Potvrzení jsme poslali na ${order.email}.`}</p>
-        </div>
+        {delivery ? (
+          <div ref={headRef} tabIndex={-1} className={`${styles.head} ${styles.waiting}`}>
+            <p className={`${styles.ok} ${styles.pending}`}>
+              <Icon name="schedule" size={24} /> Doručení čeká na potvrzení
+            </p>
+            <h1 className={styles.h1}>{`${capital(reply)} vám napíšeme e-mail, jestli to dovezeme`}</h1>
+            <p className={styles.lead}>{`Objednávka č. ${r.number} je přijatá. Když doručení nepotvrdíme, připravíme ji k vyzvednutí v pekárně ve stejný čas.`}</p>
+            <p className={styles.lead}>{`Shrnutí jsme poslali na ${order.email}.`}</p>
+          </div>
+        ) : (
+          <div ref={headRef} tabIndex={-1} className={styles.head}>
+            <p className={styles.ok}>
+              <Icon name="check" size={24} /> Rezervace č. {r.number} je přijatá
+            </p>
+            <h1 className={styles.h1}>{title}</h1>
+            <p className={styles.lead}>{`Potvrzení jsme poslali na ${order.email}.`}</p>
+          </div>
+        )}
         <div className={styles.mobileOnly}>
           <OrderFacts reservation={r} shop={shop} />
           <OrderItems reservation={r} total={false} />
         </div>
         <div className={styles.actions}>
-          {r.icsUrl ? (
+          {delivery && signedIn ? (
+            <Link to="/ucet" className={`${styles.btn} ${styles.secondary}`}>
+              Sledovat v profilu
+            </Link>
+          ) : null}
+          {r.icsUrl && !delivery ? (
             <a href={r.icsUrl} download={`rezervace-${r.number}.ics`} rel="noreferrer" className={`${styles.btn} ${styles.secondary}`}>
               <Icon name="calendar_add_on" size={20} /> Přidat do kalendáře
             </a>
@@ -82,12 +102,19 @@ export function ConfirmationPage() {
           ) : null}
         </div>
         {shop ? (
-          <CancelDeadline cancelUntil={r.cancelUntil} passed={!canCancel} phone={shop.phone} phoneHref={shop.phoneHref} suffix=", i bez přihlášení" />
+          <CancelDeadline
+            cancelUntil={r.cancelUntil}
+            passed={!canCancel}
+            phone={shop.phone}
+            phoneHref={shop.phoneHref}
+            prefix={delivery ? 'Doručení zrušíte sami do' : undefined}
+            suffix=", i bez přihlášení"
+          />
         ) : null}
       </div>
       <aside className={styles.detail} aria-label="Shrnutí rezervace">
         <OrderFacts reservation={r} shop={shop} withItems />
-        <img className={styles.photo} src="/img/storefront.jpg" alt="Výloha pekárny U Lípy na Lipové ulici" width={880} height={651} loading="lazy" decoding="async" />
+        {delivery ? null : <img className={styles.photo} src="/img/storefront.jpg" alt="Výloha pekárny U Lípy na Lipové ulici" width={880} height={651} loading="lazy" decoding="async" />}
       </aside>
     </div>
   );

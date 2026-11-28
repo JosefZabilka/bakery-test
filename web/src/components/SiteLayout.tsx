@@ -4,6 +4,7 @@ import { useMe } from '../account/api';
 import { loginPath } from '../account/returnTo';
 import { useDays, useSettings } from '../api/queries';
 import { cartPieces, useCart } from '../cart/cart';
+import { announcementSuffix } from '../delivery/model';
 import { announcement } from '../lib/announcement';
 import { hoursLines } from '../lib/hours';
 import { Footer } from '../ui/Footer';
@@ -64,7 +65,7 @@ export function SiteLayout() {
         account={account}
         cartCount={cartPieces(cart)}
         cartHref="/kosik"
-        announcement={bar?.long}
+        announcement={bar ? bar.long + announcementSuffix(settings.data?.delivery) : undefined}
         announcementShort={bar?.short}
         menuAnnouncement={openHours || undefined}
         cta={bar ? { href: '/nabidka', label: bar.cta } : undefined}

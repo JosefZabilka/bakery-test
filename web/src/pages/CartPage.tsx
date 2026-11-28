@@ -7,6 +7,7 @@ import { CancelDeadline } from '../components/CancelDeadline';
 import { CartChanges } from '../components/CartChanges';
 import { EditBanner } from '../components/EditBanner';
 import { StepHeader } from '../components/StepHeader';
+import { DeliveryMeter, useDelivery } from '../delivery/DeliveryMeter';
 import { dayAcc, dayGen } from '../lib/czechDays';
 import { formatCzk, formatPieces, formatTime } from '../lib/format';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -15,7 +16,7 @@ import { LineItem } from '../ui/LineItem';
 import { Toast } from '../ui/Toast';
 import styles from './CheckoutPage.module.css';
 
-/** Košík W-M07 (delivery meter hidden in phase 1) / prázdný W-M08. */
+/** Košík W-M07 (with the delivery meter, phase 6) / prázdný W-M08. */
 export function CartPage() {
   usePageMeta('Košík', { noindex: true });
   const state = useCart();
@@ -51,6 +52,9 @@ export function CartPage() {
   });
   const cancelUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : (day?.cancelUntil ?? null);
   const today = settings.data?.now.slice(0, 10);
+  const delivery = useDelivery(cartTotal(state));
+  // Copy fixes 14/15: «převzetí» once step 2 offers delivery too.
+  const cta = delivery.state === 'reached' && !state.editing ? 'Pokračovat k převzetí' : 'Pokračovat k vyzvednutí';
 
   return (
     <div className={styles.narrow}>
@@ -107,16 +111,21 @@ export function CartPage() {
           {atMax.length > 0 && state.date ? (
             <p className={styles.note}>{`${atMax.map((l) => l.name).join(', ')}: víc kusů na ${dayAcc(state.date)} nezbývá.`}</p>
           ) : null}
+          {state.editing ? null : (
+            <div className={styles.block}>
+              <DeliveryMeter subtotal={cartTotal(state)} />
+            </div>
+          )}
           <div className={styles.totalBlock}>
             <div className={styles.totalRow}>
               <span className={styles.strong}>Celkem · {formatPieces(pieces)}</span>
               <span className={styles.price}>{formatCzk(cartTotal(state))}</span>
             </div>
-            <p className={styles.muted}>Platíte až při vyzvednutí, hotově nebo kartou.</p>
+            <p className={styles.muted}>{delivery.state === 'hidden' ? 'Platíte až při vyzvednutí, hotově nebo kartou.' : 'Platíte až při převzetí, hotově nebo kartou.'}</p>
           </div>
           <div className={styles.actions}>
             <Link to="/vyzvednuti" className={styles.primary}>
-              Pokračovat k vyzvednutí
+              {cta}
             </Link>
             {shop && (check.data || day) ? <CancelDeadline cancelUntil={cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} /> : null}
           </div>

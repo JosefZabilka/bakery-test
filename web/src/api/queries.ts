@@ -69,7 +69,10 @@ export function useDayWindows(date: string | null, editing: number | null, items
 
 export type ReservationBody = {
   date: string;
-  windowId: number;
+  /** Pickup only; a delivery request sends `delivery.slotId` instead. */
+  windowId?: number;
+  fulfilment?: 'pickup' | 'delivery';
+  delivery?: { address: { street: string; city: string; postcode: string }; note?: string; slotId: number };
   items: CartItem[];
   customer: { name: string; email: string; phone?: string };
   note?: string;

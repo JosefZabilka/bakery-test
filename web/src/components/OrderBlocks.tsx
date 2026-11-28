@@ -1,4 +1,5 @@
 import type { Reservation, Shop } from '../api/types';
+import { addressLine, isDelivery, payableText, slotText } from '../delivery/model';
 import { formatCzk, formatDay, formatPieces, formatWindow } from '../lib/format';
 import styles from './OrderBlocks.module.css';
 
@@ -13,6 +14,31 @@ export function whenText(r: Pick<Reservation, 'pickupDate' | 'window'>): string 
 /** Kdy / Kde / Zaplatíte rows (Overline label + Body value), shared by confirmation and order page. */
 export function OrderFacts({ reservation: r, shop, withItems = false }: { reservation: Reservation; shop: Shop | null; withItems?: boolean }) {
   const cancelled = r.status === 'cancelled';
+  if (isDelivery(r)) {
+    const d = r.delivery;
+    return (
+      <dl className={styles.facts}>
+        <div>
+          <dt>Kam</dt>
+          <dd>{addressLine(d.address, d.note)}</dd>
+        </div>
+        <div>
+          <dt>Kdy</dt>
+          <dd>{slotText(r.pickupDate, d.slot)}</dd>
+        </div>
+        {withItems ? (
+          <div>
+            <dt>Co</dt>
+            <dd>{r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</dd>
+          </div>
+        ) : null}
+        <div>
+          <dt>{r.status === 'picked_up' ? 'Zaplaceno' : 'Zaplatíte'}</dt>
+          <dd>{cancelled ? 'Nic, objednávka je zrušená' : r.status === 'picked_up' ? formatCzk(d.payableCzk) : payableText(d)}</dd>
+        </div>
+      </dl>
+    );
+  }
   return (
     <dl className={styles.facts}>
       <div>
@@ -53,10 +79,18 @@ export function OrderItems({ reservation: r, headingLevel = 2, total = true }: {
           </li>
         ))}
       </ul>
+      {total && isDelivery(r) ? (
+        <ul className={styles.rows}>
+          <li>
+            <span>Doprava</span>
+            <span>{r.delivery.feeCzk === 0 ? 'zdarma' : formatCzk(r.delivery.feeCzk)}</span>
+          </li>
+        </ul>
+      ) : null}
       {total ? (
         <div className={styles.total}>
           <span className={styles.strong}>Celkem · {formatPieces(r.pieces)}</span>
-          <span className={styles.price}>{formatCzk(r.totalCzk)}</span>
+          <span className={styles.price}>{formatCzk(isDelivery(r) ? r.delivery.payableCzk : r.totalCzk)}</span>
         </div>
       ) : null}
     </section>

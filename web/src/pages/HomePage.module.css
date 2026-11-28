@@ -49,6 +49,7 @@
 .bandText { display: flex; flex-direction: column; gap: 16px; }
 .bandTitle { font: 400 24px/28px var(--font-serif); color: var(--text-on-dark); }
 .bandLead { margin: 0; font: 400 16px/26px var(--font-sans); }
+.bandBadge { display: flex; margin: 0; }
 .facts { margin: 0; }
 .facts div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--text-muted); font: 400 16px/26px var(--font-sans); }
 .facts dd { margin: 0; font-weight: 600; text-align: right; }
