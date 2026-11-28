@@ -39,6 +39,7 @@ export function OfferPage() {
     description: 'Vyberte den, zarezervujte kváskový chléb, pečivo a koláče a vyzvedněte si je v Pekárně U Lípy. Platíte až při vyzvednutí.',
   });
   const [params, setParams] = useSearchParams();
+  const desktop = useMediaQuery(DESKTOP);
   const settings = useSettings();
   const days = useDays();
   const state = useCart();
@@ -94,7 +95,6 @@ export function OfferPage() {
   const loadError = (days.isError && !days.data) || (products.isError && !products.data);
   const deadlineLead = day ? `Na ${dayAcc(day.date)} objednáte do ${dayShort(day.orderDeadline.slice(0, 10))} ${formatTime(day.orderDeadline.slice(11, 16))}.` : null;
   const pieces = cartPieces(state);
-  const desktop = useMediaQuery(DESKTOP);
 
   return (
     <div className={styles.layout}>
@@ -103,19 +103,17 @@ export function OfferPage() {
           <div className={styles.title}>
             <h1 className={styles.h1}>Nabídka</h1>
             <p className={styles.intro}>Vyberte den vyzvednutí. Kolik kusů zbývá, závisí na dni.</p>
-            {day && !allSoldOut && shop && !loadError ? (
+            {desktop && day && !allSoldOut && shop && !loadError ? (
               <div className={styles.deadlineDesktop}>
                 <CancelDeadline cancelUntil={day.cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} lead={deadlineLead} />
               </div>
             ) : null}
           </div>
-          {tabs.length > 0 ? <DayTabs days={tabs} selected={selected} onSelect={selectDay} label="Den vyzvednutí" /> : null}
+          <div className={styles.tabsSlot}>{tabs.length > 0 ? <DayTabs days={tabs} selected={selected} onSelect={selectDay} label="Den vyzvednutí" /> : null}</div>
         </div>
-        {day && !allSoldOut && shop && !loadError ? (
-          <div className={styles.deadlineMobile}>
-            <CancelDeadline cancelUntil={day.cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} lead={deadlineLead} />
-          </div>
-        ) : null}
+        <div className={styles.deadlineMobile}>
+          {!desktop && day && !allSoldOut && shop && !loadError ? <CancelDeadline cancelUntil={day.cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} lead={deadlineLead} /> : null}
+        </div>
 
         {categories.length > 1 ? (
           <div className={styles.chips} role="group" aria-label="Kategorie">
@@ -178,7 +176,9 @@ export function OfferPage() {
           </div>
         ) : products.isPending || days.isPending ? (
           <div className={styles.grid} aria-busy="true" aria-label="Načítáme nabídku">
-            {slow ? Array.from({ length: 6 }, (_, i) => <SkeletonCard key={i} />) : null}
+            {Array.from({ length: 6 }, (_, i) => (
+              <SkeletonCard key={i} visible={slow} />
+            ))}
           </div>
         ) : allSoldOut && day ? (
           <div className={styles.empty}>
@@ -201,7 +201,7 @@ export function OfferPage() {
           </div>
         ) : (
           <div className={styles.grid}>
-            {list.map((p) => {
+            {list.map((p, index) => {
               const inCart = qtyOf(state, p.id);
               const photo = photoProps(p.photo);
               return (
@@ -215,6 +215,8 @@ export function OfferPage() {
                   remaining={p.remaining}
                   inCart={inCart}
                   availability={p.availability}
+                  headingLevel={2}
+                  priority={index < 3}
                   unavailableNote={p.availability === 'not_baked' ? bakingDaysLabel(p.bakingDays) : selected ? nextBakingNote(p, selected, tabs) : undefined}
                   onAdd={() => {
                     if (selected) cart.setDate(selected);
@@ -261,9 +263,9 @@ function openingFrom(hours: { weekday: number; open: string }[] | undefined, wee
   return open ? formatTime(open) : 'otevření';
 }
 
-function SkeletonCard() {
+function SkeletonCard({ visible }: { visible: boolean }) {
   return (
-    <div className={styles.skeleton} aria-hidden="true">
+    <div className={styles.skeleton} aria-hidden="true" style={visible ? undefined : { visibility: 'hidden' }}>
       <span className={styles.skeletonPhoto} />
       <span className={styles.skeletonLine} style={{ width: '76%', height: 18 }} />
       <span className={styles.skeletonLine} style={{ width: '52%' }} />

@@ -75,13 +75,16 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
 
   return (
     <header ref={headerRef} className={`${styles.header} ${open ? styles.menuOpen : ''}`}>
-      {bar ? (
-        <p className={styles.announcement}>
-          <Icon name="schedule" size={16} />
-          <span className={styles.long}>{bar}</span>
-          <span className={styles.short}>{barShort}</span>
-        </p>
-      ) : null}
+      {/* Always rendered: the text arrives with the calendar, the bar keeps its height meanwhile (no layout shift). */}
+      <p className={styles.announcement} aria-live="off">
+        {bar ? (
+          <>
+            <Icon name="schedule" size={16} />
+            <span className={styles.long}>{bar}</span>
+            <span className={styles.short}>{barShort}</span>
+          </>
+        ) : null}
+      </p>
       <div className={styles.bar}>
         <div className={styles.left}>
           <button

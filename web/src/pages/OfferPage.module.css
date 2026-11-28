@@ -5,7 +5,8 @@
 .h1 { font: 600 32px/35px var(--font-serif); }
 .intro { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .deadlineDesktop { display: none; }
-.deadlineMobile { padding: 4px 0 12px; }
+.deadlineMobile { min-height: 58px; padding: 4px 0 12px; }
+.tabsSlot { min-height: 60px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--page-margin)); padding: 16px var(--page-margin) 8px; }
 .chips::-webkit-scrollbar { display: none; }
 .notice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 16px; }
@@ -41,6 +42,7 @@
   .intro { font: 400 16px/26px var(--font-sans); }
   .deadlineDesktop { display: block; }
   .deadlineMobile { display: none; }
+  .tabsSlot { min-height: 60px; }
   .chips { margin: 0; padding: 0; }
   .grid { grid-template-columns: repeat(3, minmax(0, 282px)); gap: 40px 24px; padding-top: 24px; }
   .error .grid { grid-template-columns: repeat(3, minmax(0, 282px)); }

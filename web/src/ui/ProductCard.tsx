@@ -20,6 +20,10 @@ export type ProductCardProps = {
   unavailableNote?: string;
   /** Upper bound when there's no daily limit. */
   maxWithoutLimit?: number;
+  /** Heading level of the name (2 when the grid sits right under the page h1). */
+  headingLevel?: 2 | 3;
+  /** First row of the grid: load the photo eagerly (LCP). */
+  priority?: boolean;
   onAdd: () => void;
   onChangeQty: (qty: number) => void;
 };
@@ -28,7 +32,8 @@ export type ProductCardProps = {
  * Web · Product card 15:144 — S below 1024 px (price above a full-width button), L from 1024 px.
  * States Available / Low / SoldOut / InCart (+ «Tento den nepečeme», Bragi's proposal).
  */
-export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remaining, inCart, availability: verdict = 'available', unavailableNote, maxWithoutLimit = 99, onAdd, onChangeQty }: ProductCardProps) {
+export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remaining, inCart, availability: verdict = 'available', unavailableNote, maxWithoutLimit = 99, headingLevel = 3, priority = false, onAdd, onChangeQty }: ProductCardProps) {
+  const Name = headingLevel === 2 ? 'h2' : 'h3';
   const notBaked = verdict === 'not_baked';
   const soldOut = !notBaked && (verdict === 'sold_out' || (remaining !== null && remaining <= 0));
   const unavailable = (notBaked || soldOut) && inCart === 0;
@@ -45,7 +50,7 @@ export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remai
     <article className={[styles.card, unavailable ? styles.unavailable : '', inCart > 0 ? styles.inCart : ''].join(' ')}>
       <div className={styles.photo}>
         {photoUrl ? (
-          <img src={photoUrl} srcSet={photoSrcSet} sizes="(min-width: 1024px) 282px, (min-width: 600px) 220px, 50vw" alt="" loading="lazy" decoding="async" width={282} height={353} />
+          <img src={photoUrl} srcSet={photoSrcSet} sizes="(min-width: 1024px) 282px, (min-width: 600px) 220px, 50vw" alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" width={282} height={353} />
         ) : (
           <span className={styles.placeholder} aria-hidden="true">
             {name}
@@ -58,7 +63,7 @@ export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remai
         ) : null}
       </div>
       <div className={styles.body}>
-        <h3 className={styles.name}>{name}</h3>
+        <Name className={styles.name}>{name}</Name>
         {note ? <p className={styles.note}>{note}</p> : null}
       </div>
       <div className={styles.foot}>

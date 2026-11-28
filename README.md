@@ -85,6 +85,26 @@ pickup times and closed days, and the production list. Endpoints, rules and erro
 [`api/docs/phase1-api.md`](api/docs/phase1-api.md). New settings in `api/.env`: `WEB_URL`,
 `ORDER_LINK_SECRET` (required), `ORDER_LINK_KEY_ID`, `ORDER_LINK_OLD_SECRETS`, `MEDIA_DIR`, `MEDIA_URL`.
 
+## Phase 1 website (`web/`)
+
+Guest reservation for pickup, light mode only (Figma frames W-M03–W-M16, W-D03–W-D05, WA-M16, G-M/G-D 01–10,
+legal W-M57/58, W-D22/23; measured specs in the den outputs t973). Routes: `/nabidka` (offer, `?den=` and
+`?kategorie=`), `/kosik`, `/vyzvednuti` and `/kontakt` (mobile steps 2–3; one page W-D04 from 1024 px),
+`/potvrzeni`, `/o/{number}?t=` (guest order page; `&zrusit=1` opens the cancel dialog), `/obchodni-podminky`,
+`/ochrana-osobnich-udaju`. Pages of later phases are not linked.
+- Stock, windows, deadlines and "today/tomorrow" come from the API; the client only previews (stepper max =
+  server remaining) and takes the server's numbers on every cart check and on a 409 (`stock_changed`,
+  `window_full`). Submit uses an `Idempotency-Key` per request body (same body after a network error = same key).
+- Cart in `localStorage` (no personal data); contact draft and the last order (with its link token) in
+  `sessionStorage` of the tab. The order page drops `t` from the address bar and keeps it in memory,
+  sends `noindex` + `no-referrer`; `/o/` and the checkout pages are disallowed in `robots.txt`.
+- Shared cancel components for the phase 3 profile: `CancelPanel`, `CancelDialog`, `CancelDeadline`, `CancelTerms`
+  in `web/src/components`.
+- Legal texts are marked "Pracovní znění" until reviewed (Q13); `web/public/img/storefront.jpg` is a Pixabay
+  stand-in (pixabay.com/photos/1868925).
+- A production host must serve `index.html` for unknown paths (SPA) and should add `Referrer-Policy: no-referrer`
+  for `/o/*`.
+
 ## Defaults for the plan's open questions
 
 Answers we assumed until the owner decides (from `outputs/t944/context.md`):
