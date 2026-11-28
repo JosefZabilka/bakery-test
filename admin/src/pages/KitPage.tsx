@@ -14,7 +14,6 @@ import { Toggle } from '../ui/Toggle';
 import { useToast } from '../ui/Toast';
 import styles from './KitPage.module.css';
 
-type Theme = 'auto' | 'light' | 'dark';
 type Row = { id: number; time: string; name: string; status: 'Nová' | 'Potvrzená' | 'Vyzvednutá' | 'Zrušená'; total: string };
 const TONE = { Nová: 'warning', Potvrzená: 'neutral', Vyzvednutá: 'success', Zrušená: 'danger' } as const;
 const rows: Row[] = [
@@ -27,27 +26,14 @@ const rows: Row[] = [
 /** Phase 0 preview of the admin UI kit (Admin – design system 0:1). */
 export function KitPage() {
   const toast = useToast();
-  const [theme, setTheme] = useState<Theme>('auto');
   const [tab, setTab] = useState('dnes');
   const [onWeb, setOnWeb] = useState(true);
   const [dialog, setDialog] = useState(false);
   const [panel, setPanel] = useState(false);
 
-  const applyTheme = (t: Theme) => {
-    setTheme(t);
-    document.documentElement.classList.remove('light', 'dark');
-    if (t !== 'auto') document.documentElement.classList.add(t);
-  };
-
   return (
     <div className={styles.page}>
       <h1 className="t-page-title">Design kit administrace</h1>
-      <fieldset className={styles.row}>
-        <legend className="t-label">Barevný režim</legend>
-        <Radio name="theme" label="Podle systému" checked={theme === 'auto'} onChange={() => applyTheme('auto')} />
-        <Radio name="theme" label="Světlý" checked={theme === 'light'} onChange={() => applyTheme('light')} />
-        <Radio name="theme" label="Tmavý" checked={theme === 'dark'} onChange={() => applyTheme('dark')} />
-      </fieldset>
 
       <section className={styles.card} aria-labelledby="a-buttons">
         <h2 id="a-buttons" className="t-section-title">Tlačítka a štítky</h2>
@@ -85,6 +71,12 @@ export function KitPage() {
           <Checkbox label="Zabaleno" size="lg" defaultChecked />
           <Toggle label="Na webu" checked={onWeb} onChange={(v) => { setOnWeb(v); toast.show({ message: v ? 'Zobrazeno na webu' : 'Skryto z webu', actionLabel: 'Vrátit', onAction: () => setOnWeb(!v) }); }} />
         </div>
+        <fieldset className={styles.row}>
+          <legend className="t-label">Vyzvednutí</legend>
+          <Radio name="pickup" label="7:00–9:00" defaultChecked />
+          <Radio name="pickup" label="9:00–11:00" />
+          <Radio name="pickup" label="11:00–13:00" disabled />
+        </fieldset>
         <Alert title="Nesprávný e-mail nebo heslo">Zkontrolujte je a zkuste to znovu. Po 5 pokusech přihlášení na 10 minut zamkneme.</Alert>
       </section>
 

@@ -1,8 +1,8 @@
 import markSvg from './logo-mark.svg?raw';
 import horizontalSvg from './logo-horizontal.svg?raw';
 
-// Figma 38:6983 / 38:6999 exports (T-957). Fixed hex → tokens, so dark mode swaps colours.
-const themed = (svg: string): string =>
+// Figma 38:6983 / 38:6999 exports (T-957). Fixed hex → colour tokens.
+const tokenised = (svg: string): string =>
   svg
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/#8C4A22/gi, 'var(--accent-crust)')
@@ -11,8 +11,8 @@ const themed = (svg: string): string =>
     .replace(/#6B5B4E/gi, 'var(--text-muted)')
     .replace(/<svg /, '<svg aria-hidden="true" focusable="false" width="100%" height="100%" ');
 
-const mark = themed(markSvg);
-const horizontal = themed(horizontalSvg);
+const mark = tokenised(markSvg);
+const horizontal = tokenised(horizontalSvg);
 
 /** Logo/Mark (linden leaf stamp). Static, trusted markup from the design export. */
 export function LogoMark({ size = 40, label }: { size?: number; label?: string }) {

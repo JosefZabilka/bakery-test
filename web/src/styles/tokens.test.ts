@@ -12,21 +12,19 @@ function block(selectorStart: string): Map<string, string> {
 
 describe('Web color tokens', () => {
   const light = block(':root {');
-  const darkMedia = block(':root:not(.light) {');
-  const darkClass = block(':root.dark {');
 
-  it('defines every light token in both dark blocks', () => {
-    expect([...darkMedia.keys()]).toEqual([...light.keys()]);
-    expect([...darkClass.keys()]).toEqual([...light.keys()]);
+  it('is light only: no OS colour-scheme query, no forced theme class', () => {
+    expect(css).not.toMatch(/prefers-color-scheme|color-scheme:\s*dark|:root\.(dark|light)|:root:not/);
+    expect(css).toMatch(/color-scheme:\s*light;/);
   });
 
-  it('keeps the OS dark block and the .dark class identical', () => {
-    expect(Object.fromEntries(darkClass)).toEqual(Object.fromEntries(darkMedia));
+  it('defines every colour token once', () => {
+    expect(light.size).toBe(21);
+    expect(css.match(/--[\w-]+:/g)?.filter((n) => light.has(n.slice(0, -1))).length).toBe(21);
   });
 
   it('uses the Figma values (spot check)', () => {
     expect(light.get('--accent-crust')).toBe('#8c4a22');
-    expect(darkMedia.get('--accent-crust')).toBe('#d98c5a');
     expect(light.get('--bg-paper')).toBe('#f5efe4');
   });
 });

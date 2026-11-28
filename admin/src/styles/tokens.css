@@ -1,7 +1,6 @@
 /*
- * Admin color (Figma c9z2hwtSSV5xOypMwK7TLz, "Admin – design system" 0:1), Light + Dark.
- * Stock Tailwind gray + blue values. Dark follows the OS unless <html class="light|dark">.
- * src/styles/tokens.test.ts keeps the light and dark blocks in sync.
+ * Admin color (Figma c9z2hwtSSV5xOypMwK7TLz, "Admin – design system" 0:1). Light only.
+ * Stock Tailwind gray + blue values.
  */
 :root {
   color-scheme: light;
@@ -40,79 +39,6 @@
   --logo-leaf: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-    --bg-page: #030712;
-    --bg-surface: #111827;
-    --bg-subtle: #1f2937;
-    --bg-muted: #374151;
-    --bg-inverse: #f9fafb;
-    --border-default: #1f2937;
-    --border-strong: #374151;
-    --border-input: #6b7280;
-    --text-primary: #f9fafb;
-    --text-secondary: #9ca3af;
-    --text-muted: #9ca3af;
-    --text-inverse: #111827;
-    --text-disabled: #4b5563;
-    --accent-default: #3b82f6;
-    --accent-hover: #60a5fa;
-    --accent-subtle: #172554;
-    --accent-text: #93c5fd;
-    --accent-on: #030712;
-    --success-bg: #052e16;
-    --success-fg: #4ade80;
-    --success-solid: #22c55e;
-    --warning-bg: #451a03;
-    --warning-fg: #fbbf24;
-    --danger-bg: #450a0a;
-    --danger-fg: #f87171;
-    --danger-solid: #ef4444;
-    --info-bg: #172554;
-    --info-fg: #93c5fd;
-    --focus-ring: #60a5fa;
-    --overlay-scrim: #000000;
-    --logo-stamp: #d98c5a;
-    --logo-leaf: #1b1511;
-  }
-}
-
-:root.dark {
-  color-scheme: dark;
-  --bg-page: #030712;
-  --bg-surface: #111827;
-  --bg-subtle: #1f2937;
-  --bg-muted: #374151;
-  --bg-inverse: #f9fafb;
-  --border-default: #1f2937;
-  --border-strong: #374151;
-  --border-input: #6b7280;
-  --text-primary: #f9fafb;
-  --text-secondary: #9ca3af;
-  --text-muted: #9ca3af;
-  --text-inverse: #111827;
-  --text-disabled: #4b5563;
-  --accent-default: #3b82f6;
-  --accent-hover: #60a5fa;
-  --accent-subtle: #172554;
-  --accent-text: #93c5fd;
-  --accent-on: #030712;
-  --success-bg: #052e16;
-  --success-fg: #4ade80;
-  --success-solid: #22c55e;
-  --warning-bg: #451a03;
-  --warning-fg: #fbbf24;
-  --danger-bg: #450a0a;
-  --danger-fg: #f87171;
-  --danger-solid: #ef4444;
-  --info-bg: #172554;
-  --info-fg: #93c5fd;
-  --focus-ring: #60a5fa;
-  --overlay-scrim: #000000;
-  --logo-stamp: #d98c5a;
-  --logo-leaf: #1b1511;
-}
 
 :root {
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
