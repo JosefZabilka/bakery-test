@@ -51,7 +51,7 @@ final class ExportStorage
     /** GDPR exports of a customer that is being anonymised or deleted: files and rows. */
     public function deleteCustomerExports(int $customerId): void
     {
-        $rows = Database::all($this->pdo, "SELECT id, file_path FROM export_jobs WHERE type = 'customer_gdpr' AND JSON_EXTRACT(params_json, '$.customerId') = ?", [$customerId]);
+        $rows = Database::all($this->pdo, "SELECT id, file_path FROM export_jobs WHERE type = 'customer_gdpr' AND JSON_UNQUOTE(JSON_EXTRACT(params_json, '$.customerId')) = ?", [(string) $customerId]);
         foreach ($rows as $row) {
             $this->delete($row['file_path'] === null ? null : (string) $row['file_path']);
             Database::run($this->pdo, 'DELETE FROM export_jobs WHERE id = ?', [$row['id']]);

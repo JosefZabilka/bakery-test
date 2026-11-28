@@ -57,6 +57,10 @@ final class CustomerGdpr
                     cancel_reason = CASE WHEN cancel_source = 'customer' THEN NULL ELSE cancel_reason END, customer_id = ?
                     WHERE id IN ({$in})", [$name, $id, ...$reservationIds]);
                 $this->scrubAudit($reservationIds, $name);
+                // Stored replies of idempotent submits hold the order with the contact data.
+                foreach (Database::run($this->pdo, "SELECT number FROM reservations WHERE id IN ({$in})", $reservationIds)->fetchAll(\PDO::FETCH_COLUMN) as $number) {
+                    Database::run($this->pdo, 'DELETE FROM idempotency_keys WHERE response_body LIKE ?', ['%"number":' . (int) $number . '%']);
+                }
             }
             $this->redactEmails($emails, $reservationIds);
             $this->forgetLogins($emails, $account);
