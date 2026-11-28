@@ -3,7 +3,7 @@ import type { Day } from '../api/types';
 import { addDays, announcement } from './announcement';
 import { hoursLines } from './hours';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 const day = (date: string, deadline: string, extra: Partial<Day> = {}): Day => ({
   date,
   weekday: 1,

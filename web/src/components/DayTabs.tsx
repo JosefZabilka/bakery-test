@@ -4,7 +4,7 @@ import { dayShort } from '../lib/czechDays';
 import { DayTab } from '../ui/DayTab';
 import styles from './DayTabs.module.css';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 
 /** Row of day tabs (tablist with arrow-key navigation, roving tabindex). */
 export function DayTabs({ days, selected, onSelect, label }: { days: Day[]; selected: string | null; onSelect: (date: string) => void; label: string }) {

@@ -1,6 +1,6 @@
 // Czech weekday forms for sentences («Na sobotu 28. 11.», «v sobotu», «do pátku», «úterní nabídky»).
 // ISO weekday 1 = Monday … 7 = Sunday; dates are YYYY-MM-DD business dates (Prague).
-const NBSP = ' ';
+const NBSP = '\u00a0';
 const ACC = ['', 'pondělí', 'úterý', 'středu', 'čtvrtek', 'pátek', 'sobotu', 'neděli'];
 const GEN = ['', 'pondělí', 'úterý', 'středy', 'čtvrtka', 'pátku', 'soboty', 'neděle'];
 const ADJ = ['', 'pondělní', 'úterní', 'středeční', 'čtvrteční', 'páteční', 'sobotní', 'nedělní'];

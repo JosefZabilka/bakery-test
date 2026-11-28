@@ -26,6 +26,8 @@ export function Dialog({ open, title, onClose, children, actions, busy = false }
     if (open && !el.open) {
       if (typeof el.showModal === 'function') el.showModal();
       else el.setAttribute('open', '');
+      // Start on the safe choice when the dialog names one (data-autofocus).
+      el.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     } else if (!open && el.open) {
       if (typeof el.close === 'function') el.close();
       else el.removeAttribute('open');
@@ -33,6 +35,8 @@ export function Dialog({ open, title, onClose, children, actions, busy = false }
   }, [open]);
 
   return (
+    // The click handler only catches clicks on the backdrop; keyboard users close with Esc (onCancel) or the × button.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       className={styles.dialog}

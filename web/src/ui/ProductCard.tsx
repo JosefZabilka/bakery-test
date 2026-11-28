@@ -34,7 +34,7 @@ export function ProductCard({ name, note, priceCzk, photoUrl, photoSrcSet, remai
   const unavailable = (notBaked || soldOut) && inCart === 0;
   const badge =
     inCart > 0
-      ? { type: 'dark' as const, label: `V košíku ${inCart} ks` }
+      ? { type: 'dark' as const, label: `V košíku ${inCart}\u00a0ks` }
       : notBaked
         ? { type: 'neutral' as const, label: 'Tento den nepečeme' }
         : soldOut

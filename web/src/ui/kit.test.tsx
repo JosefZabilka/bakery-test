@@ -48,7 +48,7 @@ describe('web UI kit', () => {
     expect(screen.getByText('Znovu v so 28. 11.')).toBeInTheDocument();
     rerender(<ProductCard name="Vánočka" priceCzk={129} remaining={2} inCart={2} onAdd={vi.fn()} onChangeQty={vi.fn()} />);
     expect(screen.getByRole('group', { name: 'Počet: Vánočka' })).toBeInTheDocument();
-    expect(screen.getByText('V košíku 2\u00a0ks')).toBeInTheDocument();
+    expect(screen.getByText('V košíku 2 ks')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Přidat kus: Vánočka' })).toBeDisabled();
     expect(screen.getByText(/^129\sKč$/)).toBeInTheDocument();
   });

@@ -3,5 +3,5 @@
 .late .icon { color: var(--status-warn); }
 .text { margin: 0; font: 400 14px/21px var(--font-sans); }
 .text strong { font-weight: 600; }
-.link { display: inline; padding: 0; border: 0; background: none; color: var(--accent-crust); font: inherit; text-decoration: underline; cursor: pointer; }
+.link { display: inline; padding: 0; border: 0; background: none; color: var(--accent-crust); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .link:focus-visible { box-shadow: var(--focus-ring); }

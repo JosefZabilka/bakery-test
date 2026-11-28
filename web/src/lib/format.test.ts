@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCzk, formatDay, formatDayLong, formatItems, formatMoment, formatPieces, formatTime, formatWindow } from './format';
+import { atTime, formatMomentAt, formatCzk, formatDay, formatDayLong, formatItems, formatMoment, formatPieces, formatTime, formatWindow } from './format';
 
 const NBSP = '\u00a0';
 
@@ -42,5 +42,13 @@ describe('Czech formats', () => {
 
   it('writes the full weekday', () => {
     expect(formatDayLong('2026-11-28')).toBe(`sobota 28.${NBSP}11.`);
+  });
+
+  it('picks v/ve before a time', () => {
+    expect(atTime('14:32')).toBe(`ve${NBSP}14:32`);
+    expect(atTime('20:14')).toBe(`ve${NBSP}20:14`);
+    expect(atTime('09:12')).toBe(`v${NBSP}9:12`);
+    expect(atTime('18:00')).toBe(`v${NBSP}18:00`);
+    expect(formatMomentAt('2026-11-26T20:14:00+01:00')).toBe(`čt 26.${NBSP}11. ve${NBSP}20:14`);
   });
 });

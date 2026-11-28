@@ -20,6 +20,8 @@ final class GuestOrderLinkTest extends ShopTestCase
         $view = $this->json($ok)['reservation'];
         self::assertSame('allowed', $view['cancelState']);
         self::assertArrayNotHasKey('email', $view['customer'], 'no contact data beyond the name');
+        // «odesláno čt 26. 11. ve 20:14» on the guest page: Prague time with offset (test clock Fri 27 Nov 11:00).
+        self::assertMatchesRegularExpression('/^2026-11-27T\d\d:\d\d:\d\d\+01:00$/', (string) $view['createdAt']);
 
         $forged = substr($r['token'], 0, -2) . (str_ends_with($r['token'], 'AA') ? 'BB' : 'AA');
         foreach (["?t={$forged}", '', '?t=k1.short', '?t=k9.' . substr($r['token'], 3)] as $query) {

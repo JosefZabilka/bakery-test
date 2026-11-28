@@ -1,21 +1,25 @@
 import { Link } from 'react-router';
 import styles from './CancelTerms.module.css';
 
-/** Storno podmínky (101:10999): the short terms, shown on the order page, in a dialog and in the e-mails. */
-export function CancelTerms({ phone, phoneHref }: { phone: string; phoneHref: string }) {
+/**
+ * Storno podmínky 101:10999: the short terms box (order page) or its content inside the dialog
+ * opened from the Lhůta zrušení line (`bare`, the dialog has the title).
+ */
+export function CancelTerms({ phone, phoneHref, bare = false }: { phone: string; phoneHref: string; bare?: boolean }) {
   return (
-    <div className={styles.terms}>
+    <section className={bare ? styles.bare : styles.box} aria-label={bare ? undefined : 'Storno podmínky'}>
+      {bare ? null : <h2 className={styles.title}>Storno podmínky</h2>}
       <ul className={styles.list}>
-        <li>Objednávku můžete zrušit sami zdarma do lhůty uvedené u objednávky, bez přihlášení přes odkaz z e-mailu.</li>
-        <li>Běžnou objednávku zrušíte do 18:00 předchozího dne, velkou (od 20 kusů nebo 1 500 Kč) do 18:00 dva dny předem.</li>
+        <li>Běžnou objednávku zrušíte sami do 18:00 den před vyzvednutím.</li>
+        <li>Velké objednávky mají vlastní lhůtu. Vždy ji uvidíte u objednávky a v e-mailu.</li>
         <li>
-          Po lhůtě už pečeme pro vás, zrušení proto jen po domluvě na telefonu <a href={phoneHref}>{phone}</a>.
+          Po lhůtě už pečivo chystáme. Změnu nebo zrušení vyřešíte telefonem <a href={phoneHref}>{phone}</a>.
         </li>
-        <li>Platíte až při vyzvednutí, při zrušení tedy nic nevracíme.</li>
+        <li>Platíte až při vyzvednutí, takže zrušením o nic nepřijdete.</li>
       </ul>
-      <p className={styles.more}>
-        Celé znění najdete v <Link to="/obchodni-podminky">obchodních podmínkách</Link>.
-      </p>
-    </div>
+      <Link to="/obchodni-podminky#zmena-a-zruseni" className={styles.link}>
+        Celé obchodní podmínky
+      </Link>
+    </section>
   );
 }

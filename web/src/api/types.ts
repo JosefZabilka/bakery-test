@@ -106,6 +106,7 @@ export type Reservation = {
   cancelUntil: string | null;
   cancelState: CancelState;
   cancelledAt: string | null;
+  createdAt: string;
   cancelSource: 'customer' | 'staff' | 'no_show' | null;
   token: string | null;
   orderUrl: string | null;

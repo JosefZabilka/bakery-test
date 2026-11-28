@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayAcc, dayAdj, dayGen, dayShort, isoWeekday, onDay } from './czechDays';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 
 describe('Czech day forms', () => {
   it('reads the weekday of a business date', () => {

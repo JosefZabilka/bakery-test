@@ -19,10 +19,12 @@ type Props = {
   lead?: ReactNode;
   /** Words before the date. */
   prefix?: string;
+  /** Words after the date («, i bez přihlášení»). */
+  suffix?: string;
 };
 
 /** Lhůta zrušení 101:10983: Tone Výchozí (schedule icon) / Po lhůtě (call icon). */
-export function CancelDeadline({ cancelUntil, passed = false, phone, phoneHref, termsLink = true, lead, prefix = 'Zrušit můžete sami do' }: Props) {
+export function CancelDeadline({ cancelUntil, passed = false, phone, phoneHref, termsLink = true, lead, prefix = 'Zrušit můžete sami do', suffix = '' }: Props) {
   const [termsOpen, setTermsOpen] = useState(false);
   const late = passed || cancelUntil === null;
   return (
@@ -32,11 +34,12 @@ export function CancelDeadline({ cancelUntil, passed = false, phone, phoneHref, 
         {lead ? <>{lead} </> : null}
         {late ? (
           <>
-            Zrušit teď můžete jen telefonem na <a href={phoneHref}>{phone}</a>.
+            Online už zrušit nejde. Zavolejte <a href={phoneHref}>{phone}</a>.
           </>
         ) : (
           <>
-            {prefix} {formatMoment(cancelUntil)}.
+            {prefix} {formatMoment(cancelUntil)}
+            {suffix}.
           </>
         )}
         {termsLink ? (
@@ -59,7 +62,7 @@ export function CancelDeadline({ cancelUntil, passed = false, phone, phoneHref, 
             </Button>
           }
         >
-          <CancelTerms phone={phone} phoneHref={phoneHref} />
+          <CancelTerms phone={phone} phoneHref={phoneHref} bare />
         </Dialog>
       ) : null}
     </div>

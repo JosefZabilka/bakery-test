@@ -58,3 +58,15 @@ export function formatDayLong(isoDate: string): string {
   const date = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12));
   return `${WEEKDAY_LONG.format(date)} ${d}.${NBSP}${m}.`;
 }
+
+/** Preposition before a clock time: «ve 14:32», «ve 20:14», «v 9:12», «v 18:00». */
+export function atTime(hhmm: string): string {
+  const h = Number(hhmm.slice(0, 2));
+  const ve = [2, 3, 4, 12, 13, 14, 20, 21, 22, 23].includes(h);
+  return `${ve ? 've' : 'v'}${NBSP}${formatTime(hhmm)}`;
+}
+
+/** «pá 27. 11. ve 14:32» from a server moment (Prague offset). */
+export function formatMomentAt(iso: string): string {
+  return `${formatDay(iso.slice(0, 10))} ${atTime(iso.slice(11, 16))}`;
+}

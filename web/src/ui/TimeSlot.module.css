@@ -1,7 +1,10 @@
-.slot { display: flex; flex-direction: column; justify-content: center; min-height: 56px; padding: 8px 12px; border-radius: var(--radius); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
-.time { font: 600 16px/24px var(--font-sans); font-variant-numeric: tabular-nums; }
-.note { font: 400 14px/20px var(--font-sans); color: var(--text-muted); }
-.selected { background: var(--accent-crust-subtle); box-shadow: inset 0 0 0 2px var(--accent-crust); }
-.full { background: var(--bg-sunken); box-shadow: none; color: var(--text-disabled); cursor: not-allowed; }
-.full .note { color: var(--text-disabled); }
+.slot { display: flex; flex-direction: column; justify-content: center; padding: 10px 12px; border-radius: var(--radius); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
+.slot:hover { background: var(--bg-sunken); }
+.time { font: 600 16px/26px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--text-ink); }
+.note { font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.selected, .selected:hover { background: var(--accent-crust-subtle); box-shadow: inset 0 0 0 2px var(--accent-crust); }
+.selected .note { color: var(--accent-crust); }
+.full, .full:hover { background: var(--bg-sunken); box-shadow: none; cursor: not-allowed; }
+.full .time, .full .note { color: var(--text-disabled); }
 .slot:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.selected:has(input:focus-visible) { box-shadow: inset 0 0 0 2px var(--accent-crust), var(--focus-ring); }

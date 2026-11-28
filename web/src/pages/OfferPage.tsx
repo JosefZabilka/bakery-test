@@ -248,7 +248,7 @@ export function OfferPage() {
 }
 
 function productNote(p: Product): string | undefined {
-  const parts = [p.weightG ? (p.weightG >= 1000 ? `${String(p.weightG / 1000).replace('.', ',')} kg` : `${p.weightG} g`) : null, p.description].filter(Boolean);
+  const parts = [p.weightG ? (p.weightG >= 1000 ? `${String(p.weightG / 1000).replace('.', ',')}\u00a0kg` : `${p.weightG}\u00a0g`) : null, p.description].filter(Boolean);
   return parts.length ? parts.join(' · ') : undefined;
 }
 

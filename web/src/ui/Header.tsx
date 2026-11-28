@@ -30,8 +30,13 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
   const panel = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
 
-  // Close the menu after navigating.
-  useEffect(() => setOpen(false), [pathname, hash]);
+  // Close the menu after navigating (state adjusted during render, no effect round-trip).
+  const where = `${pathname}${hash}`;
+  const [lastWhere, setLastWhere] = useState(where);
+  if (where !== lastWhere) {
+    setLastWhere(where);
+    setOpen(false);
+  }
 
   useEffect(() => {
     if (!open) return undefined;

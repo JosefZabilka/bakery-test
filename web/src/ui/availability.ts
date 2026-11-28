@@ -7,6 +7,6 @@ import type { BadgeType } from './Badge';
 export function availability(remaining: number | null): { type: BadgeType; label: string } | null {
   if (remaining === null) return null;
   if (remaining <= 0) return { type: 'warn', label: 'Vyprodáno' };
-  if (remaining <= 5) return { type: 'wheat', label: `Poslední ${remaining} ks` };
-  return { type: 'neutral', label: `Zbývá ${remaining} ks` };
+  if (remaining <= 5) return { type: 'wheat', label: `Poslední ${remaining}\u00a0ks` };
+  return { type: 'neutral', label: `Zbývá ${remaining}\u00a0ks` };
 }
