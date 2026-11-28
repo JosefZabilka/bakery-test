@@ -86,7 +86,8 @@ describe('Co pečeme (W-M46–W-M52)', () => {
     expect(screen.getByText(/Znovu v út 1\.\s12\./)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Jak chleba skladovat' })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Další, co pečeme' })).getAllByRole('link')).toHaveLength(3);
-    expect(screen.getByRole('link', { name: /Celá nabídka \(17 druhů\)/ })).toBeInTheDocument();
+    // Mobile (under the grid) and desktop (beside the title) links; CSS shows one.
+    expect(screen.getAllByRole('link', { name: /Celá nabídka \(17 druhů\)/ })).toHaveLength(2);
   });
 
   it('error state with the phone and a working retry (W-M51)', { timeout: 10000 }, async () => {

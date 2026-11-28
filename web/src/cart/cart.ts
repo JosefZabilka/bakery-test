@@ -92,7 +92,8 @@ export const cart = {
 };
 
 export function useCart(): CartState {
-  return useSyncExternalStore(cart.subscribe, cart.get, cart.get);
+  // Prerendered HTML has an empty cart; hydration starts from it and then shows the stored one.
+  return useSyncExternalStore(cart.subscribe, cart.get, () => EMPTY);
 }
 
 export function cartItems(c: CartState): CartItem[] {

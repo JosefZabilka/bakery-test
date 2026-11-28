@@ -23,7 +23,7 @@ export function tileNote(c: Pick<Category, 'slug' | 'productCount'>, desktop: bo
 }
 
 /** Category tiles (Domů «Co pečeme», «Další, co pečeme»): photo 4:5, name, note, chevron; whole tile is the link. */
-export function CategoryTiles({ categories, desktop, placeholders = 4, columns = 4 }: { categories: Category[] | undefined; desktop: boolean; placeholders?: number; columns?: 3 | 4 }) {
+export function CategoryTiles({ categories, placeholders = 4, columns = 4 }: { categories: Category[] | undefined; placeholders?: number; columns?: 3 | 4 }) {
   return (
     <ul className={`${styles.tiles} ${columns === 3 ? styles.three : ''}`}>
       {categories
@@ -34,9 +34,10 @@ export function CategoryTiles({ categories, desktop, placeholders = 4, columns =
                 <span className={styles.row}>
                   <span className={styles.text}>
                     <span className={styles.title}>{c.name}</span>
-                    <span className={styles.note}>{tileNote(c, desktop)}</span>
+                    <span className={`${styles.note} only-mobile`}>{tileNote(c, false)}</span>
+                    <span className={`${styles.note} only-desktop`}>{tileNote(c, true)}</span>
                   </span>
-                  <Icon name="chevron_right" size={desktop ? 24 : 20} />
+                  <Icon name="chevron_right" size={24} className={styles.chevron} />
                 </span>
               </Link>
             </li>

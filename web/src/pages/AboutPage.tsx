@@ -3,7 +3,6 @@ import { addDays } from '../lib/announcement';
 import { dayAcc } from '../lib/czechDays';
 import { formatTime } from '../lib/format';
 import { offerDays } from './OfferPage';
-import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
 import { ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -45,7 +44,6 @@ export function AboutPage() {
   usePageMeta('O nás – rodinná pekárna v Žabovřeskách od roku 1998', {
     description: 'Pekárna U Lípy peče v Brně-Žabovřeskách od roku 1998. Šest pekařů, jedna kamenná pec, kvas bez zlepšujících přípravků a mouka z mlýna Herbia.',
   });
-  const desktop = useMediaQuery(DESKTOP);
   const days = useDays();
   const settings = useSettings();
   const today = settings.data?.now.slice(0, 10);
@@ -144,10 +142,10 @@ export function AboutPage() {
             </li>
           </ul>
           <div className={styles.ctaButtons}>
-            <ButtonLink to="/nabidka" fullWidth={!desktop}>
+            <ButtonLink to="/nabidka" fullWidth="mobile">
               Vybrat pečivo
             </ButtonLink>
-            <ButtonLink to="/#co" variant="ghost" fullWidth={!desktop}>
+            <ButtonLink to="/#co" variant="ghost" fullWidth="mobile">
               Co pečeme
             </ButtonLink>
           </div>

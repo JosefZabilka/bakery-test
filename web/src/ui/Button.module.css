@@ -14,6 +14,7 @@
 .sizeL { min-height: 48px; padding: 12px 24px; font-size: 16px; line-height: 24px; }
 .sizeM { min-height: 40px; padding: 8px 16px; font-size: 14px; line-height: 20px; }
 .full { width: 100%; }
+@media (max-width: 1023.98px) { .fullMobile { width: 100%; } }
 
 .primary { background: var(--accent-crust); color: var(--text-on-primary); }
 .primary:hover:not(:disabled) { background: var(--accent-crust-dark); }

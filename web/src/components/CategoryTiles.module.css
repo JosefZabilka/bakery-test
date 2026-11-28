@@ -6,6 +6,7 @@
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .text { display: flex; flex-direction: column; min-width: 0; }
 .title { font: 400 20px/25px var(--font-serif); }
+.chevron { flex: none; width: 20px; height: 20px; }
 .note { font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 @media (min-width: 1024px) {
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
@@ -13,4 +14,5 @@
   .tile { gap: 12px; }
   .text { gap: 2px; }
   .title { font: 400 22px/28px var(--font-serif); }
+  .chevron { width: 24px; height: 24px; }
 }
