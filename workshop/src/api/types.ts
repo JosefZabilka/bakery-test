@@ -21,6 +21,8 @@ export type OrderRow = {
   large: boolean;
   progress: Progress;
   group: OrderGroup;
+  /** Phase 6: stage + slot of a delivery order (no address on the shared device). */
+  delivery?: { status: 'pending' | 'accepted' | 'declined'; stage: 'pending' | 'accepted' | 'on_the_way' | 'delivered' | 'declined'; slot: { start: string; end: string }; feeCzk: number } | null;
 };
 
 export type OrdersDay = {

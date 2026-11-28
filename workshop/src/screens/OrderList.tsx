@@ -104,7 +104,10 @@ function OrderRowLink({ row, selected, search }: { row: ListRow; selected: boole
     <Link to={{ pathname: `/objednavka/${row.id}`, search }} className={[styles.row, selected ? styles.selected : ''].join(' ')} aria-current={selected ? 'true' : undefined}>
       <span className={styles.time}>
         <span className="t-tablet-title">{shortTime(row.window.start)}</span>
-        <span className="t-small t-muted">{row.fulfilment === 'delivery' ? 'Doručení' : 'Vyzvednutí'}</span>
+        <span className={['t-small', 't-muted', styles.way].join(' ')}>
+          <Icon name={row.fulfilment === 'delivery' ? 'local_shipping' : 'storefront'} size={16} />
+          {row.fulfilment === 'delivery' ? (row.delivery?.stage === 'pending' ? 'Žádost o doručení' : 'Doručení') : 'Vyzvednutí'}
+        </span>
       </span>
       <span className={styles.content}>
         <span className={['t-tablet-body', styles.name].join(' ')}>

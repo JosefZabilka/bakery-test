@@ -15,6 +15,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { Tabs } from '../../ui/Tabs';
 import { useToast } from '../../ui/Toast';
 import { useLargeOrders } from '../production/api';
+import { timeRange } from '../delivery/model';
 import { isMuted, OPEN_STATUSES, STATUS_LABEL, STATUS_TONE, useReservations, useStatusAction, type StatusAction } from './api';
 import styles from './ReservationsPage.module.css';
 
@@ -63,7 +64,9 @@ export function ReservationsPage() {
   const query = params.get('q') ?? '';
   // ?zakaznik=<id> from the customer detail («Zobrazit všech … objednávek»).
   const customerId = /^\d+$/.test(params.get('zakaznik') ?? '') ? Number(params.get('zakaznik')) : null;
-  const [filter, setFilter] = useState<DisplayStatus | 'all'>('all');
+  // ?stav=new&zpusob=doruceni: «Otevřít žádosti» from Nastavení › Doručení (T-1069 01 §3).
+  const [filter, setFilter] = useState<DisplayStatus | 'all'>(() => FILTERS.find((f) => f.id === params.get('stav'))?.id ?? 'all');
+  const deliveryOnly = params.get('zpusob') === 'doruceni';
   const today = pragueToday();
   const date = view === 'zitra' ? addDays(today, 1) : today;
   const large = view === 'velke' && !customerId;
@@ -95,6 +98,12 @@ export function ReservationsPage() {
     else next.set('den', id);
     setParams(next, { replace: true });
   };
+  const setDeliveryOnly = (on: boolean) => {
+    const next = new URLSearchParams(params);
+    if (on) next.set('zpusob', 'doruceni');
+    else next.delete('zpusob');
+    setParams(next, { replace: true });
+  };
   const clearSearch = () => {
     const next = new URLSearchParams(params);
     next.delete('q');
@@ -103,7 +112,11 @@ export function ReservationsPage() {
   };
 
   const data = list.data;
-  const rows = useMemo(() => (data?.reservations ?? []).filter((r) => (!large || r.large) && (filter === 'all' || r.displayStatus === filter)), [data, filter, large]);
+  const rows = useMemo(
+    () => (data?.reservations ?? []).filter((r) => (!large || r.large) && (filter === 'all' || r.displayStatus === filter) && (!deliveryOnly || r.fulfilment === 'delivery')),
+    [data, filter, large, deliveryOnly],
+  );
+  const deliveryCount = (data?.reservations ?? []).filter((r) => (!large || r.large) && r.fulfilment === 'delivery').length;
   const largeCount = large ? (data?.reservations ?? []).filter((r) => r.large).length : 0;
 
   const run = (r: Reservation, action: StatusAction) => {
@@ -169,6 +182,11 @@ export function ReservationsPage() {
           </select>
           <Icon name="keyboard_arrow_down" className={styles.chevron} />
         </label>
+        <button type="button" className={styles.chip} aria-pressed={deliveryOnly} onClick={() => setDeliveryOnly(!deliveryOnly)}>
+          <Icon name="local_shipping" size={16} />
+          Doručení
+          {data ? <span className={styles.chipCount}>{deliveryCount}</span> : null}
+        </button>
         {customerId ? (
           <span className={styles.searchChip}>
             Zákazník č. {customerId}
@@ -255,7 +273,21 @@ export function ReservationsPage() {
           </div>
         ) : rows.length === 0 ? (
           <div className={styles.tableWrap}>
-            <EmptyState icon="search" title="V tomto stavu nic není" action={<Button variant="secondary" onClick={() => setFilter('all')}>Všechny stavy</Button>} />
+            <EmptyState
+              icon="search"
+              title={deliveryOnly ? 'Žádné doručení v tomto výběru' : 'V tomto stavu nic není'}
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setFilter('all');
+                    setDeliveryOnly(false);
+                  }}
+                >
+                  {deliveryOnly ? 'Zobrazit všechny rezervace' : 'Všechny stavy'}
+                </Button>
+              }
+            />
           </div>
         ) : range === 'week' ? (
           <WeekList rows={rows} onAction={canManage ? run : null} pendingId={pendingId} label={large ? 'objednávka' : undefined} />
@@ -377,11 +409,14 @@ function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reserva
   const navigate = useNavigate();
   const status = r.displayStatus ?? r.status;
   const muted = isMuted(status);
+  const isDelivery = r.fulfilment === 'delivery';
+  const request = r.delivery?.stage === 'pending';
   const items = r.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
   const progress = r.progress && status === 'in_production' ? `${r.progress.items.done} z ${r.progress.items.total} hotovo` : null;
   const menu: MenuItem[] = [];
   if (onAction) {
-    if (status === 'in_production') menu.push({ label: 'Vydat', icon: 'check', onSelect: () => onAction(r, 'hand-over') });
+    // Delivery orders are handed over with «Doručeno» in the detail (E08), not «Vydat».
+    if (status === 'in_production' && !isDelivery) menu.push({ label: 'Vydat', icon: 'check', onSelect: () => onAction(r, 'hand-over') });
     if (status === 'new' || status === 'confirmed' || status === 'in_production') menu.push({ label: 'Označit jako připravenou', icon: 'check_circle', onSelect: () => onAction(r, 'ready') });
     if (OPEN_STATUSES.includes(status) && windowOver(r)) menu.push({ label: 'Nevyzvednuto', icon: 'person_off', onSelect: () => onAction(r, 'no-show') });
     if (status === 'no_show') menu.push({ label: 'Vrátit stav', icon: 'undo', onSelect: () => onAction(r, 'undo') }, { label: 'Obnovit rezervaci', icon: 'refresh', onSelect: () => onAction(r, 'restore') });
@@ -399,7 +434,19 @@ function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reserva
           {r.number}
         </Link>
       </td>
-      {withTime ? <td className={`${styles.nowrap} ${styles.dim}`}>{windowLabel(r.window)}</td> : null}
+      {withTime ? (
+        <td className={`${styles.nowrap} ${styles.dim}`}>
+          {isDelivery ? (
+            <span className={styles.way}>
+              <Icon name="local_shipping" size={16} />
+              <span className="visually-hidden">Doručení </span>
+              {timeRange(r.window)}
+            </span>
+          ) : (
+            windowLabel(r.window)
+          )}
+        </td>
+      ) : null}
       <td className={styles.colCustomer}>
         <span className={styles.customer}>
           <span className={styles.nameRow}>
@@ -428,18 +475,25 @@ function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reserva
       {withTime ? null : (
         <td className={styles.colWay}>
           <span className={styles.way}>
-            <Icon name="storefront" size={16} />
-            Osobně
+            <Icon name={isDelivery ? 'local_shipping' : 'storefront'} size={16} />
+            {isDelivery ? 'Doručení' : 'Osobně'}
           </span>
           <span className="t-small t-muted">{r.channel === 'web' ? 'z webu' : 'z telefonu'}</span>
         </td>
       )}
       <td className={styles.colStatus}>
-        <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
+        <span className={styles.badges}>
+          <Badge tone={isDelivery && status === 'picked_up' ? 'success' : STATUS_TONE[status]}>{isDelivery && status === 'picked_up' ? 'Doručená' : STATUS_LABEL[status]}</Badge>
+          {request ? <Badge tone="warning">Žádost o doručení</Badge> : null}
+        </span>
       </td>
       <td className={styles.colAction}>
         <span className={styles.actions}>
-          {!onAction ? null : status === 'new' ? (
+          {!onAction ? null : request ? (
+            <ButtonLink to={`/rezervace/${r.id}`} variant="secondary" className={styles.requestLink}>
+              Vyřídit žádost
+            </ButtonLink>
+          ) : isDelivery && status !== 'new' ? null : status === 'new' ? (
             <Button variant="secondary" loading={pending} onClick={() => onAction(r, 'confirm')} aria-label={`Potvrdit rezervaci ${r.number}`}>
               Potvrdit
             </Button>

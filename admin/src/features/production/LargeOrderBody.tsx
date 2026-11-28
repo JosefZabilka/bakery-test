@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { addressLabel, STAGE_WAY, timeRange } from '../delivery/model';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import type { ItemStage, OrderItem, OrderPart, OrderProduction, ReservationDetail } from '../../api/types';
@@ -120,7 +121,9 @@ export function LargeOrderBody({ r, canTick, history, onSplit, printPart, onPrin
 
   const doneParts = prod.parts.filter((p) => p.progress.done).length;
   const percent = prod.progress.items.total ? Math.floor((prod.progress.items.done * 100) / prod.progress.items.total) : 0;
-  const pickupWhen = `${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${short(r.window.start)} – ${short(r.window.end)}`;
+  // Phase 6: a delivery order shows its slot and the request stage (after «jen osobně» it is pickup again).
+  const delivery = r.fulfilment === 'delivery' && r.delivery ? r.delivery : null;
+  const pickupWhen = `${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${delivery ? timeRange(r.window) : `${short(r.window.start)} – ${short(r.window.end)}`}`;
   const shown = allHistory ? history : history.slice(0, 5);
 
   return (
@@ -206,16 +209,18 @@ export function LargeOrderBody({ r, canTick, history, onSplit, printPart, onPrin
             <SideCard title="Předání">
               <KV label="Způsob">
                 <span className={styles.way}>
-                  <Icon name="storefront" size={16} />
-                  Osobně na prodejně
+                  <Icon name={delivery ? 'local_shipping' : 'storefront'} size={16} />
+                  {delivery ? STAGE_WAY[delivery.stage] : 'Osobně na prodejně'}
                 </span>
               </KV>
+              {delivery ? <KV label="Kam">{addressLabel(delivery.address)}</KV> : null}
               <KV label="Kdy">{pickupWhen}</KV>
             </SideCard>
             <SideCard title="Platba">
-              <KV label="Celkem">{czk(r.totalCzk)}</KV>
+              {delivery ? <KV label="Doprava">{delivery.feeCzk === 0 ? 'zdarma' : czk(delivery.feeCzk)}</KV> : null}
+              <KV label="Celkem">{czk(delivery ? delivery.payableCzk : r.totalCzk)}</KV>
               <KV label="Platí" plain>
-                {r.status === 'picked_up' ? 'zaplaceno při předání' : 'při vyzvednutí'}
+                {r.status === 'picked_up' ? 'zaplaceno při předání' : delivery ? 'při převzetí' : 'při vyzvednutí'}
               </KV>
             </SideCard>
             <SideCard title="Historie">

@@ -30,6 +30,7 @@ export const routes: RouteObject[] = [
       { path: '/produkty', lazy: async () => ({ Component: (await import('./features/products/ProductsPage')).ProductsPage }) },
       { path: '/kategorie-webu', lazy: async () => ({ Component: (await import('./features/categories/CategoriesPage')).CategoriesPage }) },
       { path: '/casy-vyzvednuti', lazy: async () => ({ Component: (await import('./features/pickup/PickupSettingsPage')).PickupSettingsPage }) },
+      { path: '/doruceni', lazy: guarded('delivery.manage', 'Doručení', async () => (await import('./features/delivery/DeliverySettingsPage')).DeliverySettingsPage) },
       { path: '/zakaznici', lazy: guarded('customers.view', 'Zákazníci', async () => (await import('./features/customers/CustomersPage')).CustomersPage) },
       { path: '/zakaznici/:id', lazy: guarded('customers.view', 'Zákazníci', async () => (await import('./features/customers/CustomerDetailPage')).CustomerDetailPage) },
       { path: '/statistiky', lazy: guarded('stats.view', 'Statistiky objednávek', async () => (await import('./features/stats/StatsPage')).StatsPage) },

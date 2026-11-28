@@ -153,6 +153,20 @@ describe('orders and ticks (T04–T07)', () => {
     expect(screen.getAllByText('Uloženo 9:00').length).toBeGreaterThan(0);
   });
 
+  it('list rows say Vyzvednutí / Doručení with an icon, and «Žádost o doručení» while it waits (phase 6)', async () => {
+    const pickup = row(detail());
+    const delivery = { ...row(detail({ id: 8, number: 2476, customerName: 'MŠ Kamínky', fulfilment: 'delivery', window: { start: '10:00', end: '11:00' } })), delivery: { status: 'accepted' as const, stage: 'accepted' as const, slot: { start: '10:00', end: '11:00' }, feeCzk: 99 } };
+    const request = { ...row(detail({ id: 9, number: 2477, customerName: 'Eva Bílá', fulfilment: 'delivery', window: { start: '11:00', end: '12:00' } })), delivery: { status: 'pending' as const, stage: 'pending' as const, slot: { start: '11:00', end: '12:00' }, feeCzk: 99 } };
+    routes['GET /workshop/orders'] = () => ({ body: day([pickup, delivery, request]) });
+    renderApp();
+    const link = (n: number) => screen.getAllByRole('link').find((a) => a.textContent?.includes(String(n))) as HTMLElement;
+    await waitFor(() => expect(link(2476)).toBeTruthy());
+    expect(link(2474).textContent).toContain('Vyzvednutí');
+    expect(link(2476).textContent).toContain('Doručení');
+    expect(link(2477).textContent).toContain('Žádost o doručení');
+    expect(link(2476).querySelector('svg')).not.toBeNull();
+  });
+
   it('first tick asks who bakes, then sends the tick with baker and event id, toast with «Vrátit»', async () => {
     const { user } = renderApp('/objednavka/7');
     await screen.findByRole('heading', { name: /Objednávka 2474/ });
