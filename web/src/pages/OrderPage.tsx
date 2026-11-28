@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api/client';
+import { useMe } from '../account/api';
+import { loginPath, registerPath } from '../account/returnTo';
 import { cancelReservation, useGuestReservation, useSettings } from '../api/queries';
 import type { Reservation, ReservationResponse, Shop } from '../api/types';
 import { lastOrder } from '../checkout/session';
@@ -145,12 +147,28 @@ function OrderDetail({ reservation: r, shop, token, number, openCancel }: { rese
           />
           {shop ? <CancelTerms phone={shop.phone} phoneHref={shop.phoneHref} /> : null}
         </div>
+        <AccountCard />
         <p className={styles.note}>
           <Icon name="info" size={20} />
           Stránku otevřete jen odkazem z e-mailu, přihlášení nepotřebujete. Odkaz nikomu neposílejte: kdo ho má, může objednávku zrušit.
         </p>
       </div>
       <CancelDialog open={dialog} reservation={r} address={shop?.address ?? ''} busy={busy} onConfirm={() => void confirm()} onClose={() => setDialog(false)} />
+    </div>
+  );
+}
+
+/** «Chcete mít objednávky na jednom místě?» (G-M01, phase 3): only for visitors without a session. */
+function AccountCard() {
+  const me = useMe();
+  if (me.data !== null) return null;
+  return (
+    <div className={styles.accountCard}>
+      <p className={styles.strong}>Chcete mít objednávky na jednom místě?</p>
+      <p className={styles.small}>S účtem uvidíte všechny objednávky a objednáte znovu jedním klepnutím.</p>
+      <Link to={registerPath('/ucet')} className={`${styles.btnM} ${styles.secondary}`}>
+        Vytvořit účet
+      </Link>
     </div>
   );
 }
@@ -178,7 +196,7 @@ const PROBLEM = {
   expired: {
     icon: 'schedule' as const,
     title: 'Odkaz už neplatí',
-    text: 'Odkazy na objednávku platí 30 dní od vyzvednutí. Tahle objednávka je starší.',
+    text: 'Odkazy na objednávku platí 30 dní od vyzvednutí. Tahle objednávka je starší. Pokud máte účet, najdete ji v profilu.',
     foot: 'Potřebujete s objednávkou pomoct? Zavolejte nám, rádi poradíme.',
   },
 };
@@ -201,6 +219,9 @@ function LinkProblem({ kind, shop }: { kind: 'invalid' | 'expired'; shop: Shop |
               <Icon name="call" size={20} /> Zavolat {shop.phone}
             </a>
           ) : null}
+          <Link to={loginPath('/ucet')} className={`${styles.btn} ${styles.secondary}`}>
+            Přihlásit se
+          </Link>
           <Link to="/nabidka" className={`${styles.btn} ${styles.ghost}`}>
             Prohlédnout nabídku
           </Link>

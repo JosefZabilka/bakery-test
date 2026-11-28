@@ -55,3 +55,8 @@
 .editLink:hover { text-decoration: underline; }
 .kv { display: flex; justify-content: space-between; gap: 12px; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .kv strong { color: var(--text-ink); text-align: right; }
+
+/* WA-M16 login box: Alert + «Přihlásit se» link under it (44 high). */
+.accountBox { display: flex; flex-direction: column; gap: 4px; }
+.accountLink { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; color: var(--accent-crust); font: 600 14px/20px var(--font-sans); text-decoration: none; }
+.accountLink:hover, .accountLink:focus-visible { text-decoration: underline; }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { useMe } from '../account/api';
 import { useSettings } from '../api/queries';
 import { cart } from '../cart/cart';
 import { lastOrder } from '../checkout/session';
@@ -23,6 +24,8 @@ export function ConfirmationPage() {
   usePageMeta(r ? `Rezervace č. ${r.number} je přijatá` : 'Potvrzení rezervace', { noindex: true });
   useNoReferrer();
   const shop = useSettings().data?.shop ?? null;
+  // Signed in: the order is in the profile (P-M01), not only behind the e-mail link.
+  const signedIn = Boolean(useMe().data);
   const headRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     headRef.current?.focus();
@@ -69,7 +72,7 @@ export function ConfirmationPage() {
               <Icon name="calendar_add_on" size={20} /> Přidat do kalendáře
             </a>
           ) : null}
-          <Link to={`/o/${r.number}`} className={`${styles.btn} ${styles.secondaryOrGhost}`}>
+          <Link to={signedIn ? `/ucet/objednavky/${r.number}` : `/o/${r.number}`} className={`${styles.btn} ${styles.secondaryOrGhost}`}>
             Zobrazit objednávku
           </Link>
           {canCancel ? (

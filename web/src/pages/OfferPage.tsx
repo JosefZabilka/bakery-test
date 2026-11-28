@@ -20,6 +20,7 @@ import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Icon } from '../ui/Icon';
 import { ProductCard } from '../ui/ProductCard';
+import { EditBanner } from '../components/EditBanner';
 import styles from './OfferPage.module.css';
 
 const CATEGORY_ORDER = ['chleb', 'pecivo', 'sladke', 'vanocka'];
@@ -100,6 +101,7 @@ export function OfferPage() {
   return (
     <div className={styles.layout}>
       <div className={styles.offer}>
+        <EditBanner />
         <div className={styles.head}>
           <div className={styles.title}>
             <h1 className={styles.h1}>Nabídka</h1>
