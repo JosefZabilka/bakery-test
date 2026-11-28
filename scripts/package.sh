@@ -77,10 +77,11 @@ find "$WWW" -name '*.map' -type f -delete
 find "$WWW" -name '.vite' -type d -prune -exec rm -rf {} +
 
 echo "› api (composer --no-dev)"
+# '/.*' = every dotfile of the api root: .env*, tool caches (.phpstan.cache, .phpunit.cache), configs.
 rsync -a \
-  --exclude '/.env' --exclude '/.env.*' --exclude '/vendor/' --exclude '/var/' --exclude '/tests/' \
-  --exclude '/docs/' --exclude '/public/media/' --exclude '/.php-cs-fixer*' --exclude '/phpstan*' \
-  --exclude '/phpunit*' --exclude '/.phpunit*' --exclude '/.gitignore' --exclude '/db/docker-init/' \
+  --exclude '/.*' --exclude '/vendor/' --exclude '/var/' --exclude '/tests/' \
+  --exclude '/docs/' --exclude '/public/media/' --exclude '/phpstan*' \
+  --exclude '/phpunit*' --exclude '/db/docker-init/' \
   --exclude '.DS_Store' \
   api/ "$WWW/api/"
 $COMPOSER_BIN install -d "$WWW/api" --no-dev --optimize-autoloader --no-interaction --no-progress --quiet
@@ -103,7 +104,7 @@ dirty="$(git status --porcelain 2>/dev/null | head -1)"
 
 # Guard: no secrets, state or dev-only files in the package.
 leaks="$(find "$DIST" \( -name '.env' -o -name '.env.*' -o -name '*.map' -o -name 'install.lock' -o -name 'auto-worker.stamp' \
-  -o -path '*/vendor/phpunit' -o -path '*/api/tests' -o -path '*/media/mock' \) -print)"
+  -o -path '*/vendor/phpunit' -o -path '*/api/tests' -o -path '*/media/mock' -o -path '*/api/.*cache' \) -print)"
 if [ -n "$leaks" ]; then
   echo "Package contains files that must not be uploaded:" >&2
   echo "$leaks" >&2
