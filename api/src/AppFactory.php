@@ -57,6 +57,11 @@ final class AppFactory
                 $g->get('/settings', static fn($rq, $rs) => $shop()->settings($rq, $rs));
                 $g->get('/days', static fn($rq, $rs) => $shop()->days($rq, $rs));
                 $g->get('/products', static fn($rq, $rs) => $shop()->products($rq, $rs));
+                $g->get('/products/{slug:[a-z0-9-]{1,140}}', static fn($rq, $rs, $a) => $shop()->product($rq, $rs, $a));
+                $g->get('/categories', static fn($rq, $rs) => $shop()->categories($rq, $rs));
+                $g->get('/categories/{slug:[a-z0-9-]{1,32}}', static fn($rq, $rs, $a) => $shop()->category($rq, $rs, $a));
+                $g->get('/search', static fn($rq, $rs) => $shop()->search($rq, $rs));
+                $g->get('/home', static fn($rq, $rs) => $shop()->home($rq, $rs));
                 $g->get('/pickup-windows', static fn($rq, $rs) => $shop()->windows($rq, $rs));
                 $g->post('/cart/validate', static fn($rq, $rs) => $shop()->validateCart($rq, $rs));
                 $g->post('/reservations', static fn($rq, $rs) => $shop()->createReservation($rq, $rs));
@@ -90,6 +95,11 @@ final class AppFactory
                 $g->post("/products/{$id}/restore", static fn($rq, $rs, $a) => $admin()->restoreProduct($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
                 $g->post("/products/{$id}/photo", static fn($rq, $rs, $a) => $admin()->productPhoto($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
                 $g->put("/products/{$id}/limits/{$date}", static fn($rq, $rs, $a) => $admin()->productDayLimit($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+
+                $g->get('/categories', static fn($rq, $rs) => $admin()->categories($rq, $rs))->add($can(P::WEB_MANAGE));
+                $g->get("/categories/{$id}", static fn($rq, $rs, $a) => $admin()->category($rq, $rs, $a))->add($can(P::WEB_MANAGE));
+                $g->put("/categories/{$id}", static fn($rq, $rs, $a) => $admin()->updateCategory($rq, $rs, $a))->add($can(P::WEB_MANAGE));
+                $g->post("/categories/{$id}/photo", static fn($rq, $rs, $a) => $admin()->categoryPhoto($rq, $rs, $a))->add($can(P::WEB_MANAGE));
 
                 $g->get('/settings/pickup', static fn($rq, $rs) => $admin()->pickupSettings($rq, $rs))->add($can(P::PICKUP_MANAGE));
                 $g->put('/settings/pickup', static fn($rq, $rs) => $admin()->savePickupSettings($rq, $rs))->add($can(P::PICKUP_MANAGE));
