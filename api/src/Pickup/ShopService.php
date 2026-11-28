@@ -6,6 +6,7 @@ namespace Bakery\Pickup;
 
 use Bakery\Catalog\Stock;
 use Bakery\Reservations\Cart;
+use Bakery\Reservations\CartCheck;
 use Bakery\Reservations\StockGuard;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
@@ -84,9 +85,9 @@ final class ShopService
     }
 
     /** @return array<string, mixed> */
-    public function windows(\DateTimeImmutable $date): array
+    public function windows(\DateTimeImmutable $date, ?int $excludeReservationId = null): array
     {
-        $windows = $this->calendar->windows($date);
+        $windows = $this->calendar->windows($date, $excludeReservationId);
         $allFull = $windows === [] || array_sum(array_column($windows, 'free')) === 0;
         $next = null;
         if ($allFull) {
@@ -110,15 +111,23 @@ final class ShopService
     /**
      * POST /public/cart/validate: re-check quantities for a day (day change, before submit).
      *
+     * With `$excludeReservationId` (a customer editing an order) that order's own pieces and
+     * window place count as free, and `$keepProductIds` (its items) stay allowed even when
+     * hidden on the web since (same rules as the edit itself).
+     *
      * @param array<string, mixed> $body
+     * @param list<int> $keepProductIds
      * @return array<string, mixed>
      */
-    public function validateCart(array $body): array
+    public function validateCart(array $body, ?int $excludeReservationId = null, array $keepProductIds = []): array
     {
         $date = PickupCalendar::parseDate($body['date'] ?? null);
         $items = Cart::parse($body['items'] ?? [], true);
         $windowId = is_int($body['windowId'] ?? null) ? $body['windowId'] : null;
-        $check = $this->guard->check($date, $items, $windowId, true);
+        $check = $this->guard->check($date, $items, $windowId, $keepProductIds === [], $excludeReservationId);
+        if ($keepProductIds !== []) {
+            $check = $this->onlyWebOrKept($check, $keepProductIds);
+        }
         $windows = $this->calendar->windows($date);
         $start = $check->window['start'] ?? ($windows[0]['start'] ?? null);
         $rules = $this->calendar->rules();
@@ -133,5 +142,21 @@ final class ShopService
             'cancelUntil' => $cancelUntil?->setTimezone(PickupCalendar::tz())->format(DATE_ATOM),
             'selfCancelEnabled' => $rules->selfCancelEnabled,
         ];
+    }
+    /** @param list<int> $keepProductIds */
+    private function onlyWebOrKept(CartCheck $check, array $keepProductIds): CartCheck
+    {
+        $ids = array_column($check->lines, 'productId');
+        $rows = $ids === [] ? [] : Database::all(
+            $this->pdo,
+            'SELECT id FROM products WHERE id IN (' . Database::placeholders($ids) . ') AND visible_on_web = 1 AND deleted_at IS NULL',
+            $ids,
+        );
+        $onWeb = array_map('intval', array_column($rows, 'id'));
+        $lines = array_map(static fn(array $l): array => in_array($l['productId'], $keepProductIds, true) || in_array($l['productId'], $onWeb, true)
+            ? $l
+            : ['qty' => 0, 'remaining' => 0, 'issue' => 'unavailable'] + $l, $check->lines);
+
+        return new CartCheck($lines, $check->windowId, $check->window);
     }
 }

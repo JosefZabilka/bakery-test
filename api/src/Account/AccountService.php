@@ -225,6 +225,29 @@ final class AccountService
         return ['fromNumber' => (int) $row['number']] + $check;
     }
 
+    /**
+     * POST /me/reservations/{number}/validate {date, items, windowId?}: the cart check for
+     * "Upravit" (Q7). Like /public/cart/validate, but the order's own pieces and window place
+     * count as free, its items stay allowed when hidden on the web since, and the day's
+     * windows come along (same view the PATCH will judge by).
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function validateEdit(CustomerSession $customer, int $number, array $body): array
+    {
+        $row = $this->owned($customer, $number);
+        if (!in_array($row['status'], ['new', 'confirmed'], true)) {
+            throw new ApiError(409, 'not_editable', 'Vyzvednutou ani zrušenou rezervaci nejde upravit.');
+        }
+        $id = (int) $row['id'];
+        $oldIds = array_column($this->repo->items([$id])[$id], 'productId');
+        $check = $this->shop->validateCart($body, $id, array_map('intval', $oldIds));
+        $windows = $this->shop->windows(PickupCalendar::parseDate($body['date'] ?? null), $id);
+
+        return $check + ['windows' => $windows['windows'], 'allFull' => $windows['allFull'], 'nextFreeDay' => $windows['nextFreeDay']];
+    }
+
     /** @return array<string, mixed> */
     private function owned(CustomerSession $customer, int $number): array
     {

@@ -140,6 +140,12 @@ final class CustomerActions
         return Json::respond($response, $this->services->account()->reorder(self::customer($request), (int) $args['number'], is_array($body) ? $body : []));
     }
 
+    /** @param array<string, string> $args */
+    public function validateEdit(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, $this->services->account()->validateEdit(self::customer($request), (int) $args['number'], Json::body($request)));
+    }
+
     public function favourites(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         return Json::respond($response, $this->services->account()->favourites(self::customer($request), $request->getQueryParams()['limit'] ?? null));

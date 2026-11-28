@@ -99,6 +99,7 @@ final class AppFactory
                 $g->get("/reservations/{$number}", static fn($rq, $rs, $a) => $customer()->reservation($rq, $rs, $a));
                 $g->patch("/reservations/{$number}", static fn($rq, $rs, $a) => $customer()->updateReservation($rq, $rs, $a));
                 $g->post("/reservations/{$number}/cancel", static fn($rq, $rs, $a) => $customer()->cancel($rq, $rs, $a));
+                $g->post("/reservations/{$number}/validate", static fn($rq, $rs, $a) => $customer()->validateEdit($rq, $rs, $a));
                 $g->post("/reservations/{$number}/reorder", static fn($rq, $rs, $a) => $customer()->reorder($rq, $rs, $a));
                 $g->get('/favourites', static fn($rq, $rs) => $customer()->favourites($rq, $rs));
             })->add($customerOnly);
