@@ -4,3 +4,4 @@ vendor/
 .env.local
 dist/
 .DS_Store
+dist-ssr/

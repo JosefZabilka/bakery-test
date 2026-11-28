@@ -12,9 +12,10 @@ import { addDays } from '../lib/announcement';
 import { copyOf } from '../lib/categoryCopy';
 import { dayAcc, dayShort } from '../lib/czechDays';
 import { formatCzk, formatDay, formatTime } from '../lib/format';
-import { categoryPath } from '../lib/paths';
+import { categoryPath, productPath } from '../lib/paths';
 import { photoProps } from '../lib/photo';
 import { usePageMeta } from '../lib/usePageMeta';
+import { breadcrumbLd, productLd } from '../seo/jsonLd';
 import { Alert } from '../ui/Alert';
 import { Badge } from '../ui/Badge';
 import { Button, ButtonLink } from '../ui/Button';
@@ -84,7 +85,15 @@ function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSel
   const calendar = useDays();
   const state = useCart();
   const add = useAddToCart();
-  usePageMeta(product.name, { description: product.description ?? `${product.name} z Pekárny U Lípy. Zarezervujte si ho a vyzvedněte v prodejně.` });
+  usePageMeta(product.name, {
+    description: product.description ?? `${product.name} z Pekárny U Lípy. Zarezervujte si ho a vyzvedněte v prodejně.`,
+    image: product.photos[0]?.src ?? product.photo?.src,
+    type: 'product',
+    jsonLd: (origin) => [
+      productLd(data, productPath(product.slug), origin),
+      breadcrumbLd([{ name: 'Nabídka', path: '/nabidka' }, { name: category.name, path: categoryPath(category.slug) }, { name: product.name, path: productPath(product.slug) }], origin),
+    ],
+  });
 
   const today = settings.data?.now.slice(0, 10);
   const tabs = data.days.filter((d) => d.bookable && d.availability !== 'not_baked' && d.availability !== 'unavailable');

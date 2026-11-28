@@ -155,6 +155,33 @@ Light mode only; Figma W-M01/02/18–23/46–52/56, W-D01/02/06/07/15–19 (meas
   Category tips that promised delivery were reworded in the seeder.
 - Stand-in photos (Pixabay, Q21) in `web/public/img` as AVIF/WebP/JPEG at 640/1280 (`<Picture>`).
 
+## Phase 2 SEO and prerender (`web/`)
+
+Public pages are rendered to static HTML at build time; the browser hydrates them and refetches live data.
+
+- `make web-static` (= `npm run build:static -w web`, needs the API: `API_URL`, default `http://127.0.0.1:8180`):
+  `vite build`, SSR build of `web/src/entry-server.tsx` (to `web/dist-ssr/`, gitignored), then
+  `web/scripts/prerender.mjs` writes `dist/<path>.html` for Domů, Nabídka (shell, stock stays live), O nás, every
+  category and every product, both legal pages, plus `404.html`, `spa.html` (shell of client-only pages),
+  `sitemap.xml` (all of them) and `robots.txt` (+ `Sitemap:`). Canonical origin = `SITE_URL`, else the shop's
+  `webUrl` setting (`https://pekarnaulipy.cz`). The build fails on a page without a unique title/description,
+  without exactly one `h1`, with a wrong canonical or invalid JSON-LD.
+- Try it: `make web-static && API_URL=http://127.0.0.1:8180 npm run preview -w web` → http://localhost:5180;
+  view source of `/`, `/co-peceme/chleb`, `/nabidka/kvaskovy-chleb`, `/sitemap.xml`; `/neco` answers 404.
+- Head per page from `usePageMeta` (one source for prerender and client navigation, `web/src/seo/`): title,
+  description (≤ 160 chars), canonical, `og:*`, `twitter:card`, JSON-LD: `Bakery` with opening hours (Domů,
+  O nás), `Product` with offer (detail), `BreadcrumbList` (category, detail, O nás). Private pages: `noindex`, no
+  canonical, no JSON-LD.
+- Hydration: the page carries the data it was rendered with (`window.__BAKERY_STATE__`); queries refetch at once,
+  so stock, badges and deadlines update right after load. A URL with a query (`?den=`) renders fresh instead.
+  Prerendered text is as old as the build: rebuild after menu changes (daily cron on the host is enough).
+- Mobile/desktop differences are CSS (`.only-mobile` / `.only-desktop`, `Button fullWidth="mobile"`), not
+  `useMediaQuery`, so one HTML fits every viewport without a jump after hydration. Lazy pages get their CSS and
+  modulepreload links in the prerendered `<head>` (from Vite's manifest; `PAGE_MODULES` in `entry-server.tsx`).
+- Hosting: `web/public/.htaccess` (Apache) serves `<path>.html`, the shell for client-only pages and products newer
+  than the build, the 404 page with status 404, 301 for trailing slashes, long cache for `/assets/`, no-referrer +
+  no-store for `/o/…`. `vite preview` does the same (`web/src/seo/staticRoutes.ts`).
+
 ## Phase 2 admin: Kategorie na webu
 
 `/admin/kategorie-webu` (owner only, `web.manage`; not designed, Q8, built from the kit): cards per category,

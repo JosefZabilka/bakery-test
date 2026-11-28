@@ -8,7 +8,7 @@ WEB_PORT ?= 5180
 ADMIN_PORT ?= 5181
 DB_PORT ?= 3316
 
-.PHONY: help install db mailpit api worker web admin migrate seed reset-db check check-api check-web check-admin
+.PHONY: help install db mailpit api worker web web-static admin migrate seed reset-db check check-api check-web check-admin
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -39,6 +39,9 @@ worker: ## Mail worker loop: sends email_outbox through PHPMailer every 10 s
 
 web: ## Customer website (Vite) on http://localhost:$(WEB_PORT)
 	npm run dev -w web -- --port $(WEB_PORT) --strictPort
+
+web-static: ## Build the website with prerendered public pages, sitemap.xml, robots.txt (needs the API on $(API_PORT))
+	API_URL=http://127.0.0.1:$(API_PORT) npm run build:static -w web
 
 admin: ## Admin (Vite) on http://localhost:$(ADMIN_PORT)/admin/
 	npm run dev -w admin -- --port $(ADMIN_PORT) --strictPort

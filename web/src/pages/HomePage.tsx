@@ -12,6 +12,7 @@ import { kinds } from '../lib/categoryCopy';
 import { MAPS_URL } from '../lib/paths';
 import { hoursCompact, hoursRows, statusBadge } from '../lib/shopStatus';
 import { usePageMeta } from '../lib/usePageMeta';
+import { bakeryLd } from '../seo/jsonLd';
 import { Alert } from '../ui/Alert';
 import { Badge } from '../ui/Badge';
 import { ButtonLink } from '../ui/Button';
@@ -22,11 +23,13 @@ import styles from './HomePage.module.css';
 const IN_STORE_FALLBACK = ['Káva s sebou', 'Mouka z mlýna Herbia na váhu', 'Kvásek na domácí pečení zdarma', 'Platba kartou i hotově'];
 /** W-M01 / W-D01 Domů. */
 export function HomePage() {
-  usePageMeta('', {
-    description: 'Rodinná pekárna v Brně-Žabovřeskách od roku 1998. Kváskový chléb, rohlíky a koláče z naší pece. Zarezervujte si pečivo na zítřek a vyzvedněte ho v prodejně.',
-  });
   const home = useHome();
   const settings = useSettings();
+  usePageMeta('Pekárna U Lípy – kváskový chléb a pečivo v Žabovřeskách', {
+    absoluteTitle: true,
+    description: 'Rodinná pekárna v Brně-Žabovřeskách od roku 1998. Kváskový chléb, rohlíky a koláče z naší pece. Zarezervujte si pečivo na zítřek a vyzvedněte ho v prodejně.',
+    jsonLd: (origin) => (settings.data ? [bakeryLd(settings.data, origin)] : []),
+  });
   const days = useDays();
   const add = useAddToCart();
 

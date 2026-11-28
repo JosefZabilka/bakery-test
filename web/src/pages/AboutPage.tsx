@@ -4,6 +4,7 @@ import { dayAcc } from '../lib/czechDays';
 import { formatTime } from '../lib/format';
 import { offerDays } from './OfferPage';
 import { usePageMeta } from '../lib/usePageMeta';
+import { bakeryLd, breadcrumbLd } from '../seo/jsonLd';
 import { ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Picture } from '../ui/Picture';
@@ -41,11 +42,14 @@ export function deadlineSentence(days: ReturnType<typeof offerDays>, today: stri
 
 /** W-M02 / W-D02 O nás: static copy; only the CTA deadline line comes from the calendar. */
 export function AboutPage() {
-  usePageMeta('O nás – rodinná pekárna v Žabovřeskách od roku 1998', {
-    description: 'Pekárna U Lípy peče v Brně-Žabovřeskách od roku 1998. Šest pekařů, jedna kamenná pec, kvas bez zlepšujících přípravků a mouka z mlýna Herbia.',
-  });
   const days = useDays();
   const settings = useSettings();
+  usePageMeta('O nás – rodinná pekárna od roku 1998', {
+    description: 'Pekárna U Lípy peče v Brně-Žabovřeskách od roku 1998. Šest pekařů, jedna kamenná pec, kvas bez zlepšujících přípravků a mouka z mlýna Herbia.',
+    image: '/img/baker-1280.jpg',
+    type: 'article',
+    jsonLd: (origin) => (settings.data ? [bakeryLd(settings.data, origin), breadcrumbLd([{ name: 'Domů', path: '/' }, { name: 'O nás', path: '/o-nas' }], origin)] : []),
+  });
   const today = settings.data?.now.slice(0, 10);
   const sentence = days.data && today ? deadlineSentence(offerDays(days.data.days), today) : null;
   const cancelTime = settings.data ? formatTime(settings.data.selfCancel.rule.time) : '18:00';

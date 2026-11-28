@@ -12,6 +12,8 @@ import { copyOf, kinds, splitFact } from '../lib/categoryCopy';
 import { dayAcc } from '../lib/czechDays';
 import { photoProps } from '../lib/photo';
 import { usePageMeta } from '../lib/usePageMeta';
+import { categoryPath } from '../lib/paths';
+import { breadcrumbLd } from '../seo/jsonLd';
 import { Alert } from '../ui/Alert';
 import { Button, ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -42,7 +44,11 @@ export function CategoryPage() {
   const data = query.data;
   const category = data?.category;
   const copy = copyOf(slug, category?.name ?? slug);
-  usePageMeta(category ? (category.title ?? category.name) : 'Co pečeme', { description: category?.lead ?? undefined });
+  usePageMeta(category ? (category.title ?? category.name) : 'Co pečeme', {
+    description: category?.lead ?? undefined,
+    image: category?.photo?.src,
+    jsonLd: (origin) => (category ? [breadcrumbLd([{ name: 'Domů', path: '/' }, { name: category.name, path: categoryPath(category.slug) }], origin)] : []),
+  });
 
   // Skeletons only after 300 ms (W-M50), so fast answers don't flash.
   const [slow, setSlow] = useState(false);
