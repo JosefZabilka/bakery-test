@@ -61,7 +61,7 @@ final class StatsFilter
                 $categorySlug = (string) $row['slug'];
             }
         }
-        if ($fields !== [] || $from === null) {
+        if ($fields !== [] || $to === null) {
             throw ApiError::validation($fields);
         }
 

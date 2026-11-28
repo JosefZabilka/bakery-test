@@ -35,10 +35,10 @@ final class StatsService
     {
         $current = $this->totals($f);
         $previous = $this->totals($f->previous());
-        $kpi = static fn(string $key, int|float $cur, int|float $prev): array => [
+        $kpi = static fn(int $cur, int $prev): array => [
             'value' => $cur,
             'previous' => $prev,
-            'deltaPct' => $prev == 0 ? null : round(($cur - $prev) / $prev * 100, 1),
+            'deltaPct' => $prev === 0 ? null : round(($cur - $prev) / $prev * 100, 1),
         ];
 
         return [
@@ -46,12 +46,12 @@ final class StatsService
             'range' => ['from' => $f->from->format('Y-m-d'), 'to' => $f->to->format('Y-m-d'), 'days' => $f->length()],
             'previousRange' => ['from' => $f->previous()->from->format('Y-m-d'), 'to' => $f->previous()->to->format('Y-m-d')],
             'kpis' => [
-                'orders' => $kpi('orders', $current['orders'], $previous['orders']),
-                'revenueCzk' => $kpi('revenue', $current['revenue'], $previous['revenue']),
-                'averageCzk' => $kpi('average', $current['average'], $previous['average']),
-                'pieces' => $kpi('pieces', $current['pieces'], $previous['pieces']),
-                'cancelled' => $kpi('cancelled', $current['cancelled'], $previous['cancelled']) + ['ratePct' => $current['cancelRate']],
-                'largeOrders' => $kpi('large', $current['large'], $previous['large']),
+                'orders' => $kpi($current['orders'], $previous['orders']),
+                'revenueCzk' => $kpi($current['revenue'], $previous['revenue']),
+                'averageCzk' => $kpi($current['average'], $previous['average']),
+                'pieces' => $kpi($current['pieces'], $previous['pieces']),
+                'cancelled' => $kpi($current['cancelled'], $previous['cancelled']) + ['ratePct' => $current['cancelRate']],
+                'largeOrders' => $kpi($current['large'], $previous['large']),
             ],
             'fulfilment' => $this->fulfilment($f),
             'cancellations' => [
@@ -63,8 +63,10 @@ final class StatsService
             'largeOrderThreshold' => $this->threshold(),
             'empty' => $current['orders'] + $current['cancelled'] === 0,
             'deliveryEnabled' => $this->settings->bool('delivery_enabled', false),
-            'categories' => array_map(static fn(array $c): array => ['id' => (int) $c['id'], 'slug' => $c['slug'], 'name' => $c['name']],
-                Database::all($this->pdo, 'SELECT id, slug, name FROM product_categories ORDER BY sort, id')),
+            'categories' => array_map(
+                static fn(array $c): array => ['id' => (int) $c['id'], 'slug' => $c['slug'], 'name' => $c['name']],
+                Database::all($this->pdo, 'SELECT id, slug, name FROM product_categories ORDER BY sort, id')
+            ),
         ];
     }
 
@@ -340,7 +342,9 @@ final class StatsService
         [$amount, $pieces, $mParams] = $f->measures();
         [$where, $wParams] = $f->where();
         $t = $this->threshold();
-        $row = Database::run($this->pdo, "SELECT
+        $row = Database::run(
+            $this->pdo,
+            "SELECT
                 COALESCE(SUM(x.status <> 'cancelled'), 0) AS orders,
                 COALESCE(SUM(CASE WHEN x.status <> 'cancelled' THEN x.amount END), 0) AS revenue,
                 COALESCE(SUM(CASE WHEN x.status <> 'cancelled' THEN x.pieces END), 0) AS pieces,
@@ -350,7 +354,8 @@ final class StatsService
                 COALESCE(SUM(x.status = 'cancelled' AND x.cancel_source = 'no_show'), 0) AS by_no_show,
                 COALESCE(SUM(x.status <> 'cancelled' AND (x.item_count >= ? OR x.total_czk >= ?)), 0) AS large
             FROM (SELECT r.status, r.cancel_source, r.item_count, r.total_czk, {$amount} AS amount, {$pieces} AS pieces FROM reservations r WHERE {$where}) x",
-            [$t['minQty'], $t['minTotalCzk'], ...$mParams, ...$wParams])->fetch();
+            [$t['minQty'], $t['minTotalCzk'], ...$mParams, ...$wParams]
+        )->fetch();
         $row = is_array($row) ? $row : [];
         $orders = (int) ($row['orders'] ?? 0);
         $revenue = (int) ($row['revenue'] ?? 0);
