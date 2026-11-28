@@ -52,9 +52,12 @@ export function PickupSettingsPage() {
           </Button>
         </Alert>
       ) : (
-        <SettingsForm key={settings.dataUpdatedAt} saved={settings.data} />
+        <>
+          <SettingsForm key={settings.dataUpdatedAt} saved={settings.data} />
+          {/* Below the form only once it is there, so the card doesn't jump (CLS). */}
+          <ClosedDays />
+        </>
       )}
-      <ClosedDays />
     </div>
   );
 }
