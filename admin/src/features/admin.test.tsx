@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PickupSettings } from '../api/types';
 import { list, me, product, productList, reservation } from '../test/fixtures';
 import { mockApi, renderApp } from '../test/render';
@@ -80,6 +80,12 @@ describe('Rezervace (R01–R04)', () => {
 
 describe('Detail rezervace (R06, R08)', () => {
   it('shows a customer cancel as "Zrušil zákazník" in status and history', async () => {
+    // The label says "dnes"/"včera" near today: pin the clock so the date reads as a weekday.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-25T12:00:00+01:00'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const cancelled = reservation({
       status: 'cancelled',
       cancelSource: 'customer',
