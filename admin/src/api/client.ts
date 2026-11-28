@@ -21,6 +21,7 @@ export class ApiError extends Error {
 
 const BASE = '/api/v1';
 const TIMEOUT_MS = 15000;
+const UPLOAD_TIMEOUT_MS = 60000;
 const NETWORK_MESSAGE = 'Nepodařilo se spojit se serverem. Zkontrolujte připojení a zkuste to znovu.';
 
 export function readCookie(name: string): string | null {
@@ -37,16 +38,17 @@ async function ensureCsrf(): Promise<string> {
 
 async function request<T>(method: string, path: string, body?: unknown, csrf?: string): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (csrf) headers['X-CSRF-Token'] = csrf;
   let response: Response;
   try {
     response = await fetch(BASE + path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       credentials: 'same-origin',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(isForm ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
     });
   } catch {
     throw new ApiError(0, 'network', NETWORK_MESSAGE);
@@ -67,18 +69,25 @@ async function request<T>(method: string, path: string, body?: unknown, csrf?: s
   return data as T;
 }
 
+async function withCsrf<T>(send: (csrf: string) => Promise<T>): Promise<T> {
+  const csrf = await ensureCsrf();
+  try {
+    return await send(csrf);
+  } catch (e) {
+    // The token cookie may have been replaced meanwhile (another tab logged in): retry once.
+    if (e instanceof ApiError && e.code === 'csrf_failed' && readCookie('bakery_csrf') !== csrf) {
+      return send(readCookie('bakery_csrf') ?? '');
+    }
+    throw e;
+  }
+}
+
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  async post<T>(path: string, body?: unknown): Promise<T> {
-    const csrf = await ensureCsrf();
-    try {
-      return await request<T>('POST', path, body ?? {}, csrf);
-    } catch (e) {
-      // The token cookie may have been replaced meanwhile (another tab logged in): retry once.
-      if (e instanceof ApiError && e.code === 'csrf_failed' && readCookie('bakery_csrf') !== csrf) {
-        return request<T>('POST', path, body ?? {}, readCookie('bakery_csrf') ?? '');
-      }
-      throw e;
-    }
-  },
+  post: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('POST', path, body ?? {}, csrf)),
+  put: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('PUT', path, body ?? {}, csrf)),
+  patch: <T>(path: string, body?: unknown) => withCsrf((csrf) => request<T>('PATCH', path, body ?? {}, csrf)),
+  delete: <T>(path: string) => withCsrf((csrf) => request<T>('DELETE', path, undefined, csrf)),
+  /** multipart/form-data (photo upload); the browser sets the boundary. */
+  upload: <T>(path: string, form: FormData) => withCsrf((csrf) => request<T>('POST', path, form, csrf)),
 };

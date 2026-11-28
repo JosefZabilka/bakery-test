@@ -33,7 +33,7 @@ final class ProductService
     ) {}
 
     /** @return array<string, mixed> */
-    public function list(?string $category, string $q, bool $deleted): array
+    public function list(?string $category, string $q, bool $deleted, ?\DateTimeImmutable $date = null): array
     {
         $sql = 'SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p JOIN product_categories c ON c.id = p.category_id WHERE '
             . ($deleted ? 'p.deleted_at IS NOT NULL' : 'p.deleted_at IS NULL');
@@ -52,16 +52,17 @@ final class ProductService
             LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL GROUP BY c.id ORDER BY c.sort');
 
         return [
-            'products' => $this->views($rows),
+            'date' => ($date ?? $this->calendar->today())->format('Y-m-d'),
+            'products' => $this->views($rows, $date),
             'categories' => array_map(static fn(array $c): array => ['slug' => $c['slug'], 'name' => $c['name'], 'count' => (int) $c['n']], $counts),
             'total' => array_sum(array_map(static fn(array $c): int => (int) $c['n'], $counts)),
         ];
     }
 
     /** @return array<string, mixed> */
-    public function get(int $id): array
+    public function get(int $id, ?\DateTimeImmutable $date = null): array
     {
-        return $this->views([$this->row($id)])[0];
+        return $this->views([$this->row($id)], $date)[0];
     }
 
     /**
@@ -393,11 +394,14 @@ final class ProductService
      * @param list<array<string, mixed>> $rows
      * @return list<array<string, mixed>>
      */
-    private function views(array $rows): array
+    private function views(array $rows, ?\DateTimeImmutable $date = null): array
     {
         $ids = array_map(static fn(array $r): int => (int) $r['id'], $rows);
         $days = $this->bakingDays($ids);
         $today = (int) $this->calendar->today()->format('N');
+        // Stock of the day (default today) for the "Dnes" badge, the one-day limit and phone orders.
+        $stockDate = $date ?? $this->calendar->today();
+        $stock = $this->stock->forDay($stockDate, $ids);
 
         return array_map(fn(array $r): array => [
             'id' => (int) $r['id'],
@@ -413,6 +417,14 @@ final class ProductService
             'bakesToday' => in_array($today, $days[(int) $r['id']] ?? [], true),
             'photo' => $this->media->photo(is_string($r['photo_path']) ? $r['photo_path'] : null, is_string($r['photo_variants']) ? $r['photo_variants'] : null),
             'deletedAt' => $r['deleted_at'] === null ? null : (new \DateTimeImmutable((string) $r['deleted_at'], new \DateTimeZone('UTC')))->setTimezone(PickupCalendar::tz())->format(DATE_ATOM),
+            'stock' => isset($stock[(int) $r['id']]) ? [
+                'date' => $stockDate->format('Y-m-d'),
+                'baked' => $stock[(int) $r['id']]['baked'],
+                'limit' => $stock[(int) $r['id']]['limit'],
+                'reserved' => $stock[(int) $r['id']]['reserved'],
+                'remaining' => $stock[(int) $r['id']]['remaining'],
+                'override' => $stock[(int) $r['id']]['override'],
+            ] : null,
         ], $rows);
     }
 

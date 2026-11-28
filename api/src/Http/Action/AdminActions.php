@@ -122,13 +122,14 @@ final class AdminActions
             is_string($query['category'] ?? null) ? $query['category'] : null,
             is_string($query['q'] ?? null) ? mb_substr(trim($query['q']), 0, 100) : '',
             ($query['deleted'] ?? '') === '1',
+            $this->optionalDate($query['date'] ?? null),
         ));
     }
 
     /** @param array<string, string> $args */
     public function product(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        return Json::respond($response, ['product' => $this->services->products()->get((int) $args['id'])]);
+        return Json::respond($response, ['product' => $this->services->products()->get((int) $args['id'], $this->optionalDate($request->getQueryParams()['date'] ?? null))]);
     }
 
     public function createProduct(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -238,6 +239,14 @@ final class AdminActions
         $view['cancelState'] = ReservationRepository::cancelState($row, $this->services->calendar()->rules()->selfCancelEnabled, $this->services->clock);
 
         return $view;
+    }
+
+    private function optionalDate(mixed $value): ?\DateTimeImmutable
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        return PickupCalendar::parseDate($value);
     }
 
     private function staff(ServerRequestInterface $request): StaffSession
