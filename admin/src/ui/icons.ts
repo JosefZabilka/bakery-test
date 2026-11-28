@@ -50,6 +50,7 @@ import more_vert from '@material-symbols/svg-400/outlined/more_vert.svg?raw';
 import filter_list from '@material-symbols/svg-400/outlined/filter_list.svg?raw';
 import dns from '@material-symbols/svg-400/outlined/dns.svg?raw';
 import person_add from '@material-symbols/svg-400/outlined/person_add.svg?raw';
+import call_split from '@material-symbols/svg-400/outlined/call_split.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -105,6 +106,7 @@ export const icons = {
   filter_list: pathOf(filter_list),
   dns: pathOf(dns),
   person_add: pathOf(person_add),
+  call_split: pathOf(call_split),
 } as const;
 
 export type IconName = keyof typeof icons;

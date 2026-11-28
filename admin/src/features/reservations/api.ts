@@ -1,11 +1,22 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { KnownCustomer, ReservationDetail, ReservationList, ReservationStatus } from '../../api/types';
+import type { DisplayStatus, KnownCustomer, ReservationDetail, ReservationList } from '../../api/types';
 import type { Tone } from '../../ui/Badge';
 
-export const STATUS_LABEL: Record<ReservationStatus, string> = { new: 'Nová', confirmed: 'Potvrzená', picked_up: 'Vyzvednutá', cancelled: 'Zrušená' };
-// R01: Vyzvednutá is Neutral on a muted row.
-export const STATUS_TONE: Record<ReservationStatus, Tone> = { new: 'warning', confirmed: 'neutral', picked_up: 'neutral', cancelled: 'danger' };
+export const STATUS_LABEL: Record<DisplayStatus, string> = {
+  new: 'Nová',
+  confirmed: 'Potvrzená',
+  in_production: 'Ve výrobě',
+  ready: 'Připravená',
+  picked_up: 'Vyzvednutá',
+  cancelled: 'Zrušená',
+  no_show: 'Nevyzvednutá',
+};
+// R01 / t1062 03 §1: Vyzvednutá is Neutral on a muted row; Nevyzvednutá Danger, muted like Zrušená.
+export const STATUS_TONE: Record<DisplayStatus, Tone> = { new: 'warning', confirmed: 'neutral', in_production: 'info', ready: 'success', picked_up: 'neutral', cancelled: 'danger', no_show: 'danger' };
+/** Statuses the order can still be handed over / edited from (phase 5 adds Ve výrobě and Připravená). */
+export const OPEN_STATUSES: DisplayStatus[] = ['new', 'confirmed', 'in_production', 'ready'];
+export const isMuted = (s: DisplayStatus) => s === 'cancelled' || s === 'picked_up' || s === 'no_show';
 export const CHANNEL_LABEL = { web: 'Web', phone: 'Telefon' } as const;
 
 export type ListParams = { date: string; range: 'day' | 'week'; q: string; customerId?: number | null };
@@ -33,7 +44,7 @@ export function useReservation(id: number, enabled = true) {
   });
 }
 
-export type StatusAction = 'confirm' | 'hand-over' | 'cancel' | 'restore' | 'undo';
+export type StatusAction = 'confirm' | 'hand-over' | 'cancel' | 'restore' | 'undo' | 'ready' | 'no-show';
 
 /** Status steps; every change refreshes lists, the detail and the bake list. */
 export function useStatusAction() {
@@ -45,6 +56,7 @@ export function useStatusAction() {
       qc.setQueryData(['reservations', 'detail', data.reservation.id], data.reservation);
       void qc.invalidateQueries({ queryKey: ['reservations', 'list'] });
       void qc.invalidateQueries({ queryKey: ['production'] });
+      void qc.invalidateQueries({ queryKey: ['large-orders'] });
       void qc.invalidateQueries({ queryKey: ['products'] });
     },
   });
