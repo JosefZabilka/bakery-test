@@ -11,8 +11,9 @@ import { addDays } from '../lib/announcement';
 import { copyOf, kinds, splitFact } from '../lib/categoryCopy';
 import { dayAcc } from '../lib/czechDays';
 import { photoProps } from '../lib/photo';
-import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
+import { categoryPath } from '../lib/paths';
+import { breadcrumbLd } from '../seo/jsonLd';
 import { Alert } from '../ui/Alert';
 import { Button, ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -37,14 +38,17 @@ function dayWord(date: string, today: string | undefined, withDate: boolean): st
 /** W-M46–W-M52 / W-D15–W-D19 Co pečeme › category. */
 export function CategoryPage() {
   const { slug = '' } = useParams();
-  const desktop = useMediaQuery(DESKTOP);
   const query = useCategory(slug);
   const settings = useSettings();
   const add = useAddToCart();
   const data = query.data;
   const category = data?.category;
   const copy = copyOf(slug, category?.name ?? slug);
-  usePageMeta(category ? (category.title ?? category.name) : 'Co pečeme', { description: category?.lead ?? undefined });
+  usePageMeta(category ? (category.title ?? category.name) : 'Co pečeme', {
+    description: category?.lead ?? undefined,
+    image: category?.photo?.src,
+    jsonLd: (origin) => (category ? [breadcrumbLd([{ name: 'Domů', path: '/' }, { name: category.name, path: categoryPath(category.slug) }], origin)] : []),
+  });
 
   // Skeletons only after 300 ms (W-M50), so fast answers don't flash.
   const [slow, setSlow] = useState(false);
@@ -63,9 +67,9 @@ export function CategoryPage() {
           <div className={styles.heroText}>
             <h1 className={styles.title}>{copy.name}</h1>
             <span className={styles.skeletonText} aria-hidden="true" />
-            {!desktop ? <span className={styles.heroPhoto} /> : null}
+            <span className={`${styles.heroPhoto} only-mobile`} />
           </div>
-          {desktop ? <span className={styles.heroPhoto} /> : null}
+          <span className={`${styles.heroPhoto} only-desktop`} />
         </section>
         <section className={styles.products} aria-labelledby="cat-products">
           <h2 id="cat-products" className={styles.h2} aria-live="polite">
@@ -115,7 +119,8 @@ export function CategoryPage() {
             {name || '\u00a0'}
           </h1>
           {category?.lead ? <p className={styles.lead}>{category.lead}</p> : query.isPending ? <span className={styles.skeletonText} aria-hidden="true" /> : null}
-          {!desktop ? <HeroPhoto data={data} /> : null}
+          {/* One photo per breakpoint (inside the text column on mobile, beside it on desktop); same src, one download. */}
+          <HeroPhoto data={data} className="only-mobile" />
           {category && category.facts.length > 0 ? (
             <dl className={styles.facts}>
               {category.facts.map((f) => {
@@ -130,12 +135,12 @@ export function CategoryPage() {
             </dl>
           ) : null}
           {data && !data.empty && day ? (
-            <ButtonLink to={`/nabidka?kategorie=${encodeURIComponent(slug)}&den=${day}`} fullWidth={!desktop} className={styles.heroCta}>
+            <ButtonLink to={`/nabidka?kategorie=${encodeURIComponent(slug)}&den=${day}`} fullWidth="mobile" className={styles.heroCta}>
               {`Rezervovat ${copy.acc} na ${dayWord(day, today, false)}`}
             </ButtonLink>
           ) : null}
         </div>
-        {desktop ? <HeroPhoto data={data} /> : null}
+        <HeroPhoto data={data} className="only-desktop" />
       </section>
 
       <section className={styles.products} aria-labelledby="cat-products" aria-busy={query.isPending || undefined}>
@@ -146,8 +151,8 @@ export function CategoryPage() {
               {query.isPending ? copy.loading : query.isError && !data ? name || 'Co pečeme' : data?.empty ? 'Zatím nic k rezervaci' : `${kinds(listed.length)} ${copy.gen}`}
             </h2>
           </div>
-          {desktop && !data?.empty ? (
-            <Link to="/nabidka" className={styles.crustLink}>
+          {!data?.empty ? (
+            <Link to="/nabidka" className={`${styles.crustLink} only-desktop`}>
               {offerLink} <Icon name="chevron_right" size={20} />
             </Link>
           ) : null}
@@ -173,7 +178,7 @@ export function CategoryPage() {
             <Alert type="error" title={copy.error}>
               Jste možná offline. Zkuste to znovu, nebo nám zavolejte na {shop ? <a href={shop.phoneHref}>{shop.phone}</a> : 'telefon prodejny'}.
             </Alert>
-            <Button variant="secondary" icon="refresh" fullWidth={!desktop} loading={query.isFetching} onClick={() => void query.refetch()}>
+            <Button variant="secondary" icon="refresh" fullWidth="mobile" loading={query.isFetching} onClick={() => void query.refetch()}>
               Zkusit znovu
             </Button>
           </div>
@@ -183,10 +188,10 @@ export function CategoryPage() {
             <h3 className={styles.h3}>{copy.empty}</h3>
             <p className={styles.muted}>{`${copy.empty}. Do té doby si vyberte něco jiného z naší pece.`}</p>
             <div className={styles.emptyButtons}>
-              <ButtonLink to={`/co-peceme/${copy.fallback.slug}`} variant="secondary" fullWidth={!desktop}>
+              <ButtonLink to={`/co-peceme/${copy.fallback.slug}`} variant="secondary" fullWidth="mobile">
                 {copy.fallback.label}
               </ButtonLink>
-              <ButtonLink to="/nabidka" variant="ghost" fullWidth={!desktop}>
+              <ButtonLink to="/nabidka" variant="ghost" fullWidth="mobile">
                 Celá nabídka
               </ButtonLink>
             </div>
@@ -195,14 +200,17 @@ export function CategoryPage() {
           <>
             <div className={styles.grid}>
               {listed.map((p, i) => (
-                <CatalogCard key={p.id} product={p} date={data.date} add={add} priority={desktop ? false : i < 2} />
+                <CatalogCard key={p.id} product={p} date={data.date} add={add} priority={i < 2} />
               ))}
             </div>
-            <p className={styles.small}>{`Rezervujete na ${dayWord(data.date, today, true)}, platíte až při vyzvednutí.${desktop ? ' Ceny jsou za kus.' : ''}`}</p>
+            <p className={styles.small}>
+              {`Rezervujete na ${dayWord(data.date, today, true)}, platíte až při vyzvednutí.`}
+              <span className="only-desktop"> Ceny jsou za kus.</span>
+            </p>
           </>
         ) : null}
-        {!desktop && !data?.empty ? (
-          <Link to="/nabidka" className={styles.crustLink}>
+        {!data?.empty ? (
+          <Link to="/nabidka" className={`${styles.crustLink} only-mobile`}>
             {offerLink} <Icon name="chevron_right" size={20} />
           </Link>
         ) : null}
@@ -235,16 +243,16 @@ export function CategoryPage() {
             Další, co pečeme
           </h2>
         </div>
-        <CategoryTiles categories={others} desktop={desktop} placeholders={3} columns={3} />
+        <CategoryTiles categories={others} placeholders={3} columns={3} />
       </section>
     </div>
   );
 }
 
-function HeroPhoto({ data }: { data: CategoryResponse | undefined }) {
+function HeroPhoto({ data, className }: { data: CategoryResponse | undefined; className: string }) {
   const photo = data?.category.photo;
   return (
-    <span className={styles.heroPhoto}>
+    <span className={`${styles.heroPhoto} ${className}`}>
       {photo ? <img {...photoProps(photo)} sizes="(min-width: 1024px) 640px, 100vw" alt={`${data.category.name} z Pekárny U Lípy`} width={640} height={480} fetchPriority="high" /> : null}
     </span>
   );

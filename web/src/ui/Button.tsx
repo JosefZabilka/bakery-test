@@ -9,9 +9,12 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: 'L' | 'M';
   icon?: IconName;
   loading?: boolean;
-  fullWidth?: boolean;
+  /** `'mobile'`: full width below 1024 px only (CSS, so prerendered HTML fits every viewport). */
+  fullWidth?: boolean | 'mobile';
   children: ReactNode;
 };
+
+const widthClass = (fullWidth: boolean | 'mobile'): string => (fullWidth === 'mobile' ? (styles.fullMobile ?? '') : fullWidth ? (styles.full ?? '') : '');
 
 /** Web · Button 14:81 – Primary/Secondary/Ghost × L/M × Default/Disabled/Loading. */
 export function Button({ variant = 'primary', size = 'L', icon, loading = false, fullWidth = false, disabled, className, children, ...rest }: Props) {
@@ -21,7 +24,7 @@ export function Button({ variant = 'primary', size = 'L', icon, loading = false,
       {...rest}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={[styles.button, styles[variant], styles[`size${size}`], fullWidth ? styles.full : '', loading ? styles.loading : '', className ?? ''].join(' ').trim()}
+      className={[styles.button, styles[variant], styles[`size${size}`], widthClass(fullWidth), loading ? styles.loading : '', className ?? ''].join(' ').trim()}
     >
       {loading ? <Icon name="progress_activity" size={20} spin /> : icon ? <Icon name={icon} size={20} /> : null}
       <span>{children}</span>
@@ -35,13 +38,13 @@ type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
   variant?: 'primary' | 'secondary' | 'ghost';
   size?: 'L' | 'M';
   icon?: IconName;
-  fullWidth?: boolean;
+  fullWidth?: boolean | 'mobile';
   children: ReactNode;
 };
 
 /** A link that looks like Button (navigation is a link, not a button). */
 export function ButtonLink({ to, variant = 'primary', size = 'L', icon, fullWidth = false, className, children, ...rest }: LinkProps) {
-  const cls = [styles.button, styles[variant], styles[`size${size}`], fullWidth ? styles.full : '', className ?? ''].join(' ').trim();
+  const cls = [styles.button, styles[variant], styles[`size${size}`], widthClass(fullWidth), className ?? ''].join(' ').trim();
   const content = (
     <>
       {icon ? <Icon name={icon} size={20} /> : null}

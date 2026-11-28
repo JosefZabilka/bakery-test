@@ -1,16 +1,20 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { CartItem, CartValidateResponse, CategoriesResponse, CategoryResponse, DaysResponse, HomeResponse, ProductDetailResponse, ProductsResponse, ReservationResponse, SearchResponse, Settings, WindowsResponse } from './types';
 
 // Server state of the public site. Stock and windows go stale fast, so they refetch on focus and every minute.
 const LIVE = { staleTime: 15_000, refetchInterval: 60_000 } as const;
 
+// Query options shared by the hooks and the build-time prerender (same keys, so prerendered data hydrates).
+export const settingsQuery = () => queryOptions({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/public/settings'), staleTime: 5 * 60_000 });
+export const daysQuery = () => queryOptions({ queryKey: ['days'], queryFn: () => api.get<DaysResponse>('/public/days'), staleTime: 60_000 });
+
 export function useSettings() {
-  return useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/public/settings'), staleTime: 5 * 60_000 });
+  return useQuery(settingsQuery());
 }
 
 export function useDays() {
-  return useQuery({ queryKey: ['days'], queryFn: () => api.get<DaysResponse>('/public/days'), staleTime: 60_000 });
+  return useQuery(daysQuery());
 }
 
 export function useProducts(date: string | null) {
@@ -76,32 +80,40 @@ export function cancelReservation(number: number, token: string) {
 // Phase 2 catalogue. A missing category/product is a 404, never worth retrying.
 const noRetryOn404 = (count: number, error: unknown) => count < 2 && !(error instanceof ApiError && error.status === 404);
 
+export const homeQuery = () => queryOptions({ queryKey: ['home'], queryFn: () => api.get<HomeResponse>('/public/home'), ...LIVE });
+
 export function useHome() {
-  return useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeResponse>('/public/home'), ...LIVE });
+  return useQuery(homeQuery());
 }
 
 export function useCategories() {
   return useQuery({ queryKey: ['categories'], queryFn: () => api.get<CategoriesResponse>('/public/categories'), staleTime: 5 * 60_000 });
 }
 
-export function useCategory(slug: string) {
-  return useQuery({
+export const categoryQuery = (slug: string) =>
+  queryOptions({
     queryKey: ['category', slug],
     queryFn: () => api.get<CategoryResponse>(`/public/categories/${encodeURIComponent(slug)}`),
     retry: noRetryOn404,
     ...LIVE,
   });
+
+export function useCategory(slug: string) {
+  return useQuery(categoryQuery(slug));
 }
 
 /** Product detail for a day (null = first bookable day that has it). */
-export function useProductDetail(slug: string, date: string | null) {
-  return useQuery({
+export const productQuery = (slug: string, date: string | null) =>
+  queryOptions({
     queryKey: ['product', slug, date],
     queryFn: () => api.get<ProductDetailResponse>(`/public/products/${encodeURIComponent(slug)}${date ? `?date=${encodeURIComponent(date)}` : ''}`),
     retry: noRetryOn404,
     placeholderData: keepPreviousData,
     ...LIVE,
   });
+
+export function useProductDetail(slug: string, date: string | null) {
+  return useQuery(productQuery(slug, date));
 }
 
 export function useSearch(q: string, date: string | null = null) {

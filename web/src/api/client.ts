@@ -19,9 +19,14 @@ export class ApiError extends Error {
   }
 }
 
-const BASE = '/api/v1';
+let BASE = '/api/v1';
 const TIMEOUT_MS = 15000;
 const NETWORK_MESSAGE = 'Nepodařilo se spojit se serverem. Zkontrolujte připojení a zkuste to znovu.';
+
+/** Prerender (Node) only: there is no page origin, so API calls need an absolute base. */
+export function setApiOrigin(origin: string): void {
+  BASE = `${origin.replace(/\/$/, '')}/api/v1`;
+}
 
 export function readCookie(name: string): string | null {
   const hit = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`));

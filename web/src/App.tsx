@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from 'react-router';
+import { createBrowserRouter, matchRoutes, Navigate, RouterProvider, type RouteObject } from 'react-router';
 import { SiteLayout } from './components/SiteLayout';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -34,10 +34,19 @@ export function createQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 2 } } });
 }
 
-const queryClient = createQueryClient();
-const router = createBrowserRouter(routes);
+/** Data routes that are still `lazy` for this URL get their module first (hydration must render the page, not a fallback). */
+export async function resolveLazyRoutes(url: string | Location, routeList: RouteObject[] = routes): Promise<void> {
+  const matches = matchRoutes(routeList, url) ?? [];
+  await Promise.all(
+    matches.map(async ({ route }) => {
+      if (typeof route.lazy !== 'function') return;
+      const loaded = await route.lazy();
+      Object.assign(route, loaded, { lazy: undefined });
+    }),
+  );
+}
 
-export function App() {
+export function App({ queryClient, router = createBrowserRouter(routes) }: { queryClient: QueryClient; router?: ReturnType<typeof createBrowserRouter> }) {
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

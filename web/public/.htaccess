@@ -1,0 +1,42 @@
+# Apache: serve the prerendered website (dist/) the same way `vite preview` does
+# (rules in src/seo/staticRoutes.ts; keep both in step). /api and /media belong to the PHP API.
+DirectoryIndex index.html
+DirectorySlash Off
+ErrorDocument 404 /404.html
+Options -MultiViews
+
+RewriteEngine On
+RewriteRule ^(api|media)/ - [L]
+
+# /co-peceme is the «Co pečeme» section of Domů; trailing slashes go to the URL without one.
+RewriteRule ^co-peceme/?$ /#co [R=301,NE,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.+?)/+$ /$1 [R=301,L]
+
+# Real files (assets, images, sitemap.xml, robots.txt) as they are.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# Prerendered page: /o-nas → o-nas.html, /nabidka/kvaskovy-chleb → nabidka/kvaskovy-chleb.html.
+RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+RewriteRule ^(.+)$ /$1.html [L]
+
+# Client-rendered pages and catalogue pages newer than the last build: the shell renders them.
+RewriteRule ^(hledat|kosik|vyzvednuti|kontakt|potvrzeni|o/[^/]+|nabidka/[^/]+|co-peceme/[^/]+)$ /spa.html [L]
+# Anything else falls through to ErrorDocument 404 (the site's 404 page with status 404).
+
+<IfModule mod_headers.c>
+  # Hashed build files never change; pages must be revalidated so a new build shows at once.
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <ElseIf "%{REQUEST_URI} =~ m#\.html$# || %{REQUEST_URI} =~ m#^/[^.]*$#">
+    Header set Cache-Control "no-cache"
+  </ElseIf>
+  # Guest order links carry a secret token (phase 1): no referrer, no caching, no indexing.
+  <If "%{THE_REQUEST} =~ m#^\S+ /o/#">
+    Header set Referrer-Policy "no-referrer"
+    Header set Cache-Control "no-store"
+    Header set X-Robots-Tag "noindex, nofollow"
+  </If>
+</IfModule>

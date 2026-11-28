@@ -12,10 +12,10 @@ import { addDays } from '../lib/announcement';
 import { copyOf } from '../lib/categoryCopy';
 import { dayAcc, dayShort } from '../lib/czechDays';
 import { formatCzk, formatDay, formatTime } from '../lib/format';
-import { categoryPath } from '../lib/paths';
+import { categoryPath, productPath } from '../lib/paths';
 import { photoProps } from '../lib/photo';
-import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
+import { breadcrumbLd, productLd } from '../seo/jsonLd';
 import { Alert } from '../ui/Alert';
 import { Badge } from '../ui/Badge';
 import { Button, ButtonLink } from '../ui/Button';
@@ -81,12 +81,19 @@ export function ProductPage() {
 
 function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSelectDay: (date: string) => void }) {
   const { product, category } = data;
-  const desktop = useMediaQuery(DESKTOP);
   const settings = useSettings();
   const calendar = useDays();
   const state = useCart();
   const add = useAddToCart();
-  usePageMeta(product.name, { description: product.description ?? `${product.name} z Pekárny U Lípy. Zarezervujte si ho a vyzvedněte v prodejně.` });
+  usePageMeta(product.name, {
+    description: product.description ?? `${product.name} z Pekárny U Lípy. Zarezervujte si ho a vyzvedněte v prodejně.`,
+    image: product.photos[0]?.src ?? product.photo?.src,
+    type: 'product',
+    jsonLd: (origin) => [
+      productLd(data, productPath(product.slug), origin),
+      breadcrumbLd([{ name: 'Nabídka', path: '/nabidka' }, { name: category.name, path: categoryPath(category.slug) }, { name: product.name, path: productPath(product.slug) }], origin),
+    ],
+  });
 
   const today = settings.data?.now.slice(0, 10);
   const tabs = data.days.filter((d) => d.bookable && d.availability !== 'not_baked' && d.availability !== 'unavailable');
@@ -109,7 +116,7 @@ function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSel
   const [allergensOpen, setAllergensOpen] = useState(true);
   const photos = product.photos.length ? product.photos : product.photo ? [product.photo] : [];
   const main = photos[Math.min(photo, photos.length - 1)];
-  const related = data.related.filter((p) => p.id !== product.id && (p.availability === 'available' || p.availability === 'last')).slice(0, desktop ? 4 : 2);
+  const related = data.related.filter((p) => p.id !== product.id && (p.availability === 'available' || p.availability === 'last')).slice(0, 4); // mobile shows two (CSS)
   const copy = copyOf(category.slug, category.name);
   const clamped = Math.min(qty, Math.max(max, 1));
 
@@ -183,7 +190,7 @@ function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSel
 
           {nothing ? (
             settings.data ? (
-              <ButtonLink to={settings.data.shop.phoneHref} variant="ghost" icon="call" fullWidth={!desktop}>
+              <ButtonLink to={settings.data.shop.phoneHref} variant="ghost" icon="call" fullWidth="mobile">
                 {`Zavolat ${settings.data.shop.phone}`}
               </ButtonLink>
             ) : null

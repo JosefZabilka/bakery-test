@@ -71,3 +71,14 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Mobile/desktop variants in CSS, not JS: prerendered pages ship one HTML for every viewport,
+ * so text or blocks that differ by breakpoint render both and hide one here.
+ */
+@media (max-width: 1023.98px) {
+  .only-desktop { display: none !important; }
+}
+@media (min-width: 1024px) {
+  .only-mobile { display: none !important; }
+}

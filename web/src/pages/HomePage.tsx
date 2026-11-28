@@ -11,8 +11,8 @@ import { formatCzk, formatTime } from '../lib/format';
 import { kinds } from '../lib/categoryCopy';
 import { MAPS_URL } from '../lib/paths';
 import { hoursCompact, hoursRows, statusBadge } from '../lib/shopStatus';
-import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
+import { bakeryLd } from '../seo/jsonLd';
 import { Alert } from '../ui/Alert';
 import { Badge } from '../ui/Badge';
 import { ButtonLink } from '../ui/Button';
@@ -23,12 +23,13 @@ import styles from './HomePage.module.css';
 const IN_STORE_FALLBACK = ['Káva s sebou', 'Mouka z mlýna Herbia na váhu', 'Kvásek na domácí pečení zdarma', 'Platba kartou i hotově'];
 /** W-M01 / W-D01 Domů. */
 export function HomePage() {
-  usePageMeta('', {
-    description: 'Rodinná pekárna v Brně-Žabovřeskách od roku 1998. Kváskový chléb, rohlíky a koláče z naší pece. Zarezervujte si pečivo na zítřek a vyzvedněte ho v prodejně.',
-  });
-  const desktop = useMediaQuery(DESKTOP);
   const home = useHome();
   const settings = useSettings();
+  usePageMeta('Pekárna U Lípy – kváskový chléb a pečivo v Žabovřeskách', {
+    absoluteTitle: true,
+    description: 'Rodinná pekárna v Brně-Žabovřeskách od roku 1998. Kváskový chléb, rohlíky a koláče z naší pece. Zarezervujte si pečivo na zítřek a vyzvedněte ho v prodejně.',
+    jsonLd: (origin) => (settings.data ? [bakeryLd(settings.data, origin)] : []),
+  });
   const days = useDays();
   const add = useAddToCart();
 
@@ -56,10 +57,10 @@ export function HomePage() {
             </h1>
             <p className={styles.heroLead}>Každé ráno od 4:30 pečeme kváskový chléb, rohlíky a koláče a prodáváme je čerstvé v naší prodejně v Žabovřeskách.</p>
             <div className={styles.heroButtons}>
-              <ButtonLink to="#co" fullWidth={!desktop}>
+              <ButtonLink to="#co" fullWidth="mobile">
                 Co pečeme
               </ButtonLink>
-              <ButtonLink to="/o-nas" variant="secondary" fullWidth={!desktop}>
+              <ButtonLink to="/o-nas" variant="secondary" fullWidth="mobile">
                 O pekárně
               </ButtonLink>
             </div>
@@ -71,7 +72,14 @@ export function HomePage() {
             </p>
             <p className={styles.addressRow}>
               <Icon name="schedule" size={20} />
-              <span>{hours.length ? hoursCompact(hours, desktop) : '\u00a0'}</span>
+              {hours.length ? (
+                <>
+                  <span className="only-mobile">{hoursCompact(hours, false)}</span>
+                  <span className="only-desktop">{hoursCompact(hours, true)}</span>
+                </>
+              ) : (
+                <span>{'\u00a0'}</span>
+              )}
               {badge ? <Badge type={badge.type}>{badge.label}</Badge> : null}
             </p>
             <a href="#kde" className={styles.wheatLink}>
@@ -89,7 +97,7 @@ export function HomePage() {
           </h2>
           <p className={styles.headText}>Chléb z vlastního kvasu, běžné pečivo i sladké. Všechno pečeme sami, bez mražených polotovarů.</p>
         </div>
-        <CategoryTiles categories={data?.categories} desktop={desktop} />
+        <CategoryTiles categories={data?.categories} />
         {home.isError && !data ? (
           <Alert type="error" title="Kategorie se nepodařilo načíst">
             Zkuste stránku načíst znovu, nebo rovnou otevřete <Link to="/nabidka">Nabídku</Link>.
@@ -120,7 +128,7 @@ export function HomePage() {
             </p>
           </div>
           <Link to="/nabidka" className={styles.crustLink}>
-            {desktop && offerCount > 0 ? `Celá nabídka (${kinds(offerCount)})` : 'Celá nabídka'} <Icon name="chevron_right" size={20} />
+            Celá nabídka{offerCount > 0 ? <span className="only-desktop">{` (${kinds(offerCount)})`}</span> : null} <Icon name="chevron_right" size={20} />
           </Link>
         </div>
         {add.changes ? <CartChanges date={add.changes.date} lines={add.changes.lines} /> : null}
@@ -151,11 +159,11 @@ export function HomePage() {
             Velké objednávky napečeme
           </h2>
           <p className={styles.bandLead}>
-            {desktop
-              ? 'Napečeme na firemní snídani i na oslavu. Objednávku rozdělíme do várek, aby bylo všechno čerstvé ve stejnou chvíli. Vyzvednete si ji v prodejně, rozvoz připravujeme.'
-              : 'Napečeme na firemní snídani i na oslavu. Vyzvednete si ji v prodejně, rozvoz připravujeme.'}
+            Napečeme na firemní snídani i na oslavu.{' '}
+            <span className="only-desktop">Objednávku rozdělíme do várek, aby bylo všechno čerstvé ve stejnou chvíli. </span>
+            Vyzvednete si ji v prodejně, rozvoz připravujeme.
           </p>
-          {desktop ? <BandButtons phone={shop?.phone} phoneHref={shop?.phoneHref} /> : null}
+          <BandButtons phone={shop?.phone} phoneHref={shop?.phoneHref} className="only-desktop" />
         </div>
         <dl className={styles.facts}>
           {large ? (
@@ -185,7 +193,7 @@ export function HomePage() {
             <dd>připravujeme</dd>
           </div>
         </dl>
-        {!desktop ? <BandButtons phone={shop?.phone} phoneHref={shop?.phoneHref} /> : null}
+        <BandButtons phone={shop?.phone} phoneHref={shop?.phoneHref} className="only-mobile" />
       </section>
 
       <section id="kde" className={styles.where} aria-labelledby="kde-title">
@@ -194,7 +202,7 @@ export function HomePage() {
           <div className={styles.head}>
             <p className={`t-overline ${styles.crust}`}>Kde nás najdete</p>
             <h2 id="kde-title" className={styles.h2}>
-              {desktop ? 'Lipová 12, Brno-Žabovřesky' : 'Lipová 12, Žabovřesky'}
+              Lipová 12, <span className="only-desktop">Brno-</span>Žabovřesky
             </h2>
           </div>
           <p className={styles.headText}>Tramvají 1 na zastávku Burianovo náměstí, pak 3 minuty pěšky. Před pekárnou můžete na 15 minut zastavit.</p>
@@ -207,11 +215,11 @@ export function HomePage() {
             ))}
           </dl>
           <div className={styles.whereButtons}>
-            <ButtonLink to={MAPS_URL} variant="secondary" icon="location_on" fullWidth={!desktop} target="_blank" rel="noopener noreferrer">
+            <ButtonLink to={MAPS_URL} variant="secondary" icon="location_on" fullWidth="mobile" target="_blank" rel="noopener noreferrer">
               Navigovat
             </ButtonLink>
             {shop ? (
-              <ButtonLink to={shop.phoneHref} variant="ghost" icon="call" fullWidth={!desktop}>
+              <ButtonLink to={shop.phoneHref} variant="ghost" icon="call" fullWidth="mobile">
                 {shop.phone}
               </ButtonLink>
             ) : null}
@@ -222,9 +230,9 @@ export function HomePage() {
   );
 }
 
-function BandButtons({ phone, phoneHref }: { phone?: string; phoneHref?: string }) {
+function BandButtons({ phone, phoneHref, className }: { phone?: string; phoneHref?: string; className: string }) {
   return (
-    <div className={styles.bandButtons}>
+    <div className={`${styles.bandButtons} ${className}`}>
       <ButtonLink to="/nabidka" variant="secondary">
         Vybrat pečivo
       </ButtonLink>

@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr --emptyOutDir",
+    "prerender": "node scripts/prerender.mjs",
+    "build:static": "npm run build && npm run prerender",
     "preview": "vite preview",
-    "lint": "eslint --max-warnings 0 src",
+    "lint": "eslint --max-warnings 0 src scripts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

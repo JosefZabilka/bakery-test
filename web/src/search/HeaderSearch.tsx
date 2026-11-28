@@ -49,64 +49,62 @@ export function HeaderSearch() {
     return () => document.removeEventListener('keydown', onKey);
   }, [desktop, open]);
 
-  if (!desktop) {
-    return (
-      <Link to={searchPath()} className={styles.iconBtn} aria-label="Hledat">
+  // Both variants are in the markup (prerendered HTML fits every viewport); CSS shows one.
+  return (
+    <>
+      <Link to={searchPath()} className={`${styles.iconBtn} only-mobile`} aria-label="Hledat">
         <Icon name="search" size={24} />
       </Link>
-    );
-  }
-
-  return (
-    <div className={styles.wrap}>
-      <form
-        role="search"
-        className={styles.field}
-        onSubmit={(e) => {
-          e.preventDefault();
-          rememberSearch(value);
-          panel.current?.querySelector<HTMLElement>('a[data-search-result]')?.focus();
-        }}
-      >
-        <Icon name="search" size={20} />
-        <input
-          ref={input}
-          type="search"
-          role="combobox"
-          aria-label="Hledat"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls="hledani-naseptavac"
-          placeholder="Hledat chléb, koláč…"
-          value={value}
-          maxLength={60}
-          autoComplete="off"
-          onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setOpen(true);
+      <div className={`${styles.wrap} only-desktop`}>
+        <form
+          role="search"
+          className={styles.field}
+          onSubmit={(e) => {
+            e.preventDefault();
+            rememberSearch(value);
+            panel.current?.querySelector<HTMLElement>('a[data-search-result]')?.focus();
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') {
-              const first = panel.current?.querySelector<HTMLElement>('a[data-search-result]');
-              if (first) {
-                e.preventDefault();
-                first.focus();
+        >
+          <Icon name="search" size={20} />
+          <input
+            ref={input}
+            type="search"
+            role="combobox"
+            aria-label="Hledat"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls="hledani-naseptavac"
+            placeholder="Hledat chléb, koláč…"
+            value={value}
+            maxLength={60}
+            autoComplete="off"
+            onFocus={() => setOpen(true)}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                const first = panel.current?.querySelector<HTMLElement>('a[data-search-result]');
+                if (first) {
+                  e.preventDefault();
+                  first.focus();
+                }
               }
-            }
-          }}
-        />
-      </form>
-      {open ? (
-        <>
-          <button type="button" className={styles.scrim} aria-label="Zavřít hledání" tabIndex={-1} onClick={() => setOpen(false)} />
-          <div id="hledani-naseptavac" ref={panel} className={styles.dropdown} role="region" aria-label="Výsledky hledání">
-            <Suspense fallback={<p className={styles.loading}>Načítáme…</p>}>
-              <SearchPanel query={query} variant="dropdown" onPick={setValue} onLeave={() => setOpen(false)} />
-            </Suspense>
-          </div>
-        </>
-      ) : null}
-    </div>
+            }}
+          />
+        </form>
+        {open && desktop ? (
+          <>
+            <button type="button" className={styles.scrim} aria-label="Zavřít hledání" tabIndex={-1} onClick={() => setOpen(false)} />
+            <div id="hledani-naseptavac" ref={panel} className={styles.dropdown} role="region" aria-label="Výsledky hledání">
+              <Suspense fallback={<p className={styles.loading}>Načítáme…</p>}>
+                <SearchPanel query={query} variant="dropdown" onPick={setValue} onLeave={() => setOpen(false)} />
+              </Suspense>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </>
   );
 }

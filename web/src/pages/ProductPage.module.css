@@ -31,6 +31,7 @@
 .related { display: flex; flex-direction: column; gap: 20px; padding: 8px var(--side) 0; }
 .h2 { font: 400 24px/28px var(--font-serif); color: var(--text-ink); }
 .relatedGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+@media (max-width: 1023.98px) { .relatedGrid > :nth-child(n + 3) { display: none; } }
 .state { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 24px var(--side) 64px; }
 .bar { display: block; height: 14px; border-radius: var(--radius-badge); background: var(--bg-sunken); }
 .pulse, .bar { animation: pulse 1.4s ease-in-out infinite; }
