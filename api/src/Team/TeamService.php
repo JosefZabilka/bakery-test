@@ -301,7 +301,7 @@ final class TeamService
 
     private function invitationEmail(string $email, string $name, string $roleName, string $inviter, string $token): EmailMessage
     {
-        $shop = $this->settings->shop();
+        $shop = $this->settings->emailShop();
         $forms = $this->settings->shopNameForms();
         $url = rtrim($this->adminUrl, '/') . '/pozvanka#token=' . rawurlencode($token);
         $subject = 'Pozvánka do administrace ' . $forms['genitive'];

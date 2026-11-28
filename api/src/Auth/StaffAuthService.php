@@ -216,7 +216,7 @@ final class StaffAuthService
     private function resetEmail(string $email, string $name, string $token): EmailMessage
     {
         $url = rtrim($this->adminUrl, '/') . '/nove-heslo#token=' . rawurlencode($token);
-        $layout = new EmailLayout($this->settings->shop());
+        $layout = new EmailLayout($this->settings->emailShop());
         $subject = 'Nové heslo do administrace';
         $rendered = $layout->render(
             $subject,
@@ -224,7 +224,7 @@ final class StaffAuthService
             'Nastavte si nové heslo',
             [
                 'Dobrý den, ' . $name . ',',
-                'někdo (nejspíš vy) požádal o nové heslo do administrace Pekárny U Lípy. Heslo nastavíte tlačítkem níže.',
+                'někdo (nejspíš vy) požádal o nové heslo do administrace ' . $this->settings->shopNameForms()['genitive'] . '. Heslo nastavíte tlačítkem níže.',
             ],
             ['label' => 'Nastavit nové heslo', 'url' => $url],
             'Odkaz platí 30 minut a jde použít jen jednou. Pokud jste o nové heslo nežádali, e-mail ignorujte, vaše heslo zůstává beze změny.',

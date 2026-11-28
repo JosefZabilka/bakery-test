@@ -80,9 +80,20 @@ group (password decrypted per send, read fresh so the mail worker sees admin cha
 `MAIL_FROM` → `mail_from_email` → `sender_email` → `contact_email`; name likewise down to `shop_name`.
 `EmailTemplates::sendingMode()` uses the same host.
 
+## E-mails and ICS (#1081)
+- No bakery literals in api/: every e-mail renders `Settings::emailShop()` = `shop()` (shop_name, address_street,
+  phone, web_url, registry defaults when unset) + `accent` (= `brand_accent`, used for the button incl. the Outlook
+  VML, wordmark and links; anything but `#RRGGBB` falls back to the registry default).
+- Empty address/phone/web are left out of the header link, footer and plain-text signature (fresh install).
+- `shopNameForms()`: `shop_name_genitive/locative`, else the plain `shop_name` (no automatic declension).
+- ICS: `PRODID:-//<shop_name without diacritics>//Rezervace//CS`, UID host = web_url host, else `localhost`.
+- U Lípy output is unchanged because A2SettingsSeeder stores its values (byte-identical render, see
+  tests/Integration/EmailBrandingTest.php for another bakery and a fresh install).
+
 ## Not in this step
 - A PNG rendering of SVG logos for e-mails and the generated favicons (needs a rasteriser; GD can't read SVG).
-- Using the new keys in web/, e-mails, ICS, legal pages (`about_short`, `contact_email`, `cancel_terms_text`,
-  `brand_accent`, `order_page_mode`…), the U Lípy fallbacks in `Settings::shop()/shopNameForms()`: #1058.
+  The e-mail logo is still web/public/email/logo.png; once an uploaded PNG `logo` exists the layout should use it.
+- Using the new keys in web/ and legal pages (`about_short`, `contact_email`, `cancel_terms_text`,
+  `order_page_mode`…).
 - Test keys (`kind: test`) are stored and shown but don't yet mark reservations as demo / skip e-mails.
 - iframe `frame-ancestors` from allowed_origins belongs to the web server of web/, not the API.
