@@ -23,8 +23,8 @@ final class TeamTest extends AdminPhase4TestCase
         self::assertCount(1, $mail);
         self::assertSame('eva@test.cz', $mail[0]['to_email']);
         self::assertStringContainsString('Prodavač', (string) $mail[0]['text_body']);
-        self::assertSame(1, preg_match('~/admin/pozvanka#token=([A-Za-z0-9_-]+)~', (string) $mail[0]['text_body'], $m));
-        $token = $m[1];
+        $token = $this->token(0);
+        self::assertStringContainsString('/admin/pozvanka#token=' . $token, (string) $mail[0]['text_body']);
         self::assertSame(0, $this->countRows("SELECT COUNT(*) FROM staff_invitations WHERE token_hash = '" . $token . "'"), 'only the hash is stored');
 
         // An invited user can't sign in yet.
@@ -64,18 +64,18 @@ final class TeamTest extends AdminPhase4TestCase
     {
         $this->loginOwner();
         $id = $this->send('POST', '/api/v1/admin/users', ['email' => 'petr@test.cz', 'role' => 'pekar'], 201)['user']['id'];
-        preg_match('~#token=([A-Za-z0-9_-]+)~', (string) $this->outbox('staff_invitation')[0]['text_body'], $first);
+        $first = $this->token(0);
         $this->clock->advance('+7 days +1 minute');
-        $this->send('POST', '/api/v1/admin/invitations/' . $first[1] . '/accept', ['name' => 'Petr', 'password' => 'Heslo-1234'], 410);
+        $this->send('POST', '/api/v1/admin/invitations/' . $first . '/accept', ['name' => 'Petr', 'password' => 'Heslo-1234'], 410);
         $this->loginOwner();
         $users = $this->getJson('/api/v1/admin/users')['users'];
         $petr = array_values(array_filter($users, static fn(array $u): bool => $u['id'] === $id))[0];
         self::assertTrue($petr['invitation']['expired']);
 
         $this->send('POST', "/api/v1/admin/users/{$id}/resend-invite", null, 200);
-        preg_match('~#token=([A-Za-z0-9_-]+)~', (string) $this->outbox('staff_invitation')[1]['text_body'], $second);
-        self::assertNotSame($first[1], $second[1]);
-        $this->send('POST', '/api/v1/admin/invitations/' . $second[1] . '/accept', ['name' => 'Petr', 'password' => 'Heslo-1234'], 200);
+        $second = $this->token(1);
+        self::assertNotSame($first, $second);
+        $this->send('POST', '/api/v1/admin/invitations/' . $second . '/accept', ['name' => 'Petr', 'password' => 'Heslo-1234'], 200);
         $this->loginOwner();
         $this->send('POST', "/api/v1/admin/users/{$id}/resend-invite", null, 409);
     }
@@ -152,5 +152,10 @@ final class TeamTest extends AdminPhase4TestCase
         self::assertFalse($roles['dilna']['invitable']);
         self::assertSame(1, $roles['majitel']['members']);
         self::assertSame('Exportuje statistiky', array_column($data['permissions'], 'label', 'key')['stats.export']);
+    }
+
+    private function token(int $index): string
+    {
+        return $this->mailedToken('staff_invitation', $index);
     }
 }

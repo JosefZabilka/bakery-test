@@ -23,12 +23,13 @@ make mailpit                    # terminal 2: SMTP 127.0.0.1:1025, inbox http://
 make migrate seed               # schema + roles, settings, owner account, mock catalogue
 make api                        # terminal 3: http://localhost:8180/api/v1/health
 make worker                     # terminal 4: sends the e-mail outbox every 10 s
+make export-worker              # builds GDPR/stats exports every 10 s (cron every minute on hosting)
 make web                        # terminal 5: http://localhost:5180 (design kit for now)
 make admin                      # terminal 6: http://localhost:5181/admin
 ```
 
-In the den the same six commands are services of the `monorepo` subproject (`db`, `mailpit`, `api`,
-`mail-worker`, `web`, `admin`); start them with `start_services`.
+In the den the same commands are services of the `monorepo` subproject (`db`, `mailpit`, `api`,
+`mail-worker`, `export-worker`, `web`, `admin`); start them with `start_services`.
 
 ### Database
 
@@ -128,7 +129,7 @@ PHPMailer to Mailpit (http://localhost:8025), nothing leaves the machine. v6 lay
 | E07b | cancelled by the customer (link or profile) or the shop | «Objednat znovu» → `/nabidka` |
 | E08 Děkujeme | staff «Vydat» | «Objednat znovu» → `/nabidka` |
 
-E08 is optional: setting `email_e08_enabled` (on; the admin toggle comes in phase 4). It waits until «Vydat» can no
+E08 is optional: setting `email_e08_enabled` (on; toggled in admin E-maily, phase 4). It waits until «Vydat» can no
 longer be undone (`E08_DELAY_MINUTES`, default 15); an undo withdraws it (`email_outbox.status = cancelled`). A
 seasonal paragraph + photo come from the settings `email_e08_promo`, `email_e08_promo_image` (file in
 `web/public/email/`) and `email_e08_promo_alt`; empty = left out. Declined shop name for the copy:
@@ -143,6 +144,24 @@ seasonal paragraph + photo come from the settings `email_e08_promo`, `email_e08_
    a reservation with an e-mail → E08 (undo within 15 min withdraws it).
 4. Or all at once from the shell: `OWNER_EMAIL=… OWNER_PASSWORD=… scripts/demo-phase3.sh` (owner login from
    `api/.env`); it prints the Mailpit subjects. Its accounts are `demo-…@example.cz`.
+
+## Phase 4 API (team, settings, Zákazníci, Statistiky)
+
+Uživatelé with e-mail invitations (7 days, accept page sets name + password), block/unblock and role change;
+the role → permission map (Majitel, Vedoucí prodejny, Prodavač, Pekař, Dílna) incl. the new `customers.*`,
+`stats.*` and `system.view`; the Dílna tablet PIN and baker list; E-maily toggles (E03/E04/E05/E08 optional);
+Zprávy (e-mail log with Simulace); Stav systému; Zákazníci (list, detail, note, block, GDPR export / anonymise /
+delete); Statistiky objednávek (KPIs vs the previous period, daily/weekly/monthly series, top products, heatmap,
+large orders, XLSX/CSV export) and the shared large-order threshold. Exports are async jobs built by
+`make export-worker` into `api/var/exports` (outside the web root, 24 h). Details and the GDPR table-by-table list:
+[`api/docs/phase4-api.md`](api/docs/phase4-api.md). Existing DB: `make migrate seed` (the seed syncs the new
+permissions and adds 70 days of demo history + demo customers; password `Zakaznik-2026`). The admin screens for
+all of this come with phase 4b.
+
+Try it without the admin UI (owner session cookie from `POST /api/v1/admin/auth/login`):
+`GET /api/v1/admin/customers`, `GET /api/v1/admin/stats/summary?from=<30 days ago>&to=<today>`,
+`POST /api/v1/admin/stats/export {"from":…,"to":…,"format":"xlsx","parts":["orders","items","daily"]}` then
+`GET /api/v1/admin/exports/{id}` and `/download`.
 
 ## Phase 1 website (`web/`)
 
@@ -265,9 +284,12 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 | Q8 | Category texts | Title, lead, up to 5 facts and 5 tips + photo per category, edited in a small admin form (owner). |
 | Q9 | Product detail | Description (≤ 500) and the 14 EU allergens by number; null = not filled in yet. |
 | Q10 | Undesigned pages | Built from existing components (week view = list grouped by day). |
-| Q11 | Phone orders in the profile | Matched by e-mail (and by the account's customer); manual linking comes with Zákazníci (phase 4). |
+| Q11 | Phone orders in the profile | Matched by e-mail (and by the account's customer). Manual linking is not built in phase 4 (Zákazníci shows orders filed under the customer). |
+| Q12 | Zprávy, Propojení s webem | Zprávy = e-mail log; U06/U07 = read-only Stav systému (owner only). |
 | Q13 | Legal texts | Placeholder text, clearly marked (phase 1). |
-| Q14 | System e-mails | v6 layout with short copy (staff password reset is the first one). |
+| Q14 | System e-mails | v6 layout with short copy (staff password reset, staff invitation). |
+| Q22 | Large-order threshold | One setting for Statistiky, self-cancel and phase 5's "Velká": ≥ 20 ks or ≥ 1 500 Kč. |
+| Q23 | Guests in Zákazníci | List shows registered customers only; the detail and the GDPR endpoints also work on a guest's customer id. |
 | Q17 | "Nevyzvednutá" | Not in phase 1. |
 | Q20 | SMTP account | PHPMailer → Mailpit (127.0.0.1:1025) only. Real SMTP = set `MAIL_*` in `.env` after the decision. |
 | Q21 | Photos | Pixabay stand-ins from `outputs/t922/photos` (seed paths `mock/<name>.jpg`), placeholders otherwise. |

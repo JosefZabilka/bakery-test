@@ -28,7 +28,7 @@ final class CustomerGdprTest extends AdminPhase4TestCase
         self::assertSame(201, $first->getStatusCode(), (string) $first->getBody());
         $second = $this->reserve(['items' => [['productId' => $this->vanocka, 'qty' => 2]]]);
         $this->request('POST', '/api/v1/me/reservations/' . $second['number'] . '/cancel');
-        $ids = array_map('intval', Database::run($this->pdo, 'SELECT id FROM reservations WHERE customer_id = ? ORDER BY id', [$this->customerId])->fetchAll(\PDO::FETCH_COLUMN));
+        $ids = array_values(array_map('intval', Database::run($this->pdo, 'SELECT id FROM reservations WHERE customer_id = ? ORDER BY id', [$this->customerId])->fetchAll(\PDO::FETCH_COLUMN)));
         $this->reservationIds = $ids;
         Database::run($this->pdo, 'UPDATE reservations SET cancel_reason = ? WHERE id = ?', ['Nestihnu to, Jana Nováková', $ids[1]]);
         $this->request('POST', '/api/v1/auth/forgot-password', ['email' => self::EMAIL]); // password_resets + E06
@@ -49,7 +49,11 @@ final class CustomerGdprTest extends AdminPhase4TestCase
         Database::run($this->pdo, 'INSERT INTO email_log (outbox_id, attempt, result, message, created_at) SELECT id, 1, \'error\', \'550 jana@example.cz unknown\', UTC_TIMESTAMP() FROM email_outbox WHERE template = \'E01\'');
     }
 
-    /** Every text column of every table, searched for the person's data. */
+    /**
+     * Every text column of every table, searched for the person's data.
+     *
+     * @return list<string>
+     */
     private function leftovers(): array
     {
         $found = [];

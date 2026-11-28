@@ -8,7 +8,7 @@ WEB_PORT ?= 5180
 ADMIN_PORT ?= 5181
 DB_PORT ?= 3316
 
-.PHONY: help install db mailpit api worker web web-static admin migrate seed reset-db check check-api check-web check-admin
+.PHONY: help install db mailpit api worker export-worker web web-static admin migrate seed reset-db check check-api check-web check-admin
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -36,6 +36,9 @@ api: ## PHP API on http://localhost:$(API_PORT) (built-in server)
 
 worker: ## Mail worker loop: sends email_outbox through PHPMailer every 10 s
 	cd api && $(PHP) bin/mail-worker.php --loop
+
+export-worker: ## Export worker loop: builds GDPR/stats exports into EXPORT_DIR every 10 s
+	cd api && $(PHP) bin/export-worker.php --loop
 
 web: ## Customer website (Vite) on http://localhost:$(WEB_PORT)
 	npm run dev -w web -- --port $(WEB_PORT) --strictPort
