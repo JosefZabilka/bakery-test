@@ -44,6 +44,7 @@ final class ProductionService
             WHERE r.pickup_date = ? AND r.status IN (' . Database::placeholders(PickupCalendar::ACTIVE) . ')
             ORDER BY r.window_start, r.number, ri.id', [$ymd, ...PickupCalendar::ACTIVE]);
         $manual = Database::run($this->pdo, 'SELECT product_id, qty FROM production_estimates WHERE date = ?', [$ymd])->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $estimateBaked = array_flip(array_map('intval', Database::run($this->pdo, 'SELECT product_id FROM production_estimate_bakes WHERE date = ?', [$ymd])->fetchAll(\PDO::FETCH_COLUMN)));
         $averages = $this->averages($date);
 
         // product → reservation → order entry (one per order even when its line is split)
@@ -83,7 +84,7 @@ final class ProductionService
             ORDER BY c.sort, p.sort, p.name', $ids);
 
         $rows = [];
-        $totals = ['reserved' => 0, 'large' => 0, 'estimate' => 0, 'total' => 0, 'baked' => 0, 'packed' => 0];
+        $totals = ['reserved' => 0, 'large' => 0, 'estimate' => 0, 'total' => 0, 'baked' => 0, 'packed' => 0, 'estimateBaked' => 0];
         foreach ($products as $p) {
             $id = (int) $p['id'];
             $entries = array_values($byProduct[$id] ?? []);
@@ -94,6 +95,8 @@ final class ProductionService
             $estimate = (int) ($manual[$id] ?? $average ?? 0);
             $baked = array_sum(array_column($entries, 'baked'));
             $packed = array_sum(array_column($entries, 'packed'));
+            // The shop estimate counts as baked (all of it) once its sub-row is ticked for the day.
+            $isEstimateBaked = isset($estimateBaked[$id]);
             $rows[] = [
                 'productId' => $id,
                 'name' => $p['name'],
@@ -104,11 +107,13 @@ final class ProductionService
                 'estimate' => $estimate,
                 'estimateSource' => $source,
                 'average' => $average,
+                'estimateBaked' => $isEstimateBaked,
                 'total' => $reserved + $estimate,
                 'baked' => $baked,
                 'packed' => $packed,
                 'orders' => $entries,
             ];
+            $totals['estimateBaked'] += $isEstimateBaked ? $estimate : 0;
             foreach (['reserved' => $reserved, 'large' => $large, 'estimate' => $estimate, 'total' => $reserved + $estimate, 'baked' => $baked, 'packed' => $packed] as $k => $v) {
                 $totals[$k] += $v;
             }
@@ -244,7 +249,8 @@ final class ProductionService
     }
 
     /**
-     * PUT /admin/production/{date}/estimates {items: [{productId, qty}]} (qty 0 removes it).
+     * PUT /admin/production/{date}/estimates {items: [{productId, qty}]}: qty 0–9999 is the day's own
+     * value (0 included); qty null removes it, so the day falls back to the 4-week average.
      *
      * @param array<string, mixed> $body
      * @return array<string, mixed>
@@ -259,7 +265,7 @@ final class ProductionService
         foreach ($items as $i => $item) {
             $id = is_array($item) ? ($item['productId'] ?? null) : null;
             $qty = is_array($item) ? ($item['qty'] ?? null) : null;
-            if (!is_int($id) || $id <= 0 || !is_int($qty) || $qty < 0 || $qty > 9999) {
+            if (!is_int($id) || $id <= 0 || ($qty !== null && (!is_int($qty) || $qty < 0 || $qty > 9999))) {
                 throw ApiError::validation(["items.{$i}" => 'Odhad musí být celé číslo 0 až 9999.']);
             }
             $clean[$id] = $qty;
@@ -276,7 +282,7 @@ final class ProductionService
             $before = Database::run($this->pdo, 'SELECT product_id, qty FROM production_estimates WHERE date = ?', [$ymd])->fetchAll(\PDO::FETCH_KEY_PAIR);
             $now = $this->clock->nowDb();
             foreach ($clean as $id => $qty) {
-                if ($qty === 0) {
+                if ($qty === null) {
                     Database::run($this->pdo, 'DELETE FROM production_estimates WHERE date = ? AND product_id = ?', [$ymd, $id]);
                 } else {
                     Database::run($this->pdo, 'INSERT INTO production_estimates (date, product_id, qty, updated_at) VALUES (?, ?, ?, ?) AS new
@@ -284,6 +290,35 @@ final class ProductionService
                 }
             }
             $this->audit->record($staff->userId, 'production.estimates', 'production', $ymd, ['estimates' => $before], ['estimates' => $clean], $ip);
+        });
+
+        return $this->day($date);
+    }
+
+    /**
+     * PUT /admin/production/{date}/estimates/{productId}/baked {baked: bool}: the shop-estimate
+     * sub-row of Výroba ticked (Upečeno) or unticked. Idempotent.
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed> the day as GET /admin/production
+     */
+    public function setEstimateBaked(\DateTimeImmutable $date, int $productId, array $body, StaffSession $staff, string $ip): array
+    {
+        $baked = $body['baked'] ?? null;
+        if (!is_bool($baked)) {
+            throw ApiError::validation(['baked' => 'Hodnota je true nebo false.']);
+        }
+        if ((int) Database::run($this->pdo, 'SELECT COUNT(*) FROM products WHERE id = ?', [$productId])->fetchColumn() === 0) {
+            throw new ApiError(404, 'not_found', 'Produkt neexistuje.');
+        }
+        $ymd = $date->format('Y-m-d');
+        Database::transaction($this->pdo, function () use ($baked, $ymd, $productId, $staff, $ip): void {
+            if ($baked) {
+                Database::run($this->pdo, 'INSERT IGNORE INTO production_estimate_bakes (date, product_id, staff_user_id, baked_at) VALUES (?, ?, ?, ?)', [$ymd, $productId, $staff->userId, $this->clock->nowDb()]);
+            } else {
+                Database::run($this->pdo, 'DELETE FROM production_estimate_bakes WHERE date = ? AND product_id = ?', [$ymd, $productId]);
+            }
+            $this->audit->record($staff->userId, 'production.estimate_baked', 'production', $ymd, null, ['productId' => $productId, 'baked' => $baked], $ip);
         });
 
         return $this->day($date);

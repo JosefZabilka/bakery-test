@@ -122,6 +122,14 @@ final class AdminActions
         return Json::respond($response, $this->services->production()->saveEstimates($date, Json::body($request), $this->staff($request), Json::ip($request)));
     }
 
+    /** @param array<string, string> $args */
+    public function estimateBaked(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $date = PickupCalendar::parseDate($args['date']);
+
+        return Json::respond($response, $this->services->production()->setEstimateBaked($date, (int) $args['productId'], Json::body($request), $this->staff($request), Json::ip($request)));
+    }
+
     // Produkty --------------------------------------------------------------
 
     public function products(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -316,10 +324,14 @@ final class AdminActions
     private function withProduction(array $result): array
     {
         $rules = $this->services->calendar()->rules();
-        $progress = $this->services->productionRepository()->progressFor(array_values(array_map(static fn(array $r): int => $r['id'], $result['reservations'])));
+        $ids = array_values(array_map(static fn(array $r): int => $r['id'], $result['reservations']));
+        $progress = $this->services->productionRepository()->progressFor($ids);
+        $parts = $this->services->productionRepository()->partsSummary($ids);
         $result['reservations'] = array_map(static fn(array $r): array => $r + [
             'large' => $rules->isLarge($r['pieces'], $r['totalCzk']),
             'progress' => $progress[$r['id']],
+            // «části 1/3» in the list; null = not split into parts.
+            'parts' => $parts[$r['id']] ?? null,
         ], $result['reservations']);
 
         return $result;

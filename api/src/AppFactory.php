@@ -160,6 +160,9 @@ final class AppFactory
 
                 $g->get('/production', static fn($rq, $rs) => $admin()->production($rq, $rs))->add($can(P::PRODUCTION_VIEW));
                 $g->put("/production/{$date}/estimates", static fn($rq, $rs, $a) => $admin()->saveEstimates($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
+                $g->put("/production/{$date}/estimates/{productId:[0-9]+}/baked", static fn($rq, $rs, $a) => $admin()->estimateBaked($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
+                // «Peče: …» on Výroba (P02): the same list the workshop device reads.
+                $g->get('/production/bakers', static fn($rq, $rs) => $team()->bakers($rq, $rs))->add($can(P::PRODUCTION_VIEW));
                 // Phase 5: Velké objednávky, split into parts, ticks from the admin.
                 $g->get('/large-orders', static fn($rq, $rs) => $production()->largeOrders($rq, $rs))->add($can(P::PRODUCTION_VIEW));
                 $g->put("/reservations/{$id}/parts", static fn($rq, $rs, $a) => $production()->saveParts($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));

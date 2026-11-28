@@ -55,6 +55,12 @@ final class LargeOrdersTest extends Phase5TestCase
         self::assertSame(['Ranní várka', 'Dopolední várka'], array_column($production['parts'], 'name'), 'by due time, no time last');
         self::assertSame(['06:30', null], array_column($production['parts'], 'dueTime'));
         self::assertSame(['id' => $honza, 'name' => 'Honza'], $production['parts'][0]['baker']);
+        // The list rows say «části 0/2»; unsplit orders have parts null.
+        $rows = array_column($this->getJson('/api/v1/admin/reservations?date=' . self::TODAY)['reservations'], null, 'id');
+        self::assertSame(['total' => 2, 'done' => 0], $rows[$this->big]['parts']);
+        self::assertNull($rows[$this->small]['parts']);
+        $this->send('POST', '/api/v1/admin/parts/' . $production['parts'][0]['id'] . '/done', [], 200);
+        self::assertSame(['total' => 2, 'done' => 1], array_column($this->getJson('/api/v1/admin/reservations?date=' . self::TODAY)['reservations'], null, 'id')[$this->big]['parts']);
         self::assertSame([[40, 2], [4, 40]], array_map(static fn(array $p): array => array_column($p['items'], 'qty'), $production['parts']));
         self::assertSame([], $production['unassigned']);
 
@@ -182,6 +188,8 @@ final class LargeOrdersTest extends Phase5TestCase
         // Prodavač: sees production and large orders, may not split or tick.
         $this->loginAs('prodavac');
         $this->getJson('/api/v1/admin/large-orders');
+        self::assertArrayHasKey('bakers', $this->getJson('/api/v1/admin/production/bakers'));
+        $this->send('PUT', '/api/v1/admin/production/' . self::TODAY . "/estimates/{$this->roll}/baked", ['baked' => true], 403);
         $this->getJson('/api/v1/admin/production?date=' . self::TODAY);
         self::assertSame('forbidden', $this->send('PUT', "/api/v1/admin/reservations/{$this->big}/parts", $parts, 403)['error']['code']);
         $this->send('POST', "/api/v1/admin/items/{$rolls}/status", ['status' => 'packed'], 403);
@@ -191,11 +199,13 @@ final class LargeOrdersTest extends Phase5TestCase
         $this->loginAs('pekar');
         $this->send('PUT', "/api/v1/admin/reservations/{$this->big}/parts", $parts, 200);
         $this->send('POST', "/api/v1/admin/items/{$rolls}/status", ['status' => 'packed'], 200);
+        $this->send('PUT', '/api/v1/admin/production/' . self::TODAY . "/estimates/{$this->roll}/baked", ['baked' => true], 200);
         $this->send('POST', "/api/v1/admin/reservations/{$this->big}/no-show", null, 403);
         $this->send('POST', "/api/v1/admin/reservations/{$this->big}/ready", null, 403);
 
         // Signed out: nothing.
         $this->newBrowser();
         $this->getJson('/api/v1/admin/large-orders', 401);
+        $this->getJson('/api/v1/admin/production/bakers', 401);
     }
 }
