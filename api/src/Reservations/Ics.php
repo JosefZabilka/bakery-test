@@ -25,11 +25,11 @@ final class Ics
         $lines = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
-            'PRODID:-//Pekarna U Lipy//Rezervace//CS',
+            'PRODID:-//' . self::ascii($shop['shopName']) . '//Rezervace//CS',
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
             'BEGIN:VEVENT',
-            'UID:reservation-' . (int) $row['number'] . '@' . (is_string($host) ? $host : 'pekarnaulipy.cz'),
+            'UID:reservation-' . (int) $row['number'] . '@' . (is_string($host) && $host !== '' ? $host : 'localhost'),
             'DTSTAMP:' . $now->setTimezone($utc)->format('Ymd\THis\Z'),
             'DTSTART:' . $start->format('Ymd\THis\Z'),
             'DTEND:' . $end->format('Ymd\THis\Z'),
@@ -59,5 +59,14 @@ final class Ics
         }
 
         return $out . $line;
+    }
+
+    /** "Pekárna Na Rohu" → "Pekarna Na Rohu": PRODID text without diacritics or the separators. */
+    private static function ascii(string $s): string
+    {
+        $plain = (string) preg_replace('/\p{Mn}+/u', '', (string) \Normalizer::normalize($s, \Normalizer::FORM_D));
+        $plain = trim((string) preg_replace('/[^A-Za-z0-9 .&-]+/', '', $plain));
+
+        return $plain !== '' ? $plain : 'Rezervace';
     }
 }
