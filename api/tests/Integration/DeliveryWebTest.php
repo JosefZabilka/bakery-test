@@ -36,7 +36,9 @@ final class DeliveryWebTest extends DeliveryTestCase
         self::assertNull($this->getJson('/api/v1/me')['customer']['address']);
 
         $this->reserveDelivery();
-        $address = $this->getJson('/api/v1/me')['customer']['address'];
+        $me = $this->getJson('/api/v1/me')['customer'];
+        self::assertIsArray($me['address']);
+        $address = $me['address'];
         self::assertSame(['Lipová 12', 'Praha 2', '120 00', 'Zvonek Nováková, 2. patro'], [$address['street'], $address['city'], $address['postcode'], $address['note']]);
 
         // A later delivery elsewhere does not overwrite the saved address.
