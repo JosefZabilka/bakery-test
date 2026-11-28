@@ -88,3 +88,4 @@
   .cardBody { padding: 10px 14px 14px; }
   .table { display: none; }
 }
+.panel { display: flex; flex-direction: column; gap: 20px; }

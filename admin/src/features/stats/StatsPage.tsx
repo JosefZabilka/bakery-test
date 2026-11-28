@@ -120,6 +120,7 @@ export function StatsPage() {
         </span>
       </div>
 
+      <div id="statistiky-panel" role="tabpanel" aria-labelledby={`statistiky-tab-${preset}`} className={styles.panel}>
       {summary.isError ? (
         <div className={styles.errorRow}>
           <Alert title="Statistiky se nepodařilo načíst">Spojení se serverem vypadlo. Objednávky jsou v pořádku, jen je teď nevidíme – zkuste to znovu.</Alert>
@@ -369,6 +370,7 @@ export function StatsPage() {
           </section>
         </div>
       ) : null}
+      </div>
 
       {canExport ? (
         <div className={styles.mobileOnly}>
