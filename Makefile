@@ -6,9 +6,10 @@ PHP ?= php
 API_PORT ?= 8180
 WEB_PORT ?= 5180
 ADMIN_PORT ?= 5181
+WORKSHOP_PORT ?= 5182
 DB_PORT ?= 3316
 
-.PHONY: help install db mailpit api worker export-worker web web-static admin migrate seed reset-db check check-api check-web check-admin
+.PHONY: help install db mailpit api worker export-worker web web-static admin workshop migrate seed reset-db check check-api check-web check-admin check-workshop
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -49,6 +50,9 @@ web-static: ## Build the website with prerendered public pages, sitemap.xml, rob
 admin: ## Admin (Vite) on http://localhost:$(ADMIN_PORT)/admin/
 	npm run dev -w admin -- --port $(ADMIN_PORT) --strictPort
 
+workshop: ## Workshop app for the bakers' tablet/phone (Vite) on http://localhost:$(WORKSHOP_PORT)/dilna/
+	npm run dev -w workshop -- --port $(WORKSHOP_PORT) --strictPort --host
+
 migrate: ## Run DB migrations
 	cd api && vendor/bin/phinx migrate
 
@@ -69,3 +73,6 @@ check-web: ## lint, typecheck, test, build of web/
 
 check-admin: ## lint, typecheck, test, build of admin/
 	npm run lint -w admin && npm run typecheck -w admin && npm run test -w admin && npm run build -w admin
+
+check-workshop: ## lint, typecheck, test, build of workshop/
+	npm run lint -w workshop && npm run typecheck -w workshop && npm run test -w workshop && npm run build -w workshop

@@ -10,20 +10,20 @@ const ToastContext = createContext<Ctx | null>(null);
 
 export const TOAST_MS = 6000;
 
-/** Admin · Toast 3:128 – bottom centre, 6 s, «Vrátit» action, pauses on hover/focus. */
-export function ToastProvider({ children }: { children: ReactNode }) {
+/** Admin · Toast 3:128 – bottom centre, 6 s, «Vrátit» action, pauses on hover/focus. `max` 1 = a new toast replaces the old (workshop). */
+export function ToastProvider({ children, max = 3, regionClassName }: { children: ReactNode; max?: number; regionClassName?: string }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const show = useCallback((toast: ToastInput) => {
     const id = nextId.current++;
-    setItems((list) => [...list.slice(-2), { ...toast, id }]);
-  }, []);
+    setItems((list) => [...(max > 1 ? list.slice(-(max - 1)) : []), { ...toast, id }]);
+  }, [max]);
   const remove = useCallback((id: number) => setItems((list) => list.filter((t) => t.id !== id)), []);
   const value = useMemo(() => ({ show }), [show]);
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className={styles.region} aria-live="polite">
+      <div className={[styles.region, regionClassName ?? ''].join(' ').trim()} aria-live="polite">
         {items.map((t) => (
           <ToastView key={t.id} item={t} onClose={() => remove(t.id)} />
         ))}

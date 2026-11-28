@@ -9,6 +9,7 @@ staff see the reservations and the bake list in the admin. Development plan: `ou
 | `api/` | REST JSON API `/api/v1/…`, mail worker | PHP 8.3+, Slim 4, Phinx, PHPMailer, PHPUnit, PHPStan, php-cs-fixer |
 | `web/` | Customer website (Czech) | React 19, Vite, TypeScript, CSS modules |
 | `admin/` | Staff admin at `/admin` (Czech) | React 19, Vite, TypeScript, React Router, TanStack Query |
+| `workshop/` | Workshop app at `/dilna` for the bakers' shared tablet and phones (Czech, PWA) | React 19, Vite, TypeScript, React Router, TanStack Query; reuses `admin/src/ui` and the API client |
 
 ## Run it locally
 
@@ -26,6 +27,7 @@ make worker                     # terminal 4: sends the e-mail outbox every 10 s
 make export-worker              # builds GDPR/stats exports every 10 s (cron every minute on hosting)
 make web                        # terminal 5: http://localhost:5180 (design kit for now)
 make admin                      # terminal 6: http://localhost:5181/admin
+make workshop                   # terminal 7: http://localhost:5182/dilna/ (PIN of the Dílna, dev seed 2580)
 ```
 
 In the den the same commands are services of the `monorepo` subproject (`db`, `mailpit`, `api`,
@@ -226,6 +228,65 @@ profile cards, order detail); an API without `stage` still shows «Přijatá».
 Live E2E: `OWNER_PASSWORD=… LARGE=<n> SMALL=<n> LARGE_URL=<order link> node outputs/t1063/e2e.mjs` (headless Chrome
 :9463, fresh orders; `outputs/t1063/cleanup.sql` removes them). Shots in `outputs/t1063/shots`.
 
+## Phase 5 workshop app (5c, `workshop/`)
+
+The bakers' app at `/dilna/` (Bragi's specs `outputs/t1062/04-dilna-tablet.md`, `05-dilna-telefon.md`), light mode only,
+on the workshop API of `api/docs/phase5-api.md` (device PIN session, no staff login):
+- **PIN** (T01–T03, T15, T16, TM01–TM04): 4 cells, keypad (digits + Smazat, hardware keyboard too), sign-in right after
+  the 4th digit, «PIN nesouhlasí · Zbývají N pokusy» from the first wrong try, 5-minute lock with a live m:ss countdown
+  that survives a reload (warning tone on both devices). A device signed out by the owner's new PIN (or a 401 while
+  working) comes back here with «Majitel změnil PIN. Přihlaste se znovu.»; «Odhlásit» ends with the toast «Tablet je
+  odhlášený».
+- **Layouts**: landscape ≥ 1000 px = top bar + list (400) + detail (T04); portrait 600–999 px = list, then detail full
+  width with «← Objednávky» (T12–T14); phone < 600 px (TM05–TM10) with the «Peče» band, no filter chips, action rows
+  under the items and a bottom sheet for the baker.
+- **List**: today by pickup time, status badge, «3 z 6 hotovo», bar, `cloud_off` when the order has waiting changes;
+  filters Vše / Ve výrobě / (Čekají on portrait) / Hotové with counts. Empty day → «Zobrazit zítřek».
+- **Detail**: header with Velká badge and the allergy note, progress card («Další termín: Část 2 do 9:30 · zbývají
+  3 položky»), parts (open first, done parts collapsed, «Část je hotová» / «Vrátit do výroby», checkbox Off/Mixed/On),
+  item rows (checkbox = Zabaleno, optional «Upečeno», «Vrátit», who and when). Every tick gives a 6 s toast with
+  «Vrátit». Last item packed → «Připravená», success alert and «Další objednávka: …».
+- **«Peče: …»**: popover (tablet) / sheet (phone) «Kdo teď peče?»; the first tick without a baker opens it first; the
+  choice stays on the device until logout and goes with every tick (`bakerId`).
+- **Offline queue** (`src/sync/queue.ts`): every tick is shown at once and stored in IndexedDB with its own
+  `clientEventId`, client time and the item version. The queue is sent in order (ticks as batches of ≤ 100 to
+  `POST /workshop/ticks`, part actions to `/workshop/parts/{id}/done|reopen` with `expectedVersions`), on reconnect,
+  every 15 s and on «Odeslat teď». The server stores the outcome per event id, so sending again after a lost answer or a
+  reload changes nothing. A quantity changed by staff meanwhile comes back as a conflict: danger alert, red row with the
+  new quantity, «Označit znovu» (new version). Item removed / order closed: alert + «Rozumím». Logout waits until the
+  queue is empty. Sync status: Uloženo HH:MM · Načítám… · Offline · N změny čekají · N změn neuloženo · Nepřipojeno
+  (tap = send and reload).
+- **States**: loading skeletons (T08/TM11), load error with automatic retry every 30 s (T10/TM13), empty day
+  (T09/TM12). PWA: `public/manifest.webmanifest` («U Lípy – dílna», standalone), `public/sw.js` (app shell offline, API
+  never cached; registered in production builds only), install hint above the list, Screen Wake Lock while visible,
+  midnight switches to the new day.
+
+Shared admin UI changed: `Toast` takes `max` (1 = a new toast replaces the old) and `regionClassName`; `Checkbox` labels
+are `position: relative` (the hidden input no longer scrolls the page when it gets focus); icon `backspace`.
+
+Hosting: build with `npm run build -w workshop` and serve `workshop/dist` at `/dilna/` on the same origin as the API
+(HTTPS: service workers and Wake Lock need it), with a fallback to `/dilna/index.html` for its routes like `/admin`.
+Add a different dev origin (e.g. a tablet on the LAN, `make workshop` listens on all interfaces) to `ALLOWED_ORIGINS`.
+
+### Demo of the workshop app
+
+1. Services: `make db api workshop` (den: `db`, `api-t1065` :8265, `workshop-t1065` → http://localhost:5265/dilna/).
+   `make migrate` once; the owner sets the Dílna PIN in admin › Uživatelé (dev seed: 2580).
+2. Orders for today: `php outputs/t1065/seed-e2e.php` adds five (a split large order «Ateliér Brno s.r.o.» with two
+   parts, «MŠ Kamínky» with an allergy note, a 9-item wedding order) and the bakers Petra Malá / Jakub Mareš;
+   `outputs/t1065/cleanup.sql` removes them again.
+3. Open the app at tablet size (1180×820) and type a wrong PIN (alert, tries left), then the right one.
+4. Open the large order, tap «Upečeno» → «Kdo teď peče?» → pick a name; tick a checkbox → toast → «Vrátit».
+   «Část je hotová» collapses the part.
+5. Dev tools › Network › Offline: tick two more → «Offline · 2 změny čekají», «Čeká na odeslání», «Odhlásit» is blocked.
+   Back online → «Uloženo HH:MM».
+6. Conflict: go offline, tick an item, change its quantity in the admin (or SQL), go online → «1 změna neuložena» and
+   «Označit znovu».
+7. Pack the rest → «Připravená», «Další objednávka». Try portrait (820×1180) and phone (390×844) sizes.
+
+Live E2E: `node outputs/t1065/e2e.mjs` (headless Chrome with `--remote-debugging-port=9465`, workshop Vite :5265,
+API :8265, Docker `bakery-db` for the SQL steps; fresh seed first). Shots in `outputs/t1065/shots`.
+
 ## Settings layer (goal #32, `api/`)
 
 DB-backed settings for the installable product: a registry of every Nastavení key with neutral defaults
@@ -418,7 +479,7 @@ Other choices made in Phase 0:
   computed in PHP only. The API's `time` fields are returned with the Prague offset.
 - Admin reset link validity 30 min (admin copy on A02 says 30; the customer reset in phase 3 says 60).
 - Password rule: at least 8 characters with a letter and a digit (WA-D13 copy).
-- "Přihlásit PINem" (tablet) is hidden until the workshop app (phase 5; the API is `POST /workshop/auth/pin`).
+- "Přihlásit PINem" (tablet) on the admin login opens the workshop app at `/dilna/` (phase 5c; `VITE_WORKSHOP_URL` overrides it in dev).
 - Admin login lockout message and the "Poslat znovu" toast are not designed; copy from Bragi's proposal.
 
 ## Conventions

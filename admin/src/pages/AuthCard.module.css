@@ -6,3 +6,7 @@
 .options > button { margin-right: -14px; }
 .footerRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
 .footerRow > button { margin-right: -14px; }
+/* Text MD button look for a plain link (A01 «Přihlásit PINem» leaves the admin app). */
+.textLink { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; margin-right: -14px; border-radius: 6px; color: var(--accent-text); font: 500 14px/20px var(--font-sans); text-decoration: none; }
+.textLink:hover { background: var(--bg-subtle); }
+.textLink:focus-visible { outline: none; box-shadow: var(--ring); }

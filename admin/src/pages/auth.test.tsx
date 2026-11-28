@@ -26,6 +26,13 @@ describe('admin login (A01, U08)', () => {
     expect(login?.body).toEqual({ email: 'majitel@pekarnaulipy.cz', password: 'Pekarna-dev-2026', remember: true });
   });
 
+  it('links the workshop tablet to the PIN sign-in of /dilna/', () => {
+    mockApi({});
+    renderApp('/prihlaseni');
+    expect(screen.getByText('Tablet v dílně?')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Přihlásit PINem' })).toHaveAttribute('href', '/dilna/');
+  });
+
   it('shows U08 on wrong credentials, keeps the e-mail and clears the password', async () => {
     mockApi({ 'POST /admin/auth/login': { status: 401, body: { error: { code: 'invalid_credentials', message: 'E-mail nebo heslo nesedí.', attemptsLeft: 4 } } } });
     renderApp('/prihlaseni');

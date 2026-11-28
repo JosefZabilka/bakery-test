@@ -1,0 +1,30 @@
+/* T01–T03, T15, T16: centred card 480, r12. TM01–TM04: full screen bg/surface, keypad at the bottom. */
+.page { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--bg-page); }
+.card { width: 480px; max-width: 100%; display: flex; flex-direction: column; gap: 20px; padding: 32px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; }
+.phone { min-height: 100dvh; background: var(--bg-surface); }
+.phoneBody { min-height: 100dvh; display: flex; flex-direction: column; gap: 20px; padding: calc(56px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+.brand { display: flex; align-items: center; gap: 12px; }
+.heading { display: flex; flex-direction: column; gap: 4px; }
+.spacer { flex: 1; }
+.timer { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+.cells { display: flex; gap: 12px; }
+.cell { width: 56px; height: 64px; display: grid; place-items: center; border-radius: 8px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--border-input); }
+.cellNext { box-shadow: inset 0 0 0 2px var(--accent-default); }
+.cellError { box-shadow: inset 0 0 0 2px var(--danger-solid); }
+.cellLocked { background: var(--bg-subtle); box-shadow: inset 0 0 0 1px var(--border-default); }
+.dot { width: 16px; height: 16px; border-radius: 50%; background: var(--text-primary); }
+
+.keypad { display: flex; flex-direction: column; gap: 12px; }
+.keypadBusy { opacity: 0.6; }
+.keyRow { display: flex; gap: 16px; }
+.phone .keyRow { gap: 12px; }
+.key { width: 128px; height: 64px; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--bg-muted); color: var(--text-primary); font: 600 24px/32px var(--font-sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+.keyPortrait { height: 72px; }
+.keyPhone { flex: 1; width: auto; min-width: 0; }
+.key:active:not(:disabled) { background: var(--border-strong); }
+.key:disabled { background: var(--bg-subtle); color: var(--text-disabled); cursor: not-allowed; }
+.keyBlank, .keyBlank:disabled, .keyBack, .keyBack:disabled { background: transparent; }
+.keyBack { color: var(--text-secondary); }
+.keyBack:disabled { color: var(--text-disabled); }
+.key:focus-visible { box-shadow: var(--ring); outline: none; }

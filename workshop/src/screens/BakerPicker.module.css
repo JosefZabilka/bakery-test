@@ -1,0 +1,16 @@
+.layer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; }
+.scrim, .clear { position: absolute; inset: 0; }
+.scrim { background: color-mix(in srgb, var(--overlay-scrim) 50%, transparent); }
+.sheet { position: relative; width: 100%; max-height: 80dvh; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); background: var(--bg-surface); border-radius: 16px 16px 0 0; }
+.popover { position: absolute; top: 68px; right: 24px; width: 360px; max-height: calc(100dvh - 96px); display: flex; flex-direction: column; gap: 12px; padding: 20px 16px 16px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; box-shadow: var(--shadow-xl); }
+.grabber { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.list { display: flex; flex-direction: column; overflow-y: auto; }
+.list > * { flex-shrink: 0; }
+.row { min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+.selected { background: var(--accent-subtle); }
+.who { display: flex; flex-direction: column; }
+.radio { appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 50%; background: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-input); cursor: pointer; }
+.radio:checked { box-shadow: inset 0 0 0 5px var(--accent-default); }
+.radio:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--border-input), var(--ring); }
+.radio:checked:focus-visible { box-shadow: inset 0 0 0 5px var(--accent-default), var(--ring); }

@@ -1,0 +1,6 @@
+.splash { min-height: 100dvh; display: grid; place-items: center; color: var(--text-muted); font: 400 18px/28px var(--font-sans); }
+/* Toast 28 px above the bottom on the tablet, 24 px on the phone (T04 §6, TM06); doubled class beats the admin region. */
+.toasts.toasts { bottom: calc(28px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100vw - 36px); }
+@media (max-width: 599px) {
+  .toasts.toasts { bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
