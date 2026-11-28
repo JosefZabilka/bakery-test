@@ -270,7 +270,7 @@ final class StatsService
         [$where, $wParams] = $f->where();
         $stmt = Database::run($this->pdo, "SELECT r.number, r.pickup_date, r.window_start, r.window_end, r.fulfilment, r.channel, r.customer_name,
                 {$pieces} AS pieces, {$amount} AS amount, r.status, r.cancel_source, r.created_at
-            FROM reservations r WHERE {$where} ORDER BY r.pickup_date, r.window_start, r.number", [...$mParams, ...$wParams]);
+            FROM reservations r WHERE {$where} ORDER BY r.pickup_date, r.window_start, r.number", [...$mParams, ...$mParams, ...$wParams]);
         while (($r = $stmt->fetch(\PDO::FETCH_ASSOC)) !== false) {
             yield $r;
         }
@@ -310,7 +310,7 @@ final class StatsService
                 SUM(x.status = 'cancelled') AS cancelled,
                 COALESCE(SUM(CASE WHEN x.status = 'cancelled' THEN x.amount END), 0) AS lost
             FROM (SELECT r.pickup_date AS d, r.status, {$amount} AS amount, {$pieces} AS pieces FROM reservations r WHERE {$where}) x
-            GROUP BY x.d", [...$mParams, ...$wParams]) as $row) {
+            GROUP BY x.d", [...$mParams, ...$mParams, ...$wParams]) as $row) {
             $byDay[(string) $row['d']] = $row;
         }
         $rows = [];
@@ -354,7 +354,7 @@ final class StatsService
                 COALESCE(SUM(x.status = 'cancelled' AND x.cancel_source = 'no_show'), 0) AS by_no_show,
                 COALESCE(SUM(x.status <> 'cancelled' AND (x.item_count >= ? OR x.total_czk >= ?)), 0) AS large
             FROM (SELECT r.status, r.cancel_source, r.item_count, r.total_czk, {$amount} AS amount, {$pieces} AS pieces FROM reservations r WHERE {$where}) x",
-            [$t['minQty'], $t['minTotalCzk'], ...$mParams, ...$wParams]
+            [$t['minQty'], $t['minTotalCzk'], ...$mParams, ...$mParams, ...$wParams]
         )->fetch();
         $row = is_array($row) ? $row : [];
         $orders = (int) ($row['orders'] ?? 0);

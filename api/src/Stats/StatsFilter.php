@@ -114,7 +114,7 @@ final class StatsFilter
      * Amount and pieces of an order: the whole order, or only the category's item lines
      * (unit_price_snapshot × qty) with a category filter.
      *
-     * @return array{0: string, 1: string, 2: list<mixed>} amount SQL, pieces SQL, their params
+     * @return array{0: string, 1: string, 2: list<mixed>} amount SQL, pieces SQL, the params of ONE of them
      */
     public function measures(): array
     {
@@ -123,7 +123,7 @@ final class StatsFilter
         }
         $line = 'FROM reservation_items mi JOIN products mp ON mp.id = mi.product_id WHERE mi.reservation_id = r.id AND mp.category_id = ?';
 
-        return ["(SELECT SUM(mi.unit_price_snapshot * mi.qty) {$line})", "(SELECT SUM(mi.qty) {$line})", [$this->categoryId, $this->categoryId]];
+        return ["(SELECT SUM(mi.unit_price_snapshot * mi.qty) {$line})", "(SELECT SUM(mi.qty) {$line})", [$this->categoryId]];
     }
 
     /** @return array<string, mixed> */
