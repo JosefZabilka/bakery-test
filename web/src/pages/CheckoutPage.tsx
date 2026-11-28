@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useCartCheck, useDays, useSettings, useWindows } from '../api/queries';
+import { useCartCheck, useDayWindows, useDays, useSettings } from '../api/queries';
 import type { Shop } from '../api/types';
 import { cart, cartItems, cartPieces, cartTotal, useCart } from '../cart/cart';
 import { useChangeDay } from '../cart/useChangeDay';
@@ -61,7 +61,7 @@ function WhenSection({ desktop }: { desktop: boolean }) {
   const { changeDay, changes, error } = useChangeDay();
   const tabs = useMemo(() => offerDays(days.data?.days ?? []).filter((d) => d.bookable), [days.data]);
   const date = state.date;
-  const windows = useWindows(date);
+  const windows = useDayWindows(date, state.editing?.number ?? null, cartItems(state));
   const hours = settings.data?.openingHours.find((h) => h.weekday === tabs.find((d) => d.date === date)?.weekday);
 
   // A window that is full now (or gone) can't stay selected.
@@ -297,7 +297,7 @@ function submitLabel(problem: SubmitProblem | null): { label: string; icon?: 're
 function ContactStep() {
   const state = useCart();
   const shop = useShop();
-  const windows = useWindows(state.date);
+  const windows = useDayWindows(state.date, state.editing?.number ?? null, cartItems(state));
   const navigate = useNavigate();
   const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow();
   const w = windows.data?.windows.find((x) => x.id === state.windowId);
@@ -352,8 +352,8 @@ function ContactStep() {
 function DesktopCheckout() {
   const state = useCart();
   const shop = useShop();
-  const windows = useWindows(state.date);
-  const check = useCartCheck(state.date, cartItems(state), null);
+  const windows = useDayWindows(state.date, state.editing?.number ?? null, cartItems(state));
+  const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
   const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow();
   const w = windows.data?.windows.find((x) => x.id === state.windowId);
   const cancelUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : null;

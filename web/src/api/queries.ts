@@ -36,19 +36,35 @@ export function useWindows(date: string | null) {
   });
 }
 
-/** Re-check the cart for a day (and window). Key by content so equal carts share one request. */
-export function useCartCheck(date: string | null, items: CartItem[], windowId: number | null) {
+/**
+ * Re-check the cart for a day (and window). Key by content so equal carts share one request.
+ * `editing`: the order being edited (its own pieces count as free, phase 3).
+ */
+export function useCartCheck(date: string | null, items: CartItem[], windowId: number | null, editing: number | null = null) {
   return useQuery({
-    queryKey: ['cart-check', date, items, windowId],
-    queryFn: () => validateCart(date ?? '', items, windowId),
+    queryKey: ['cart-check', date, items, windowId, editing],
+    queryFn: () => validateCart(date ?? '', items, windowId, editing),
     enabled: date !== null && items.length > 0,
     placeholderData: keepPreviousData,
     staleTime: 10_000,
   });
 }
 
-export function validateCart(date: string, items: CartItem[], windowId: number | null) {
-  return api.post<CartValidateResponse>('/public/cart/validate', { date, items, ...(windowId === null ? {} : { windowId }) });
+export function validateCart(date: string, items: CartItem[], windowId: number | null, editing: number | null = null): Promise<CartValidateResponse> {
+  const body = { date, items, ...(windowId === null ? {} : { windowId }) };
+  return editing === null ? api.post<CartValidateResponse>('/public/cart/validate', body) : api.post<CartValidateResponse>(`/me/reservations/${editing}/validate`, body);
+}
+
+/** Pickup windows of a day; while editing an order, its own place counts as free. */
+export function useDayWindows(date: string | null, editing: number | null, items: CartItem[]) {
+  const publicWindows = useWindows(editing === null ? date : null);
+  const editWindows = useQuery({
+    queryKey: ['edit-windows', editing, date],
+    queryFn: () => api.post<WindowsResponse>(`/me/reservations/${editing}/validate`, { date, items }),
+    enabled: editing !== null && date !== null,
+    ...LIVE,
+  });
+  return editing === null ? publicWindows : editWindows;
 }
 
 export type ReservationBody = {

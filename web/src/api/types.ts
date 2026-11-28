@@ -185,3 +185,37 @@ export type SearchResponse = {
   total: number;
   alternatives: CatalogProduct[];
 };
+
+// Phase 3 customer accounts (api/docs/phase3-api.md).
+
+export type Address = { street: string; city: string; postcode: string; note: string | null };
+
+export type Customer = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  emailVerified: boolean;
+  address: Address | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+};
+
+export type AuthResponse = { customer: Customer; expiresAt: string };
+
+export type MyReservation = Reservation & {
+  channel: 'web' | 'phone';
+  editState: CancelState;
+  editUntil: string | null;
+};
+
+export type MyReservationsResponse = {
+  reservations: MyReservation[];
+  paging: { page: number; perPage: number; total: number; hasMore: boolean } | null;
+};
+
+export type ReorderResponse = CartValidateResponse & { fromNumber: number };
+
+export type EditCheckResponse = CartValidateResponse & Pick<WindowsResponse, 'windows' | 'allFull' | 'nextFreeDay'>;
+
+export type FavouritesResponse = { date: string; products: Product[] };

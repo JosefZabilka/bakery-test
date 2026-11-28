@@ -19,7 +19,7 @@ export function CartPage() {
   const state = useCart();
   const settings = useSettings();
   const days = useDays();
-  const check = useCartCheck(state.date, cartItems(state), null);
+  const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
   const [removed, setRemoved] = useState<CartLine | null>(null);
   const shop = settings.data?.shop;
 

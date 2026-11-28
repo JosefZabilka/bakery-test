@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { createReservation, type ReservationBody } from '../api/queries';
+import { saveEdit, storeMine } from '../account/api';
 import type { CartCheck, CartLineCheck } from '../api/types';
 import { cart, cartItems } from '../cart/cart';
 import { contactDraft, forgetIdempotencyKey, idempotencyKeyFor, lastOrder } from './session';
@@ -13,6 +14,8 @@ export type SubmitProblem =
   | { kind: 'stock'; lines: CartLineCheck[]; totalCzk: number; pieces: number }
   | { kind: 'window_full'; message: string }
   | { kind: 'day'; message: string }
+  /** Editing an order: the deadline passed meanwhile, or it was picked up / cancelled. */
+  | { kind: 'not_editable'; message: string }
   | { kind: 'other'; message: string };
 
 /** Sends the reservation (W-M13) and turns the answers into W-M14 / W-M15 states. */
@@ -24,6 +27,34 @@ export function useSubmitReservation() {
   const [serverErrors, setServerErrors] = useState<ContactErrors>({});
   const inFlight = useRef(false);
 
+  const handleError = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) {
+      setProblem({ kind: 'network' });
+    } else if (e.code === 'stock_changed') {
+      const check = e.extra.cart as CartCheck | undefined;
+      if (check) cart.applyCheck(check.lines);
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      setProblem({ kind: 'stock', lines: (check?.lines ?? []).filter((l) => l.issue !== null), totalCzk: check?.totalCzk ?? 0, pieces: check?.pieces ?? 0 });
+    } else if (e.code === 'window_full') {
+      const check = e.extra.cart as CartCheck | undefined;
+      if (check?.changed) cart.applyCheck(check.lines);
+      cart.setWindow(null);
+      void queryClient.invalidateQueries({ queryKey: ['windows'] });
+      setProblem({ kind: 'window_full', message: e.message });
+    } else if (e.code === 'day_unavailable') {
+      void queryClient.invalidateQueries({ queryKey: ['days'] });
+      setProblem({ kind: 'day', message: e.message });
+    } else if (e.code === 'edit_deadline_passed' || e.code === 'not_editable') {
+      setProblem({ kind: 'not_editable', message: e.message });
+    } else if (e.code === 'validation_failed') {
+      const fields = fromApiFields(e.fields);
+      setServerErrors(fields);
+      if (Object.keys(fields).length === 0) setProblem({ kind: 'other', message: Object.values(e.fields)[0] ?? e.message });
+    } else {
+      setProblem({ kind: 'other', message: e.message });
+    }
+  };
+
   const submit = async (contact: Contact) => {
     if (inFlight.current) return; // double tap
     const state = cart.get();
@@ -32,6 +63,10 @@ export function useSubmitReservation() {
     setSending(true);
     setProblem(null);
     setServerErrors({});
+    if (state.editing) {
+      await submitEdit(state.editing.number, { date: state.date, windowId: state.windowId, items: cartItems(state), note: state.editing.note?.trim() ?? '' });
+      return;
+    }
     const body: ReservationBody = {
       date: state.date,
       windowId: state.windowId,
@@ -50,30 +85,26 @@ export function useSubmitReservation() {
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['windows'] });
       void queryClient.invalidateQueries({ queryKey: ['days'] });
+      void queryClient.invalidateQueries({ queryKey: ['my'] });
     } catch (e) {
-      if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) {
-        setProblem({ kind: 'network' });
-      } else if (e.code === 'stock_changed') {
-        const check = e.extra.cart as CartCheck | undefined;
-        if (check) cart.applyCheck(check.lines);
-        void queryClient.invalidateQueries({ queryKey: ['products'] });
-        setProblem({ kind: 'stock', lines: (check?.lines ?? []).filter((l) => l.issue !== null), totalCzk: check?.totalCzk ?? 0, pieces: check?.pieces ?? 0 });
-      } else if (e.code === 'window_full') {
-        const check = e.extra.cart as CartCheck | undefined;
-        if (check?.changed) cart.applyCheck(check.lines);
-        cart.setWindow(null);
-        void queryClient.invalidateQueries({ queryKey: ['windows'] });
-        setProblem({ kind: 'window_full', message: e.message });
-      } else if (e.code === 'day_unavailable') {
-        void queryClient.invalidateQueries({ queryKey: ['days'] });
-        setProblem({ kind: 'day', message: e.message });
-      } else if (e.code === 'validation_failed') {
-        const fields = fromApiFields(e.fields);
-        setServerErrors(fields);
-        if (Object.keys(fields).length === 0) setProblem({ kind: 'other', message: Object.values(e.fields)[0] ?? e.message });
-      } else {
-        setProblem({ kind: 'other', message: e.message });
-      }
+      handleError(e);
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
+  };
+
+  /** «Uložit změny» of an order being edited (PATCH /me/reservations/{number}, same conflict rules). */
+  const submitEdit = async (number: number, body: Parameters<typeof saveEdit>[1]) => {
+    try {
+      const { reservation, changed } = await saveEdit(number, body);
+      storeMine(queryClient, reservation);
+      // The detail page ends the edit once it is on screen (same reason as the confirmation page).
+      void navigate(`/ucet/objednavky/${number}`, { replace: true, state: { edited: changed ? 'saved' : 'unchanged' } });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['windows'] });
+    } catch (e) {
+      handleError(e);
     } finally {
       inFlight.current = false;
       setSending(false);

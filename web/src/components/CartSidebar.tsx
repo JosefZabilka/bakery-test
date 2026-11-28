@@ -13,7 +13,7 @@ export function CartSidebar({ day, shop, productsById }: { day: Day | null; shop
   const state = useCart();
   const pieces = cartPieces(state);
   // Cart's own deadline (large-order rule) comes from the server.
-  const check = useCartCheck(state.date, cartItems(state), null);
+  const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
   const cancelUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : (day?.cancelUntil ?? null);
 
   return (
