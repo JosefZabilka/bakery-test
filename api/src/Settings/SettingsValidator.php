@@ -145,7 +145,7 @@ final class SettingsValidator
             return '';
         }
         if (preg_match('/^(?:\+420|00420)?([0-9]{9})$/', $digits, $m) !== 1) {
-            throw new \InvalidArgumentException('Zadejte české telefonní číslo, např. +420 601 234 567.');
+            throw new \InvalidArgumentException('Zadejte české telefonní číslo, např. +420 777 123 456.');
         }
 
         return '+420 ' . implode(' ', str_split($m[1], 3));
