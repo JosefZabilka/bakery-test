@@ -1,0 +1,57 @@
+/* T04 detail: V g16 p24; phone TM06: p16/16/32/16. */
+.detail { display: flex; flex-direction: column; gap: 16px; padding: 24px; padding-bottom: 96px; }
+.detail > * { flex-shrink: 0; }
+.header { display: flex; flex-direction: column; gap: 4px; }
+.titleRow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.badges { display: inline-flex; gap: 8px; }
+.note { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; color: var(--warning-fg); font: 500 14px/20px var(--font-sans); }
+.note svg { flex: none; margin-top: 2px; }
+
+.progress { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; }
+.progressTop { display: flex; justify-content: space-between; gap: 12px; }
+.track { height: 12px; border-radius: 6px; background: var(--bg-muted); overflow: hidden; }
+.bar { display: block; height: 100%; border-radius: 6px; background: var(--accent-default); transition: width 200ms; }
+.barDone { background: var(--success-solid); }
+
+.card { display: flex; flex-direction: column; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; overflow: hidden; }
+.plainHeader { padding: 12px 20px; background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
+.partHeader { min-height: 75px; display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
+.partCollapsed { border-bottom: 0; }
+.partTitle { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.partNameRow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.box { width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
+.doneIcon { color: var(--success-fg); }
+
+.item { min-height: 80px; display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--border-default); }
+.item:last-child, .itemPhone:last-child { border-bottom: 0; }
+.itemText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.stateRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.qty { flex: none; width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+.action { flex: none; width: 184px; display: flex; justify-content: flex-end; }
+.queuedLine, .conflictLine { display: flex; align-items: center; gap: 6px; font: 500 14px/20px var(--font-sans); }
+.queuedLine { color: var(--warning-fg); }
+.conflictLine { color: var(--danger-fg); }
+.queuedLine svg, .conflictLine svg { flex: none; }
+.conflict { background: var(--danger-bg); }
+.next { align-self: flex-start; }
+
+.skeletonPart { height: 72px; display: flex; align-items: center; gap: 16px; padding: 0 20px; }
+.skeletonCol { display: flex; flex-direction: column; gap: 8px; }
+
+/* Phone (TM06–TM10). */
+.partHeaderPhone { display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 12px 12px; background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
+.partCollapsedPhone { padding-bottom: 8px; border-bottom: 0; }
+.partHeaderRow { display: flex; align-items: center; gap: 12px; }
+.expand { flex: 1; min-width: 0; display: flex; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; cursor: pointer; }
+.expand:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 6px; }
+.indent { padding-left: 60px; display: flex; }
+.itemPhone { display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 12px 12px; border-bottom: 1px solid var(--border-default); }
+.itemPhoneRow { display: flex; align-items: center; gap: 12px; }
+.phoneNext { display: flex; flex-direction: column; }
+
+@media (max-width: 599px) {
+  .detail { padding: 16px 16px 96px; }
+  .box { width: 48px; height: 48px; }
+  .qty { width: 64px; }
+  .progress { padding: 16px; }
+}

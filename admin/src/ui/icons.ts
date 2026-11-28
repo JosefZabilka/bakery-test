@@ -51,6 +51,7 @@ import filter_list from '@material-symbols/svg-400/outlined/filter_list.svg?raw'
 import dns from '@material-symbols/svg-400/outlined/dns.svg?raw';
 import person_add from '@material-symbols/svg-400/outlined/person_add.svg?raw';
 import call_split from '@material-symbols/svg-400/outlined/call_split.svg?raw';
+import backspace from '@material-symbols/svg-400/outlined/backspace.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -107,6 +108,7 @@ export const icons = {
   dns: pathOf(dns),
   person_add: pathOf(person_add),
   call_split: pathOf(call_split),
+  backspace: pathOf(backspace),
 } as const;
 
 export type IconName = keyof typeof icons;

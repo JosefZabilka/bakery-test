@@ -1,0 +1,38 @@
+.app { height: 100dvh; display: flex; flex-direction: column; background: var(--bg-page); }
+.app > * { flex-shrink: 0; }
+/* T04 top bar 72: H g16 p12/24. */
+.topBar { min-height: 72px; display: flex; align-items: center; gap: 16px; padding: 12px 24px; padding-top: calc(12px + env(safe-area-inset-top)); background: var(--bg-surface); border-bottom: 1px solid var(--border-default); }
+.detailBar { gap: 8px; padding-left: 12px; }
+.phoneBar { min-height: 79px; gap: 12px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); }
+.titleBlock { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.titleBlock h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phoneMeta { display: flex; align-items: center; gap: 8px; }
+.fill { flex: 1; }
+.bakerBand { padding: 12px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border-default); }
+
+.split { flex: 1 1 auto; min-height: 0; display: flex; }
+.listColumn { width: 400px; flex: none; overflow-y: auto; background: var(--bg-surface); border-right: 1px solid var(--border-default); }
+.detailColumn { flex: 1; min-width: 0; overflow-y: auto; }
+.full, .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.scroll { background: var(--bg-page); }
+.pageBg { background: var(--bg-page); }
+
+.listFooter { display: flex; flex-direction: column; gap: 12px; padding: 16px 24px calc(24px + env(safe-area-inset-bottom)); }
+.listFooter > button { align-self: flex-start; }
+.logoutAlert { padding: 12px 24px 0; }
+.listFooter .logoutAlert { padding: 0; }
+.dayBar { padding: 8px 12px; border-bottom: 1px solid var(--border-default); }
+
+/* T09/T10: centred 520 block with a 72 px circle. */
+.state { width: 520px; max-width: calc(100% - 48px); margin: 96px auto; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.stateCircle { width: 72px; height: 72px; border-radius: 36px; display: grid; place-items: center; background: var(--bg-subtle); color: var(--text-secondary); }
+.stateCircleError { background: var(--danger-bg); color: var(--danger-fg); }
+.state button { margin-top: 8px; }
+/* TM12/TM13: bare 40 px icon, p48/24/24/24. */
+.statePhone { display: flex; flex-direction: column; gap: 12px; padding: 48px 24px 24px; }
+.stateIconPhone { color: var(--text-muted); }
+
+@media (max-width: 599px) {
+  .listFooter { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .logoutAlert { padding: 12px 16px 0; }
+}

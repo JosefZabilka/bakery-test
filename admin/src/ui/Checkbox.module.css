@@ -1,4 +1,4 @@
-.row { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font: 500 14px/20px var(--font-sans); color: var(--text-primary); }
+.row { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font: 500 14px/20px var(--font-sans); color: var(--text-primary); }
 .input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .box { position: relative; display: grid; place-items: center; flex: none; background: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-input); color: var(--accent-on); }
 .sm .box { width: 18px; height: 18px; border-radius: 4px; }

@@ -1,0 +1,6 @@
+/* Workshop text styles (Admin/Tablet title 24/32 semibold, Admin/Tablet body 18/28). Light mode only. */
+.t-tablet-title { font: 600 24px/32px var(--font-sans); letter-spacing: -0.3px; }
+.t-tablet-body { font: 400 18px/28px var(--font-sans); }
+html, body, #root { min-height: 100%; }
+body { background: var(--bg-page); overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }

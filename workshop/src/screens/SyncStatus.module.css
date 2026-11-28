@@ -1,0 +1,7 @@
+.status { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; }
+.small { gap: 4px; min-height: 24px; padding: 0; }
+.status:focus-visible { outline: none; box-shadow: var(--ring); }
+.success { color: var(--success-fg); }
+.muted { color: var(--text-muted); }
+.warning { color: var(--warning-fg); }
+.danger { color: var(--danger-fg); }
