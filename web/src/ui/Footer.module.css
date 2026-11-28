@@ -1,8 +1,22 @@
 .footer { background: var(--bg-rye); color: var(--text-on-dark); }
-.inner { display: grid; gap: 24px; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 40px var(--page-margin); font: 400 14px/21px var(--font-sans); }
-.brand { display: flex; align-items: center; gap: 12px; }
-.name { margin: 0; font: 400 22px/28px var(--font-serif); }
-.col { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-style: normal; }
-.col a { color: var(--text-on-dark); min-height: 24px; }
-.footer :global(svg) { --accent-crust: var(--accent-wheat); --text-on-primary: var(--bg-rye); }
-@media (min-width: 1024px) { .inner { grid-template-columns: 2fr 1fr 1fr 1fr; } }
+.inner { display: flex; flex-direction: column; gap: 32px; max-width: calc(var(--content-max) + 2 * var(--page-margin)); margin: 0 auto; padding: 40px var(--page-margin) 32px; font: 400 14px/21px var(--font-sans); }
+.columns { display: flex; flex-direction: column; gap: 32px; }
+.brand { display: flex; flex-direction: column; gap: 16px; }
+.about { display: none; margin: 0; }
+.logo { display: inline-flex; align-self: flex-start; border-radius: var(--radius); }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.group p { margin: 0; }
+.overline { margin: 0; font: 600 12px/16px var(--font-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-wheat); }
+.address { display: flex; flex-direction: column; gap: 8px; font-style: normal; }
+.list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.footer a { display: inline-block; min-height: 24px; color: var(--text-on-dark); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer a:focus-visible { box-shadow: 0 0 0 2px var(--accent-wheat); text-decoration: underline; }
+.bottom { display: flex; flex-direction: column; gap: 4px; }
+.bottom p { margin: 0; }
+@media (min-width: 1024px) {
+  .inner { gap: 48px; padding: 64px var(--page-margin) 32px; }
+  .columns { display: grid; grid-template-columns: 360px repeat(3, 240px); gap: 64px; }
+  .about { display: block; }
+  .bottom { flex-direction: row; justify-content: space-between; padding-top: 24px; border-top: 1px solid var(--text-on-dark); }
+}

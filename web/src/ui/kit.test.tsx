@@ -13,7 +13,7 @@ describe('web UI kit', () => {
     expect(availability(null)).toBeNull();
     expect(availability(0)?.label).toBe('Vyprodáno');
     expect(availability(5)?.label).toBe('Poslední 5\u00a0ks');
-    expect(availability(6)?.label).toBe('Zbývá 6\u00a0ks');
+    expect(availability(6)).toEqual({ type: 'neutral', label: 'Zbývá 6\u00a0ks' });
   });
 
   it('PasswordInput toggles visibility with an accessible button', async () => {
@@ -41,12 +41,15 @@ describe('web UI kit', () => {
     expect(screen.getByRole('button', { name: 'Přidat kus: Bageta' })).toBeDisabled();
   });
 
-  it('ProductCard: sold out disables adding, in-cart shows the stepper', () => {
-    const { rerender } = render(<ProductCard name="Vánočka" priceCzk={129} remaining={0} inCart={0} onAdd={vi.fn()} onChangeQty={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Vyprodáno: Vánočka' })).toBeDisabled();
-    expect(screen.getAllByText('Vyprodáno').length).toBeGreaterThan(0);
-    rerender(<ProductCard name="Vánočka" priceCzk={129} remaining={4} inCart={2} onAdd={vi.fn()} onChangeQty={vi.fn()} />);
+  it('ProductCard: sold out has no add button, in-cart shows the stepper capped at the server remaining', () => {
+    const { rerender } = render(<ProductCard name="Vánočka" priceCzk={129} remaining={0} inCart={0} unavailableNote="Znovu v so 28. 11." onAdd={vi.fn()} onChangeQty={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Vánočka/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Vyprodáno')).toBeInTheDocument();
+    expect(screen.getByText('Znovu v so 28. 11.')).toBeInTheDocument();
+    rerender(<ProductCard name="Vánočka" priceCzk={129} remaining={2} inCart={2} onAdd={vi.fn()} onChangeQty={vi.fn()} />);
     expect(screen.getByRole('group', { name: 'Počet: Vánočka' })).toBeInTheDocument();
+    expect(screen.getByText('V košíku 2\u00a0ks')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Přidat kus: Vánočka' })).toBeDisabled();
     expect(screen.getByText(/^129\sKč$/)).toBeInTheDocument();
   });
 

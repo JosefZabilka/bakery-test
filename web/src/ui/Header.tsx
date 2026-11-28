@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { formatItems } from '../lib/format';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
+import { formatPieces } from '../lib/format';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import styles from './Header.module.css';
@@ -7,48 +8,132 @@ import styles from './Header.module.css';
 export type NavLink = { href: string; label: string; current?: boolean };
 
 type Props = {
+  /** Desktop nav (only live pages). */
   links: NavLink[];
   cartCount: number;
   cartHref: string;
-  phone: string;
-  /** Announcement bar text (order deadline etc.); hidden when empty. */
+  /** Announcement bar (order deadline); hidden when empty. While the mobile menu is open it shows `menuAnnouncement`. */
   announcement?: string;
+  /** Mobile announcement (shorter); falls back to `announcement`. */
+  announcementShort?: string;
+  menuAnnouncement?: string;
+  cta?: { href: string; label: string };
+  /** Content of the full-screen mobile menu (W-M56). */
+  menu: ReactNode;
 };
 
-/** Web · Header desktop/mobile with announcement bar. Only live pages go into `links`. */
-export function Header({ links, cartCount, cartHref, phone, announcement }: Props) {
+/** Web · Header mobile 16:308 / desktop 16:259 with announcement bar, plus the W-M56 menu. */
+export function Header({ links, cartCount, cartHref, announcement, announcementShort, menuAnnouncement, cta, menu }: Props) {
   const [open, setOpen] = useState(false);
+  const { pathname, hash } = useLocation();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Close the menu after navigating.
+  useEffect(() => setOpen(false), [pathname, hash]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const button = menuButton.current;
+    document.body.style.overflow = 'hidden';
+    // The menu covers the page right below the header bar.
+    const bottom = headerRef.current?.getBoundingClientRect().bottom ?? 92;
+    panel.current?.style.setProperty('--menu-top', `${Math.max(0, bottom)}px`);
+    panel.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Tab' && panel.current) {
+        // Keep focus inside the menu and its close button.
+        const items = [button, ...panel.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')].filter(Boolean) as HTMLElement[];
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      button?.focus();
+    };
+  }, [open]);
+
+  const bar = open ? menuAnnouncement : announcement;
+  const barShort = open ? menuAnnouncement : (announcementShort ?? announcement);
+
   return (
-    <header className={styles.header}>
-      {announcement ? <p className={styles.announcement}>{announcement}</p> : null}
+    <header ref={headerRef} className={`${styles.header} ${open ? styles.menuOpen : ''}`}>
+      {bar ? (
+        <p className={styles.announcement}>
+          <Icon name="schedule" size={16} />
+          <span className={styles.long}>{bar}</span>
+          <span className={styles.short}>{barShort}</span>
+        </p>
+      ) : null}
       <div className={styles.bar}>
-        <a href="/" className={styles.logo}>
-          <Logo height={40} />
-        </a>
+        <div className={styles.left}>
+          <button
+            ref={menuButton}
+            type="button"
+            className={styles.iconBtn}
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            aria-label={open ? 'Zavřít menu' : 'Menu'}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <Icon name={open ? 'close' : 'menu'} size={24} />
+          </button>
+        </div>
+        <Link to="/" className={styles.logo}>
+          <Logo />
+        </Link>
         <nav aria-label="Hlavní" className={styles.nav}>
-          <ul id="main-menu" className={`${styles.links} ${open ? styles.open : ''}`}>
+          <ul className={styles.links}>
             {links.map((l) => (
               <li key={l.href}>
-                <a href={l.href} aria-current={l.current ? 'page' : undefined} className={styles.link}>
-                  {l.label}
-                </a>
+                {l.href.startsWith('#') ? (
+                  <a href={l.href} className={styles.link}>
+                    {l.label}
+                  </a>
+                ) : (
+                  <Link to={l.href} aria-current={l.current ? 'page' : undefined} className={styles.link}>
+                    {l.label}
+                  </Link>
+                )}
               </li>
             ))}
-            <li className={styles.phoneItem}>
-              <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className={styles.link}>
-                <Icon name="call" size={20} /> {phone}
-              </a>
-            </li>
           </ul>
         </nav>
-        <a href={cartHref} className={styles.cart} aria-label={`Košík, ${formatItems(cartCount)}`}>
-          <Icon name="cart" size={24} />
-          {cartCount > 0 ? <span className={styles.count} aria-hidden="true">{cartCount}</span> : null}
-        </a>
-        <button type="button" className={styles.menuBtn} aria-expanded={open} aria-controls="main-menu" aria-label={open ? 'Zavřít menu' : 'Menu'} onClick={() => setOpen((o) => !o)}>
-          <Icon name={open ? 'close' : 'menu'} size={24} />
-        </button>
+        <div className={styles.right}>
+          <Link to={cartHref} className={styles.iconBtn} aria-label={cartCount > 0 ? `Košík, ${formatPieces(cartCount)}` : 'Košík, prázdný'}>
+            <Icon name="cart" size={24} />
+            {cartCount > 0 ? (
+              <span className={styles.count} aria-hidden="true">
+                {cartCount}
+              </span>
+            ) : null}
+          </Link>
+          {cta ? (
+            <Link to={cta.href} className={styles.cta}>
+              {cta.label}
+            </Link>
+          ) : null}
+        </div>
       </div>
+      {open ? (
+        // Any link in the menu closes it (also in-page anchors, which don't change the route).
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+        <div id="mobile-menu" ref={panel} className={styles.menu} onClick={(e) => (e.target as HTMLElement).closest('a') && setOpen(false)}>
+          {menu}
+        </div>
+      ) : null}
     </header>
   );
 }

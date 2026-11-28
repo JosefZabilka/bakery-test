@@ -1,12 +1,22 @@
-.card { display: flex; flex-direction: column; background: var(--bg-surface); border-radius: var(--radius); overflow: hidden; min-width: 0; }
-.photo { position: relative; aspect-ratio: 4 / 5; background: var(--bg-sunken); }
+.card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.photo { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--radius); background: var(--bg-sunken); }
 .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.inCart .photo::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent-crust); border-radius: var(--radius); pointer-events: none; }
+.unavailable .photo img { opacity: 0.55; }
 .placeholder { display: grid; place-items: center; height: 100%; padding: 16px; text-align: center; font: 400 20px/25px var(--font-serif); color: var(--text-muted); }
-.badge { position: absolute; left: 8px; top: 8px; }
-.body { display: flex; flex-direction: column; gap: 4px; padding: 12px; flex: 1; }
-.name { font: 400 20px/25px var(--font-serif); }
-.sizeS .name { font: 600 16px/22px var(--font-sans); }
+.badge { position: absolute; z-index: 1; left: 8px; top: 8px; }
+.body { display: flex; flex-direction: column; gap: 2px; }
+.name { font: 400 20px/25px var(--font-serif); color: var(--text-ink); }
 .note { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
-.sizeS .note { display: none; }
-.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; flex-wrap: wrap; }
-.price { font: 600 18px/24px var(--font-sans); font-variant-numeric: tabular-nums; }
+.unavailable .name, .unavailable .price { color: var(--text-muted); }
+.foot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: auto; }
+.price { font: 600 18px/24px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--text-ink); }
+.add { width: 100%; }
+.foot > [role='group'] { width: 100%; justify-content: space-between; }
+.unavailableNote { margin: 0; min-height: 40px; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+@media (min-width: 1024px) {
+  .foot { flex-direction: row; align-items: center; justify-content: space-between; }
+  .add { width: auto; }
+  .foot > [role='group'] { width: 132px; }
+  .unavailableNote { min-height: 0; }
+}
