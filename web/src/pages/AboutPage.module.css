@@ -1,0 +1,66 @@
+.page { display: flex; flex-direction: column; --side: var(--page-margin); }
+.crust { color: var(--accent-crust); }
+.hero { display: flex; flex-direction: column; gap: 12px; padding: 40px var(--side) 8px; }
+.title { font: 600 36px/38px var(--font-serif); color: var(--text-ink); }
+.desktopBreak { display: none; }
+.lead { margin: 0; font: 400 18px/27px var(--font-sans); color: var(--text-muted); }
+.intro { display: flex; flex-direction: column; gap: 16px; padding: 40px var(--side) 32px; }
+.introLead { margin: 0; font: 400 18px/27px var(--font-sans); color: var(--text-ink); }
+.body { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
+.facts { display: flex; flex-direction: column; margin: 0; padding: 0 var(--side) 40px; }
+.facts div { display: flex; flex-direction: column; gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--line-default); }
+.factValue { font: 400 24px/28px var(--font-serif); color: var(--accent-crust); }
+.factLabel { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-muted); }
+.photos { display: grid; grid-template-columns: 211fr 135fr; gap: 12px; padding: 0 var(--side); }
+.photos picture { display: block; min-width: 0; }
+.photo { display: block; width: 100%; height: 240px; object-fit: cover; border-radius: var(--radius); background: var(--bg-sunken); }
+.section { display: flex; flex-direction: column; gap: 20px; padding: 40px var(--side); }
+.head { display: flex; flex-direction: column; gap: 4px; }
+.h2 { font: 400 24px/28px var(--font-serif); color: var(--text-ink); }
+.timeline { margin: 0; padding: 0; list-style: none; }
+.timeline li { display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line-default); }
+.time { flex: none; width: 56px; font: 400 20px/25px var(--font-serif); color: var(--accent-crust); }
+.timeText { font: 400 14px/21px var(--font-sans); color: var(--text-ink); }
+.team { display: flex; flex-direction: column; gap: 20px; padding-bottom: 40px; }
+.teamPhoto { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: var(--bg-sunken); }
+.people { display: flex; flex-direction: column; gap: 12px; padding: 0 var(--side); }
+.peopleList { margin: 0; padding: 0; list-style: none; }
+.peopleList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-default); }
+.name { font: 600 16px/26px var(--font-sans); color: var(--text-ink); }
+.role { font: 400 16px/26px var(--font-sans); color: var(--text-muted); text-align: right; }
+.cta { display: flex; flex-direction: column; gap: 16px; padding: 40px var(--side); background: var(--accent-crust-subtle); }
+.ctaPhoto { display: block; width: 100%; height: 240px; object-fit: cover; border-radius: var(--radius); background: var(--bg-sunken); }
+.ctaText { display: flex; flex-direction: column; gap: 16px; }
+.perks { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 4px 0; list-style: none; }
+.perks li { display: flex; align-items: flex-start; gap: 12px; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
+.perks svg { flex: none; color: var(--status-ok); }
+.ctaButtons { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+
+@media (min-width: 1024px) {
+  .page { --side: max(40px, min(80px, calc((100vw - 1280px) / 2))); }
+  .hero { gap: 20px; padding: 96px var(--side) 16px; }
+  .title { max-width: 880px; font: 600 56px/59px var(--font-serif); }
+  .desktopBreak { display: inline; }
+  .lead { max-width: 760px; font: 400 20px/30px var(--font-sans); }
+  .intro { max-width: calc(720px + 2 * var(--side)); padding: 80px var(--side) 64px; }
+  .introLead { font: 400 20px/30px var(--font-sans); }
+  .facts { flex-direction: row; gap: 32px; padding: 0 var(--side) 80px; }
+  .facts div { flex: 1 1 0; padding: 24px 0 0; border-bottom: 0; border-top: 1px solid var(--text-ink); }
+  .factValue { font: 600 40px/44px var(--font-serif); }
+  .photos { grid-template-columns: 864fr 552fr; gap: 24px; padding: 0; }
+  .photo { height: 560px; border-radius: 0; }
+  .section { gap: 32px; padding: 96px var(--side); }
+  .h2 { font: 400 32px/37px var(--font-serif); }
+  .timeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
+  .timeline li { flex-direction: column; gap: 8px; padding: 16px 0 0; border-bottom: 0; border-top: 1px solid var(--accent-crust); }
+  .time { width: auto; font: 400 22px/28px var(--font-serif); }
+  .timeText { font: 400 16px/26px var(--font-sans); }
+  .team { flex-direction: row; align-items: center; gap: 80px; padding: 0 var(--side) 96px 0; }
+  .team picture { flex: 0 1 720px; }
+  .people { flex: 1 1 560px; gap: 16px; padding: 0; }
+  .cta { flex-direction: row-reverse; align-items: center; gap: 80px; padding: 80px var(--side); }
+  .cta picture { flex: 0 1 560px; }
+  .ctaPhoto { height: 400px; }
+  .ctaText { flex: 1 1 640px; }
+  .ctaButtons { flex-direction: row; }
+}

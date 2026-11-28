@@ -1,0 +1,17 @@
+.row { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-default); }
+.image { flex: none; width: 72px; height: 72px; overflow: hidden; border-radius: var(--radius); background: var(--bg-sunken); }
+.image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.soldOut .image img { opacity: 0.55; }
+.text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.name { color: var(--text-ink); font: 600 16px/26px var(--font-sans); text-decoration: none; }
+/* The whole row opens the detail; the action stays above the stretched link. */
+.name::after { content: ''; position: absolute; inset: 0; }
+.name:focus-visible { box-shadow: none; outline: none; }
+.name:focus-visible::after { box-shadow: var(--focus-ring); border-radius: var(--radius); }
+.row:hover .name { text-decoration: underline; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.price { font: 600 14px/21px var(--font-sans); color: var(--text-ink); font-variant-numeric: tabular-nums; }
+.note { font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.soldOut .name, .soldOut .price { color: var(--text-muted); }
+.action { position: relative; z-index: 1; flex: none; }
+.action > [role='group'] { width: 132px; }

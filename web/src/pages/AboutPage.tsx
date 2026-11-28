@@ -1,0 +1,158 @@
+import { useDays, useSettings } from '../api/queries';
+import { addDays } from '../lib/announcement';
+import { dayAcc } from '../lib/czechDays';
+import { formatTime } from '../lib/format';
+import { offerDays } from './OfferPage';
+import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
+import { usePageMeta } from '../lib/usePageMeta';
+import { ButtonLink } from '../ui/Button';
+import { Icon } from '../ui/Icon';
+import { Picture } from '../ui/Picture';
+import styles from './AboutPage.module.css';
+
+const FACTS = [
+  ['1998', 'rok, kdy jsme otevřeli'],
+  ['18 hodin', 'zraje kvasové těsto'],
+  ['300 bochníků', 'upečeme každé ráno'],
+  ['Herbia, Mohelnice', 'mlýn, ze kterého bereme mouku'],
+];
+const DAY = [
+  ['4:30', 'Zatápíme v peci a vážíme těsto, které zrálo přes noc.'],
+  ['5:00', 'Do pece jdou první chleby, pak rohlíky a bagety.'],
+  ['7:00', 'Otevíráme. Rezervace máme nachystané v papírových taškách.'],
+  ['18:00', 'Uzávěrka objednávek na zítřek. Podle nich mícháme těsto.'],
+  ['20:00', 'Zakládáme kvas na další den.'],
+];
+const TEAM = [
+  ['Pavel', 'majitel, stará se o kvas'],
+  ['Ondřej', 'ranní směna od 4:30'],
+  ['Marta', 'sladké pečivo a vánočky'],
+  ['Lenka', 'prodejna a objednávky'],
+];
+
+/** «Objednávky na sobotu 28. 11. přijímáme do dnešních 18:00.» from the same calendar as the Nabídka. */
+export function deadlineSentence(days: ReturnType<typeof offerDays>, today: string): string | null {
+  const next = days.find((d) => d.bookable && !d.soldOut);
+  if (!next) return null;
+  const deadlineDate = next.orderDeadline.slice(0, 10);
+  const time = formatTime(next.orderDeadline.slice(11, 16));
+  const when = deadlineDate === today ? `do dnešních ${time}` : deadlineDate === addDays(today, 1) ? `do zítřejších ${time}` : `do ${time} den předem`;
+  return `Objednávky na ${dayAcc(next.date)} přijímáme ${when}.`;
+}
+
+/** W-M02 / W-D02 O nás: static copy; only the CTA deadline line comes from the calendar. */
+export function AboutPage() {
+  usePageMeta('O nás – rodinná pekárna v Žabovřeskách od roku 1998', {
+    description: 'Pekárna U Lípy peče v Brně-Žabovřeskách od roku 1998. Šest pekařů, jedna kamenná pec, kvas bez zlepšujících přípravků a mouka z mlýna Herbia.',
+  });
+  const desktop = useMediaQuery(DESKTOP);
+  const days = useDays();
+  const settings = useSettings();
+  const today = settings.data?.now.slice(0, 10);
+  const sentence = days.data && today ? deadlineSentence(offerDays(days.data.days), today) : null;
+  const cancelTime = settings.data ? formatTime(settings.data.selfCancel.rule.time) : '18:00';
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.hero}>
+        <p className={`t-overline ${styles.crust}`}>O nás</p>
+        <h1 className={styles.title}>
+          Pečeme v Žabovřeskách <br className={styles.desktopBreak} />
+          od roku 1998
+        </h1>
+        <p className={styles.lead}>Rodinná pekárna, šest pekařů a jedna kamenná pec. Kvas krmíme dvakrát denně, mouku bereme z mlýna Herbia v Mohelnici a co se neprodá, dáváme potravinové bance.</p>
+      </header>
+
+      <section className={styles.intro} aria-label="Náš příběh">
+        <p className={styles.introLead}>Pekárnu U Lípy otevřel Pavlův táta v bývalém řeznictví na Lipové ulici. Pečeme pořád na stejném místě a pořád z kvasu, který založil.</p>
+        <p className={styles.body}>Nepoužíváme zlepšující přípravky ani mražená těsta. Chléb kyne pomalu přes noc, proto vydrží čerstvý i tři dny. Pečeme jen tolik, kolik si objednáte, a k tomu menší zásobu do prodejny.</p>
+      </section>
+
+      <dl className={styles.facts}>
+        {FACTS.map(([value, label]) => (
+          <div key={value}>
+            <dt className={styles.factValue}>{value}</dt>
+            <dd className={styles.factLabel}>{label}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className={styles.photos}>
+        <Picture name="oven" widths={[640, 1280]} sizes="(min-width: 1024px) 60vw, 58vw" alt="Kamenná pec" width={864} height={560} className={styles.photo} />
+        <Picture name="flour" widths={[580]} sizes="(min-width: 1024px) 39vw, 38vw" alt="Mouka na stole" width={552} height={560} className={styles.photo} />
+      </div>
+
+      <section className={styles.section} aria-labelledby="den-title">
+        <div className={styles.head}>
+          <p className={`t-overline ${styles.crust}`}>Jeden den v pekárně</p>
+          <h2 id="den-title" className={styles.h2}>
+            Od půl páté do večera
+          </h2>
+        </div>
+        <ol className={styles.timeline}>
+          {DAY.map(([time, text]) => (
+            <li key={time}>
+              <span className={styles.time}>{time}</span>
+              <span className={styles.timeText}>{text}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className={styles.team} aria-labelledby="tym-title">
+        <Picture name="baker" widths={[640, 1280]} sizes="(min-width: 1024px) 50vw, 100vw" alt="Pekař s čerstvým chlebem" width={720} height={480} className={styles.teamPhoto} />
+        <div className={styles.people}>
+          <div className={styles.head}>
+            <p className={`t-overline ${styles.crust}`}>Kdo u nás peče</p>
+            <h2 id="tym-title" className={styles.h2}>
+              Čtyři lidé a jedna pec
+            </h2>
+          </div>
+          <ul className={styles.peopleList}>
+            {TEAM.map(([name, role]) => (
+              <li key={name}>
+                <span className={styles.name}>{name}</span>
+                <span className={styles.role}>{role}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className={styles.cta} aria-labelledby="cta-title">
+        <Picture name="croissant" widths={[640, 960]} sizes="(min-width: 1024px) 560px, 100vw" alt="Máslový croissant" width={560} height={400} className={styles.ctaPhoto} />
+        <div className={styles.ctaText}>
+          <p className={`t-overline ${styles.crust}`}>Rezervace na zítřek</p>
+          <h2 id="cta-title" className={styles.h2}>
+            Ochutnejte zítra ráno
+          </h2>
+          <p className={styles.body} aria-live="polite">
+            {sentence ?? '\u00a0'}
+          </p>
+          <ul className={styles.perks}>
+            <li>
+              <Icon name="check" size={24} />
+              Vyzvednete v prodejně na Lipové 12 od 7:00.
+            </li>
+            <li>
+              <Icon name="check" size={24} />
+              Platíte až na místě, kartou i hotově.
+            </li>
+            <li>
+              <Icon name="check" size={24} />
+              {`Rezervaci změníte do ${cancelTime} den předem.`}
+            </li>
+          </ul>
+          <div className={styles.ctaButtons}>
+            <ButtonLink to="/nabidka" fullWidth={!desktop}>
+              Vybrat pečivo
+            </ButtonLink>
+            <ButtonLink to="/#co" variant="ghost" fullWidth={!desktop}>
+              Co pečeme
+            </ButtonLink>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

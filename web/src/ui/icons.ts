@@ -28,6 +28,9 @@ import chevronright from '@material-symbols/svg-400/outlined/chevron_right.svg?r
 import eventbusy from '@material-symbols/svg-400/outlined/event_busy.svg?raw';
 import mail from '@material-symbols/svg-400/outlined/mail.svg?raw';
 import personadd from '@material-symbols/svg-400/outlined/person_add.svg?raw';
+import calendartoday from '@material-symbols/svg-400/outlined/calendar_today.svg?raw';
+import search from '@material-symbols/svg-400/outlined/search.svg?raw';
+import history from '@material-symbols/svg-400/outlined/history.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -60,6 +63,9 @@ export const icons = {
   event_busy: pathOf(eventbusy),
   mail: pathOf(mail),
   person_add: pathOf(personadd),
+  calendar_today: pathOf(calendartoday),
+  search: pathOf(search),
+  history: pathOf(history),
 } as const;
 
 export type IconName = keyof typeof icons;

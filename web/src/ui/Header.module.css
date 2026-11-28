@@ -3,6 +3,7 @@
 .long { display: none; }
 .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 0 4px; border-bottom: 1px solid var(--line-default); }
 .left { display: flex; }
+.spacer { width: 48px; }
 .right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .logo { --logo-h: 32px; display: inline-flex; border-radius: var(--radius); }
 .nav { display: none; }

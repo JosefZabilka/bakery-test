@@ -104,11 +104,11 @@ export function useProductDetail(slug: string, date: string | null) {
   });
 }
 
-export function useSearch(q: string) {
+export function useSearch(q: string, date: string | null = null) {
   const query = q.trim();
   return useQuery({
-    queryKey: ['search', query],
-    queryFn: () => api.get<SearchResponse>(`/public/search?q=${encodeURIComponent(query)}`),
+    queryKey: ['search', query, date],
+    queryFn: () => api.get<SearchResponse>(`/public/search?q=${encodeURIComponent(query)}${date ? `&date=${encodeURIComponent(date)}` : ''}`),
     enabled: query.length >= 2,
     placeholderData: keepPreviousData,
     staleTime: 15_000,
