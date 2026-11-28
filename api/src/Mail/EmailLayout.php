@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Bakery\Mail;
 
+use Bakery\Settings\SettingsSchema;
+
 /**
  * The v6 HTML e-mail layout (outputs/t941/coder-notes.md): 600 px table, inline CSS,
  * preheader, Georgia/Arial, bulletproof button with VML for Outlook, light-only colour scheme
- * (stops clients from auto-inverting), plain-text alternative. Images (logo, photos) come from
+ * (stops clients from auto-inverting), plain-text alternative. Everything about the bakery
+ * (name, address, phone, web, brand colour) comes from $shop (Settings::emailShop()); empty
+ * parts are left out of the header and footer. Images (logo, photos) come from
  * the website's /email/ folder when an asset base URL is given; every e-mail reads the same
  * with images off (the logo's alt text is styled as the wordmark).
  *
@@ -23,9 +27,16 @@ namespace Bakery\Mail;
 final class EmailLayout
 {
     /**
-     * @param array{shopName: string, address: string, phone: string, webUrl: string} $shop
+     * @param array{shopName: string, address: string, phone: string, webUrl: string, accent?: string} $shop
      */
-    public function __construct(private readonly array $shop, private readonly ?string $assetBase = null) {}
+    public function __construct(private readonly array $shop, private readonly ?string $assetBase = null)
+    {
+        $accent = strtoupper($shop['accent'] ?? '');
+        // Goes into style attributes unescaped: only a validated #RRGGBB, else the product default.
+        $this->accent = preg_match('/^#[0-9A-F]{6}$/', $accent) === 1 ? $accent : (string) SettingsSchema::default('brand_accent');
+    }
+
+    private readonly string $accent;
 
     /**
      * @param list<string> $paragraphs plain text, escaped here
@@ -40,6 +51,7 @@ final class EmailLayout
     {
         $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $shop = $this->shop;
+        $accent = $this->accent;
         $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $shop['phone']);
 
         $body = '';
@@ -52,8 +64,8 @@ final class EmailLayout
             $label = $e($button['label']);
             $body .= <<<HTML
 <tr><td class="px" style="padding:8px 40px 24px 40px;">
-<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{$url}" style="height:56px;v-text-anchor:middle;width:280px;" arcsize="11%" fillcolor="#8C4A22" stroke="f"><w:anchorlock/><center style="color:#FFFFFF;font:bold 18px Arial,sans-serif;">{$label}</center></v:roundrect><![endif]-->
-<!--[if !mso]><!--><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="btn-table"><tr><td class="btn" bgcolor="#8C4A22" style="border-radius:6px;background:#8C4A22;"><a class="btn-a" href="{$url}" style="display:inline-block;min-width:176px;padding:16px 32px;font:bold 18px/24px Arial,Helvetica,sans-serif;color:#FFFFFF;text-decoration:none;text-align:center;border-radius:6px;">{$label}</a></td></tr></table><!--<![endif]-->
+<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{$url}" style="height:56px;v-text-anchor:middle;width:280px;" arcsize="11%" fillcolor="{$accent}" stroke="f"><w:anchorlock/><center style="color:#FFFFFF;font:bold 18px Arial,sans-serif;">{$label}</center></v:roundrect><![endif]-->
+<!--[if !mso]><!--><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="btn-table"><tr><td class="btn" bgcolor="{$accent}" style="border-radius:6px;background:{$accent};"><a class="btn-a" href="{$url}" style="display:inline-block;min-width:176px;padding:16px 32px;font:bold 18px/24px Arial,Helvetica,sans-serif;color:#FFFFFF;text-decoration:none;text-align:center;border-radius:6px;">{$label}</a></td></tr></table><!--<![endif]-->
 </td></tr>
 HTML;
         }
@@ -65,8 +77,19 @@ HTML;
         $hero = $this->blocksHtml($beforeHeading);
         $logo = $this->assetBase === null
             ? $e($shop['shopName'])
-            : '<img src="' . $e($this->assetUrl('logo.png')) . '" width="156" height="52" alt="' . $e($shop['shopName']) . '" style="display:block;border:0;outline:none;font:bold 22px/28px Georgia,\'Times New Roman\',serif;color:#8C4A22;">';
+            : '<img src="' . $e($this->assetUrl('logo.png')) . '" width="156" height="52" alt="' . $e($shop['shopName']) . '" style="display:block;border:0;outline:none;font:bold 22px/28px Georgia,\'Times New Roman\',serif;color:' . $accent . ';">';
         $footer = $footerNote === null ? '' : $e($footerNote) . '<br>';
+        $webUrl = $shop['webUrl'];
+        $brand = $webUrl === ''
+            ? $logo
+            : '<a class="lnk" href="' . $e($webUrl) . '" style="font:bold 22px/28px Georgia,\'Times New Roman\',serif;color:' . $accent . ';text-decoration:none;">' . $logo . '</a>';
+        $contact = array_values(array_filter([
+            $e($shop['shopName']),
+            $e($shop['address']),
+            $shop['phone'] === '' ? '' : '<a class="muted" href="' . $e($tel) . '" style="color:#6B5B4E;text-decoration:underline;">' . $e($shop['phone']) . '</a>',
+        ], static fn(string $part): bool => $part !== ''));
+        $web = $webUrl === '' ? '' : '<a class="muted" href="' . $e($webUrl) . '" style="color:#6B5B4E;text-decoration:underline;">' . $e(preg_replace('#^https?://#', '', $webUrl) ?? '') . '</a>';
+        $footerHtml = implode(' · ', $contact) . '<br>' . $footer . $web;
 
         $html = <<<HTML
 <!DOCTYPE html>
@@ -87,11 +110,11 @@ HTML;
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="paper" style="background:#F5EFE4;">
 <tr><td align="center" style="padding:40px 0;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="surface" style="width:100%;max-width:600px;background:#FFFBF3;">
-<tr><td class="px" style="padding:32px 40px 24px 40px;"><a class="lnk" href="{$e($shop['webUrl'])}" style="font:bold 22px/28px Georgia,'Times New Roman',serif;color:#8C4A22;text-decoration:none;">{$logo}</a></td></tr>
+<tr><td class="px" style="padding:32px 40px 24px 40px;">{$brand}</td></tr>
 <tr><td class="px" style="padding:0 40px;"><div class="line" style="border-top:1px solid #E1D6C3;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 {$hero}<tr><td class="px" style="padding:32px 40px 16px 40px;"><h1 class="h1" style="margin:0;font:bold 30px/38px Georgia,'Times New Roman',serif;color:#261C16;">{$e($heading)}</h1></td></tr>
 {$body}
-<tr><td class="sunken px muted" style="padding:24px 40px;background:#EDE4D5;font:13px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;">{$e($shop['shopName'])} · {$e($shop['address'])} · <a class="muted" href="{$e($tel)}" style="color:#6B5B4E;text-decoration:underline;">{$e($shop['phone'])}</a><br>{$footer}<a class="muted" href="{$e($shop['webUrl'])}" style="color:#6B5B4E;text-decoration:underline;">{$e(preg_replace('#^https?://#', '', $shop['webUrl']) ?? '')}</a></td></tr>
+<tr><td class="sunken px muted" style="padding:24px 40px;background:#EDE4D5;font:13px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;">{$footerHtml}</td></tr>
 </table>
 </td></tr>
 </table>
@@ -108,8 +131,8 @@ HTML;
         if ($note !== null) {
             $text .= "\n\n" . $note;
         }
-        $text .= "\n\n-- \n" . $shop['shopName'] . ', ' . $shop['address'] . ', ' . $shop['phone'] . "\n"
-            . ($footerNote === null ? '' : $footerNote . "\n") . $shop['webUrl'] . "\n";
+        $text .= "\n\n-- \n" . implode(', ', array_filter([$shop['shopName'], $shop['address'], $shop['phone']], static fn(string $part): bool => $part !== '')) . "\n"
+            . ($footerNote === null ? '' : $footerNote . "\n") . ($webUrl === '' ? '' : $webUrl . "\n");
 
         return ['html' => $html, 'text' => $text];
     }
@@ -118,13 +141,14 @@ HTML;
     private function blocksHtml(array $blocks): string
     {
         $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $accent = $this->accent;
         $html = '';
         foreach ($blocks as $block) {
             if ($block['type'] === 'box') {
                 $inner = '<div class="muted" style="font:bold 12px/16px Arial,Helvetica,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#6B5B4E;padding-bottom:8px;">' . $e($block['label']) . '</div>';
                 foreach ($block['pairs'] as $pair) {
                     $value = isset($pair[2])
-                        ? '<a class="lnk" href="' . $e($pair[2]) . '" style="color:#8C4A22;text-decoration:underline;">' . $e($pair[1]) . '</a>'
+                        ? '<a class="lnk" href="' . $e($pair[2]) . '" style="color:' . $accent . ';text-decoration:underline;">' . $e($pair[1]) . '</a>'
                         : $e($pair[1]);
                     $inner .= '<div class="muted" style="font:13px/18px Arial,Helvetica,sans-serif;color:#6B5B4E;padding-top:8px;">' . $e($pair[0]) . '</div>'
                         . '<div class="ink" style="font:bold 16px/22px Arial,Helvetica,sans-serif;color:#261C16;">' . $value . '</div>';
@@ -152,7 +176,7 @@ HTML;
                         . '" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;font:14px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;"></td></tr>';
                 }
             } else {
-                $html .= '<tr><td class="px" style="padding:0 40px 24px 40px;font:16px/24px Arial,Helvetica,sans-serif;"><a class="lnk" href="' . $e($block['url']) . '" style="color:#8C4A22;text-decoration:underline;">' . $e($block['label']) . '</a></td></tr>';
+                $html .= '<tr><td class="px" style="padding:0 40px 24px 40px;font:16px/24px Arial,Helvetica,sans-serif;"><a class="lnk" href="' . $e($block['url']) . '" style="color:' . $accent . ';text-decoration:underline;">' . $e($block['label']) . '</a></td></tr>';
             }
         }
 
