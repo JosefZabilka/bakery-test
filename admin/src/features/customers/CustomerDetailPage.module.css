@@ -70,7 +70,8 @@
   .mobileOnly { display: revert !important; }
   .historyList.mobileOnly { display: block !important; }
   .metrics { gap: 8px; }
-  .side { display: flex; }
+  .side { display: flex; align-items: stretch; }
+  .back { display: none; }
   .sideButton { width: 100%; }
   .cardBody { align-items: stretch; }
   .noteRow { flex-direction: column; align-items: stretch; }

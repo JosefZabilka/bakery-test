@@ -142,6 +142,7 @@ export function MessagesPage() {
                         <span className={styles.stack}>
                           <span className="t-body-strong">{m.to.name || m.to.email}</span>
                           {m.to.name ? <span className="t-small t-muted">{m.to.email}</span> : null}
+                          <span className={`t-small t-secondary ${styles.phoneTemplate}`}>{m.templateName}</span>
                         </span>
                       </td>
                       <td className={styles.tplCol}>

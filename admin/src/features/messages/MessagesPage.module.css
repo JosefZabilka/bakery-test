@@ -25,7 +25,7 @@
 .stack > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .error { color: var(--danger-fg); }
-.mobileSubject { display: none; }
+.mobileSubject, .phoneTemplate { display: none !important; }
 .pager { display: flex; justify-content: flex-end; gap: 8px; }
 .skeletonHead { height: 37px; background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
 .skeletonRow { display: flex; align-items: center; gap: 24px; height: 53px; padding: 0 12px; border-bottom: 1px solid var(--border-default); }
@@ -40,7 +40,9 @@
   .search, .status { width: 100%; }
   .count { margin-left: 0; padding: 0; }
   .timeCol { width: 64px; }
-  .toCol { width: 46%; }
+  .toCol { width: auto; }
+  .tplCol { display: none; }
+  .phoneTemplate { display: block !important; }
   .stateCol { width: 104px; }
   .skeletonRow > :nth-child(n + 3):not(:last-child) { display: none; }
 }
