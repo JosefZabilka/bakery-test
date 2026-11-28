@@ -14,6 +14,7 @@ export const NAV: NavEntry[] = [
   { section: 'PROVOZ', to: '/statistiky', icon: 'bar_chart', label: 'Statistiky objednávek', permission: 'stats.view' },
   { section: 'PROVOZ', to: '/zpravy', icon: 'outgoing_mail', label: 'Zprávy', permission: 'messages.view' },
   { section: 'NASTAVENÍ', to: '/casy-vyzvednuti', icon: 'schedule', label: 'Časy vyzvednutí', permission: 'pickup.manage' },
+  { section: 'NASTAVENÍ', to: '/doruceni', icon: 'local_shipping', label: 'Doručení', permission: 'delivery.manage' },
   { section: 'NASTAVENÍ', to: '/emaily', icon: 'mail', label: 'E-maily', permission: 'settings.manage' },
   { section: 'NASTAVENÍ', to: '/uzivatele', icon: 'group', label: 'Uživatelé a role', permission: 'users.manage' },
   { section: 'NASTAVENÍ', to: '/kategorie-webu', icon: 'storefront', label: 'Kategorie na webu', permission: 'web.manage' },

@@ -41,6 +41,10 @@ export type Reservation = {
   progress?: Progress;
   /** List rows only: «části 1/3»; null = not split. */
   parts?: { total: number; done: number } | null;
+  /** Phase 6: delivery orders keep their slot in `window` (window.id null). */
+  fulfilment?: 'pickup' | 'delivery';
+  /** List tag of a delivery order (null for pickup). */
+  delivery?: DeliveryTag | null;
 };
 
 export type HistoryEntry = {
@@ -54,7 +58,13 @@ export type HistoryEntry = {
   at: string;
 };
 
-export type ReservationDetail = Reservation & { history: HistoryEntry[]; cancelState: CancelState; production: OrderProduction };
+export type ReservationDetail = Reservation & {
+  history: HistoryEntry[];
+  cancelState: CancelState;
+  production: OrderProduction;
+  /** D06 block; kept after «jen osobně» with status declined. */
+  delivery?: DeliveryDetail | null;
+};
 
 export type ReservationList = {
   from: string;
@@ -172,3 +182,67 @@ export type PickupSettings = {
   };
 };
 export type ClosedDay = { date: string; note: string | null; reservations?: number };
+
+// Phase 6 delivery (api/docs/phase6-api.md).
+export type DeliveryStage = 'pending' | 'accepted' | 'on_the_way' | 'delivered' | 'declined';
+export type DeliveryTag = { status: 'pending' | 'accepted' | 'declined'; stage: DeliveryStage; slot: { start: string; end: string }; feeCzk: number };
+export type DeliveryAddress = { street: string; city: string; postcode: string };
+export type StaffRef = { id: number; name: string | null } | null;
+export type DeliveryDetail = DeliveryTag & {
+  address: DeliveryAddress;
+  note: string | null;
+  payableCzk: number;
+  replyBy: string | null;
+  eta: { from: string | null; to: string | null } | null;
+  deliveredAt: string | null;
+  distanceKm: number | null;
+  decidedBy: StaffRef;
+  decidedAt: string | null;
+  declineReason: string | null;
+  dispatchedAt: string | null;
+  dispatchedBy: StaffRef;
+  deliveredBy: StaffRef;
+  windowMinutes: number;
+  actions: { accept: boolean; decline: boolean; dispatch: boolean; delivered: boolean };
+};
+export type DeliveryRulesValues = {
+  enabled: boolean;
+  minOrderCzk: number;
+  feeCzk: number;
+  freeFromCzk: number | null;
+  areaKm: number;
+  orderDeadline: DeadlineRule;
+  windowMinutes: number;
+  replyWithinHours: number;
+  cancelDeadline: DeadlineRule;
+  paused: boolean;
+  pausedUntil: string | null;
+  pausedMessage: string;
+};
+export type DeliverySlot = { id?: number; weekday: number; start: string; end: string; capacity: number };
+export type DeliveryZone = { id?: number; postcode: string; street: string | null; city: string; distanceKm: number };
+export type DeliveryWeek = { from: string; to: string; requests: number; accepted: number; declined: number; pending: number; topDeclineReason: string | null };
+export type DeliverySettings = {
+  settings: DeliveryRulesValues;
+  pausedActive: boolean;
+  resumesOn: string | null;
+  slots: DeliverySlot[];
+  zones: DeliveryZone[];
+  pendingRequests: number;
+  week?: DeliveryWeek;
+  options: { areaKm: number[]; minOrderCzk: { min: number; max: number }; feeCzk: { min: number; max: number }; windowMinutes: { min: number; max: number }; replyWithinHours: { min: number; max: number }; pausedMessageMax: number };
+  savedAt: string | null;
+};
+export type DeliveryRequestRow = DeliveryTag & {
+  reservationId: number;
+  number: number;
+  customerName: string;
+  date: string;
+  totalCzk: number;
+  payableCzk: number;
+  address: DeliveryAddress;
+  distanceKm: number | null;
+  createdAt: string;
+  replyBy: string | null;
+  overdue: boolean;
+};

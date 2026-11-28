@@ -48,6 +48,44 @@ final class DeliveryRepository
         ], $rows);
     }
 
+    /**
+     * Is a date a delivery day (shop open that day and the weekday has slots)? Same test as the
+     * website's `closed` / `no_slots` reasons; used for «Znovu vozíme od …».
+     *
+     * @return \Closure(\DateTimeImmutable): bool
+     */
+    public function deliversOn(PickupCalendar $calendar): \Closure
+    {
+        $weekdays = array_values(array_unique(array_map(static fn(array $s): int => $s['weekday'], $this->allSlots())));
+
+        return static fn(\DateTimeImmutable $d): bool => in_array((int) $d->format('N'), $weekdays, true) && $calendar->openState($d)['open'];
+    }
+
+    /**
+     * «Tento týden» (D11): requests for delivery days Mon–Sun of the week of $today, any order status.
+     *
+     * @return array{from: string, to: string, requests: int, accepted: int, declined: int, pending: int, topDeclineReason: string|null}
+     */
+    public function weekStats(\DateTimeImmutable $today): array
+    {
+        $from = $today->modify('-' . ((int) $today->format('N') - 1) . ' days')->format('Y-m-d');
+        $to = PickupCalendar::parseDate($from)->modify('+6 days')->format('Y-m-d');
+        $counts = ['pending' => 0, 'accepted' => 0, 'declined' => 0];
+        foreach (Database::all($this->pdo, 'SELECT status, COUNT(*) AS n FROM delivery_requests WHERE delivery_date BETWEEN ? AND ? GROUP BY status', [$from, $to]) as $r) {
+            if (isset($counts[$r['status']])) {
+                $counts[$r['status']] = (int) $r['n'];
+            }
+        }
+        $reason = Database::run($this->pdo, "SELECT decline_reason FROM delivery_requests WHERE delivery_date BETWEEN ? AND ? AND status = 'declined'
+            AND decline_reason IS NOT NULL AND decline_reason <> '' GROUP BY decline_reason ORDER BY COUNT(*) DESC, MAX(decided_at) DESC LIMIT 1", [$from, $to])->fetchColumn();
+
+        return [
+            'from' => $from, 'to' => $to, 'requests' => $counts['pending'] + $counts['accepted'] + $counts['declined'],
+            'pending' => $counts['pending'], 'accepted' => $counts['accepted'], 'declined' => $counts['declined'],
+            'topDeclineReason' => is_string($reason) ? $reason : null,
+        ];
+    }
+
     /** @return list<array{id: int, weekday: int, start: string, end: string, capacity: int}> */
     public function allSlots(): array
     {

@@ -58,7 +58,7 @@ final class DeliveryService
         $rules = $this->rules();
         $area = array_values(array_filter($this->repo->zones(), static fn(array $z): bool => $z['distanceKm'] <= $rules->areaKm));
 
-        return $rules->publicArray($this->calendar->today()) + [
+        return $rules->publicArray($this->calendar->today(), $this->repo->deliversOn($this->calendar)) + [
             // Where we deliver (Q18): postcodes/streets within the radius, no geocoding.
             'area' => array_map(static fn(array $z): array => ['postcode' => $z['postcode'], 'street' => $z['street'], 'city' => $z['city']], $area),
         ];
@@ -165,7 +165,7 @@ final class DeliveryService
             'deadline_passed' => ['delivery_deadline_passed', 'Doručení na tento den už objednat nejde. Vyberte prosím pozdější den nebo vyzvednutí.'],
             default => ['delivery_day_unavailable', 'Na tento den nevozíme. Vyberte prosím jiný den.'],
         };
-        throw new ApiError(409, $code, $message, [], ['reason' => $reason, 'delivery' => $this->rules()->publicArray($this->calendar->today())]);
+        throw new ApiError(409, $code, $message, [], ['reason' => $reason, 'delivery' => $this->rules()->publicArray($this->calendar->today(), $this->repo->deliversOn($this->calendar))]);
     }
 
     /**

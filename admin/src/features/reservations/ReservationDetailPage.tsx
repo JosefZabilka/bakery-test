@@ -20,6 +20,8 @@ import { savePartsRequest, useBakers, useRefreshProduction } from '../production
 import { LargeOrderBody, type HistoryLine } from '../production/LargeOrderBody';
 import { allItems } from '../production/model';
 import { SplitPanel, type SplitDraft } from '../production/SplitPanel';
+import { DeliveryRequest } from '../delivery/DeliveryRequest';
+import { addressLabel, etaLabel, formatKm, STAGE_WAY, timeRange } from '../delivery/model';
 import { lookupCustomers, OPEN_STATUSES, STATUS_LABEL, STATUS_TONE, useReservation, useStatusAction, type StatusAction } from './api';
 import { DONE_MESSAGE, windowLabel, windowOver } from './ReservationsPage';
 import styles from './ReservationDetailPage.module.css';
@@ -35,10 +37,11 @@ function when(iso: string): string {
 }
 
 /** R06 history line text (T-963: a customer cancel reads «Zrušil zákazník na webu»). */
-export function historyText(h: HistoryEntry, channel: 'web' | 'phone'): string {
+export function historyText(h: HistoryEntry, channel: 'web' | 'phone', delivery = false): string {
   const by = h.staffName ? ` (${h.staffName})` : '';
   switch (h.action) {
     case 'create':
+      if (channel === 'web' && delivery) return 'Zákazník požádal o doručení';
       return channel === 'web' ? 'Rezervace vytvořena na webu' : `Rezervace zapsána z telefonu${by}`;
     case 'confirm':
       return `Potvrzena${by}`;
@@ -65,6 +68,15 @@ export function historyText(h: HistoryEntry, channel: 'web' | 'phone'): string {
       return `Označena jako připravená${by}`;
     case 'no_show':
       return `Nevyzvednuta${by}`;
+    // Phase 6 (D06 history; e-mail only, no SMS – copy fix 1).
+    case 'delivery_accept':
+      return `Doručení přijato${by}`;
+    case 'delivery_decline':
+      return `Doručení odmítnuto – jen osobně${by}`;
+    case 'delivery_dispatch':
+      return `Na cestě${h.note ? `, ${h.note.replace(/^Dorazí /, 'příjezd ')}` : ''}${by}`;
+    case 'delivered':
+      return `Doručeno${by}`;
     default:
       return STATUS_LABEL[h.to];
   }
@@ -164,6 +176,14 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
   const status = r.displayStatus;
   const active = OPEN_STATUSES.includes(status);
   const large = r.large || r.production.split;
+  // Phase 6: a delivery order (pending/accepted); after «jen osobně» it is pickup again but keeps r.delivery.
+  const delivery = r.delivery ?? null;
+  const isDelivery = r.fulfilment === 'delivery' && delivery !== null;
+  const decisionPending = delivery?.stage === 'pending';
+  const statusLabel = isDelivery && status === 'picked_up' ? 'Doručená' : STATUS_LABEL[status];
+  const statusTone = isDelivery && status === 'picked_up' ? 'success' : STATUS_TONE[status];
+  const fulfilWord = isDelivery ? 'doručení' : 'vyzvednutí';
+  const timeLabel = isDelivery ? timeRange(r.window) : windowLabel(r.window);
   const byCustomer = status === 'cancelled' && r.cancelSource === 'customer';
   const noShow = status === 'no_show' ? [...r.history].reverse().find((h) => h.action === 'no_show') : undefined;
   // V06 split panel; a closed panel with changes keeps its draft for «Vrátit» in the toast.
@@ -207,14 +227,14 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
   };
   // V01 Historie: status steps + item ticks, newest first.
   const historyLines: HistoryLine[] = [
-    ...r.history.map((h) => ({ at: h.at, text: historyText(h, r.channel) })),
+    ...r.history.map((h) => ({ at: h.at, text: historyText(h, r.channel, delivery !== null) })),
     ...allItems(r.production)
       .filter((i) => i.status !== 'to_bake' && i.doneAt)
       .map((i) => ({ at: i.doneAt as string, text: `${i.doneBy ? `${i.doneBy.name.split(' ')[0]}: ` : ''}${i.name} ${i.status === 'packed' ? 'zabaleno' : 'upečeno'}` })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const more: MenuItem[] = [];
   if (canManage) {
-    if (status === 'in_production' && large) more.push({ label: 'Vydat', icon: 'check', onSelect: () => run('hand-over') });
+    if (status === 'in_production' && large && !isDelivery) more.push({ label: 'Vydat', icon: 'check', onSelect: () => run('hand-over') });
     if (status === 'new' || status === 'confirmed' || status === 'in_production') more.push({ label: 'Označit jako připravenou', icon: 'check_circle', onSelect: () => run('ready') });
     if (active && windowOver(r)) more.push({ label: 'Nevyzvednuto', icon: 'person_off', onSelect: () => run('no-show') });
     if (active) more.push({ label: 'Zrušit rezervaci', icon: 'close', danger: true, onSelect: () => setCancelOpen(true) });
@@ -228,14 +248,14 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
         back={back}
         title={
           <span className={styles.title}>
-            {large ? `Objednávka ${r.number} · ${r.customer.name}` : `Rezervace ${r.number}`} <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
+            {large ? `Objednávka ${r.number} · ${r.customer.name}` : `Rezervace ${r.number}`} <Badge tone={statusTone}>{statusLabel}</Badge>
             {large ? <Badge tone="info">Velká</Badge> : null}
           </span>
         }
         lead={
           large
-            ? `Vyzvednutí ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${windowLabel(r.window)} · ${r.pieces} ks, ${items} ${plural(items, 'položka', 'položky', 'položek')}`
-            : `Vytvořeno ${r.channel === 'web' ? 'z webu' : 'z telefonu'} ${when(r.createdAt)} · vyzvednutí ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${windowLabel(r.window)}`
+            ? `${isDelivery ? 'Doručení' : 'Vyzvednutí'} ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${timeLabel} · ${r.pieces} ks, ${items} ${plural(items, 'položka', 'položky', 'položek')}`
+            : `Vytvořeno ${r.channel === 'web' ? 'z webu' : 'z telefonu'} ${when(r.createdAt)} · ${fulfilWord} ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${timeLabel}`
         }
         actions={
           <>
@@ -270,11 +290,19 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
               </Button>
             ) : null}
             {canManage && status === 'new' ? (
-              <Button icon="check" onClick={() => run('confirm')} loading={running === 'confirm'}>
-                Potvrdit
-              </Button>
+              // A pending delivery request is confirmed by the delivery decision (T-1069 02 §2).
+              <span title={decisionPending ? 'Nejdřív přijměte nebo odmítněte doručení.' : undefined}>
+                <Button icon="check" onClick={() => run('confirm')} loading={running === 'confirm'} disabled={decisionPending} aria-describedby={decisionPending ? 'confirm-hint' : undefined}>
+                  Potvrdit
+                </Button>
+                {decisionPending ? (
+                  <span id="confirm-hint" className="visually-hidden">
+                    Nejdřív přijměte nebo odmítněte doručení.
+                  </span>
+                ) : null}
+              </span>
             ) : null}
-            {canManage && (status === 'confirmed' || status === 'ready' || (status === 'in_production' && !large)) ? (
+            {canManage && !isDelivery && (status === 'confirmed' || status === 'ready' || (status === 'in_production' && !large)) ? (
               <Button icon="check" onClick={() => run('hand-over')} loading={running === 'hand-over'}>
                 Vydat
               </Button>
@@ -295,6 +323,7 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
       ) : null}
 
       {error && !cancelOpen ? <Alert title="Změnu se nepodařilo uložit">{error}</Alert> : null}
+      {delivery && r.status !== 'cancelled' ? <DeliveryRequest r={{ ...r, delivery }} canManage={canManage} /> : null}
       {status === 'cancelled' ? (
         <Alert tone="danger" title={byCustomer ? `Zrušil zákazník ${r.cancelledAt ? when(r.cancelledAt) : ''}` : `Zrušeno ${r.cancelledAt ? when(r.cancelledAt) : ''}`}>
           {byCustomer ? 'Zákazník objednávku zrušil sám odkazem z e-mailu. ' : ''}
@@ -340,9 +369,15 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
                 ))}
               </tbody>
             </table>
+            {isDelivery ? (
+              <div className={styles.feeRow}>
+                <span className="t-secondary">Doprava</span>
+                <span>{delivery.feeCzk === 0 ? 'zdarma' : czk(delivery.feeCzk)}</span>
+              </div>
+            ) : null}
             <div className={styles.totalRow}>
-              <span className="t-secondary">Celkem k zaplacení při vyzvednutí</span>
-              <span className="t-section-title">{czk(r.totalCzk)}</span>
+              <span className="t-secondary">{isDelivery ? 'Celkem k zaplacení při převzetí' : 'Celkem k zaplacení při vyzvednutí'}</span>
+              <span className="t-section-title">{czk(isDelivery ? delivery.payableCzk : r.totalCzk)}</span>
             </div>
           </Card>
           {r.note ? (
@@ -368,6 +403,26 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
               ) : null}
             </dl>
           </Card>
+          {isDelivery ? (
+            <Card title="Doručení">
+              <dl className={styles.dl}>
+                <Row label="Den">{longDate(r.pickupDate)}</Row>
+                <Row label="Čas">{`${timeRange(delivery.slot)} (do ${delivery.windowMinutes} min od začátku)`}</Row>
+                <Row label="Kam">{`${addressLabel(delivery.address)}${delivery.distanceKm === null ? '' : ` · ${formatKm(delivery.distanceKm)}\u00a0km`}`}</Row>
+                {delivery.note ? <Row label="Poznámka pro řidiče"><span className={styles.plain}>{delivery.note}</span></Row> : null}
+                {delivery.eta && delivery.stage === 'on_the_way' ? <Row label="Příjezd">{etaLabel(delivery.eta)}</Row> : null}
+                <Row label="Způsob">
+                  <span className={styles.way}>
+                    <Icon name="local_shipping" size={16} />
+                    {STAGE_WAY[delivery.stage]}
+                  </span>
+                </Row>
+                <Row label="Zrušit sám">
+                  <SelfCancel r={r} />
+                </Row>
+              </dl>
+            </Card>
+          ) : (
           <Card title="Vyzvednutí">
             <dl className={styles.dl}>
               <Row label="Den">{longDate(r.pickupDate)}</Row>
@@ -383,6 +438,7 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
               </Row>
             </dl>
           </Card>
+          )}
           <Card title="Historie">
             <ol className={styles.history}>
               {r.history.map((h) => (
@@ -391,8 +447,8 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
                     {pragueToday(new Date(h.at)) === pragueToday() ? clock.format(new Date(h.at)) : moment(h.at)}
                   </time>
                   <span className={styles.historyText}>
-                    <span>{historyText(h, r.channel)}</span>
-                    {h.note && h.action === 'cancel' ? <span className="t-small t-muted">Důvod: {h.note}</span> : null}
+                    <span>{historyText(h, r.channel, delivery !== null)}</span>
+                    {h.note && (h.action === 'cancel' || h.action === 'delivery_decline') ? <span className="t-small t-muted">Důvod: {h.note}</span> : null}
                   </span>
                 </li>
               ))}
@@ -463,7 +519,7 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
 /** The order's own self-cancel deadline (stored at submit/edit; settings changes don't move it). */
 function SelfCancel({ r }: { r: ReservationDetail }) {
   if (r.status === 'cancelled') return <span className={styles.plain}>{r.cancelSource === 'customer' ? 'Zrušil zákazník' : 'Zrušila prodejna'}</span>;
-  if (r.status === 'picked_up') return <span className="t-muted">Vyzvednuto</span>;
+  if (r.status === 'picked_up') return <span className="t-muted">{r.fulfilment === 'delivery' ? 'Doručeno' : 'Vyzvednuto'}</span>;
   if (r.cancelUntil === null || r.cancelState === 'disabled') return <span className="t-muted">Nejde (vypnuto v nastavení)</span>;
   if (r.cancelState === 'allowed') return <>do {moment(r.cancelUntil)}</>;
   return <span className="t-muted">Lhůta uplynula ({moment(r.cancelUntil)})</span>;

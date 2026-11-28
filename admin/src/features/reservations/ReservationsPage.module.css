@@ -68,3 +68,10 @@
   .groupRow th { background: none; }
   tbody { break-inside: avoid; }
 }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.chip:hover { background: var(--bg-subtle); }
+.chip[aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent-default); color: var(--accent-text); }
+.chipCount { color: var(--text-muted); font-weight: 400; }
+.chip[aria-pressed='true'] .chipCount { color: inherit; }
+.badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.requestLink { white-space: nowrap; }

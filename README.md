@@ -180,6 +180,36 @@ Try it: den services `api-t1060` (:8260) + `mail-worker-t1060` + `mailpit`, then
 `API=http://127.0.0.1:8260 OWNER_EMAIL=… OWNER_PASSWORD=… bash outputs/t1060/smoke.sh` (owner sets PIN 2580, the device
 packs the seeded large order twice, E04 lands in Mailpit http://localhost:8025 after ~2 min).
 
+## Phase 6 admin (delivery screens, 6b)
+
+Admin (`admin/src/features/delivery`, light mode only, Bragi's specs `outputs/t1069` 01, 02, 07):
+- **Nastavení › Doručení** (`/doruceni`, Majitel + Vedoucí prodejny = `delivery.manage`): pause «Doručení dočasně
+  nedostupné» until a date or «Do odvolání» with a customer message (≤ 160 chars) and the pending-requests warning,
+  «Doručení od» / «Kam dovezeme» / fee / «Zdarma od», order and cancel deadlines, «Dovezeme do», reply time, 1-hour
+  delivery slots per day with a capacity and the area list (PSČ, street or whole PSČ, km). The right column previews
+  the website from the form: homepage band, cart below and above the minimum, paused («Znovu vozíme od úterý 8. 12.»,
+  always a real delivery day) and off. States: loading skeleton, load error, field errors with count, saved toast,
+  failed save with «Uložit znovu», pause toast with «Vrátit», leave dialog, sticky save bar on phones.
+- **Reservation detail** (D06): request box «Zákazník žádá o doručení» → «Přijmout doručení» (E03) or «Odmítnout,
+  jen osobně» with a reason (E07); accepted → «Na cestě» on the delivery day with the arrival time (E05) → «Doručeno»
+  with undo (E08). Card «Doručení», «Doprava» row and «Celkem k zaplacení při převzetí»; «Potvrdit» waits for the
+  decision. The large-order layout shows the same in Předání / Platba.
+- **Rezervace**: «Doručení» / «Osobně» tag, «Žádost o doručení» badge with «Vyřídit žádost», chip «Doručení»;
+  `?zpusob=doruceni&stav=new` is the «Otevřít žádosti» link. **Workshop list**: icon + «Vyzvednutí» / «Doručení» /
+  «Žádost o doručení».
+
+Demo (dev DB with `A9DemoDeliverySeeder`): den services `api-t1071` (:8271), `mail-worker-t1071`, `admin-t1071`
+(http://localhost:5271/admin) and `mailpit`.
+1. Sign in as the owner, open Nastavení › Doručení: change the fee, save; switch on the pause until a Sunday and watch
+   the preview say Tuesday; save, then «Vrátit» in the toast.
+2. File a delivery request on the website (or run the E2E below), open Rezervace › chip «Doručení» › «Vyřídit žádost».
+3. «Přijmout doručení» → E03 in Mailpit (http://localhost:8025); on the delivery day «Na cestě» → E05; «Doručeno» → E08.
+   «Odmítnout, jen osobně» on another request → E07.
+
+Automated live run: `OWNER_EMAIL=… OWNER_PASSWORD=… node outputs/t1071/e2e.mjs 9471` with headless Chrome on :9471
+(files three e2e requests, moves one to today for «Na cestě», checks E02/E03/E05/E07/E08 in Mailpit, shots in
+`outputs/t1071/shots`); `outputs/t1071/cleanup.sql` removes the e2e orders.
+
 ## Phase 6 API (delivery requests, 6a)
 
 Delivery is a request: the website reads the rules (minimum, fee, free from, area, deadline, arrival window, reply

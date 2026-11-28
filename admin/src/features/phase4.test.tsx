@@ -55,6 +55,7 @@ describe('role-based navigation', () => {
       'Statistiky objednávek',
       'Zprávy',
       'Časy vyzvednutí',
+      'Doručení',
       'E-maily',
       'Uživatelé a role',
       'Kategorie na webu',

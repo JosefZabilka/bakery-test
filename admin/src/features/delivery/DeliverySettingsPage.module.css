@@ -1,0 +1,80 @@
+.page { display: flex; flex-direction: column; gap: 20px; }
+.columns { display: grid; grid-template-columns: minmax(0, 716fr) minmax(0, 400fr); gap: 20px; align-items: start; }
+.column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.errorRow { display: flex; align-items: flex-start; gap: 12px; }
+.errorRow > [role='alert'] { flex: 1; }
+.headerActions { display: inline-flex; align-items: center; gap: 12px; }
+.statusDirty { color: var(--warning-fg); font: 400 12px/16px var(--font-sans); }
+.statusFailed { color: var(--danger-fg); font: 400 12px/16px var(--font-sans); }
+/* Disabled «Uložit změny» (D11): looks disabled, stays focusable, does nothing (aria-disabled). */
+.saveOff { opacity: 0.5; cursor: default; }
+.errorAlert { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--danger-fg); border-radius: 8px; background: var(--danger-bg); color: var(--danger-fg); }
+.errorAlertText { flex: 1; font: 500 14px/20px var(--font-sans); }
+.failed { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--danger-fg); border-radius: 8px; background: var(--danger-bg); }
+.failedIcon { color: var(--danger-fg); }
+.failedText { flex: 1; display: flex; flex-direction: column; gap: 2px; font: 400 14px/20px var(--font-sans); }
+.failedTitle { color: var(--danger-fg); font-weight: 500; }
+.cardTitle { display: flex; flex-direction: column; gap: 2px; }
+.cardTitle :global(.t-small) { font-weight: 400; }
+.stateCard > div { gap: 16px; }
+.statusRow { display: flex; align-items: flex-start; gap: 12px; }
+.statusText { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.offNote { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.offNote > span { flex: 1; min-width: 200px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.revoke { margin-top: 30px; }
+.textareaField { display: flex; flex-direction: column; gap: 6px; }
+.textarea { min-height: 60px; padding: 8px 12px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 400 14px/20px var(--font-sans); resize: vertical; }
+.textarea:focus-visible { outline: none; border: 2px solid var(--accent-default); padding: 7px 11px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 25%, transparent); }
+.invalid { border-color: var(--danger-fg); }
+.noteError { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--danger-fg); font: 400 12px/16px var(--font-sans); }
+.waiting { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--warning-fg); border-radius: 8px; background: var(--warning-bg); }
+.waitingIcon { color: var(--warning-fg); flex-shrink: 0; }
+.waitingText { flex: 1; display: flex; flex-direction: column; font: 400 14px/20px var(--font-sans); color: var(--text-primary); }
+.waitingTitle { color: var(--warning-fg); font-weight: 500; }
+.previewBox { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; background: var(--bg-subtle); }
+.previewBox p { margin: 0; }
+.previewPaused { background: var(--warning-bg); }
+.previewTitle { display: flex; align-items: center; gap: 8px; font: 500 14px/20px var(--font-sans); color: var(--text-primary); }
+.previewList { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.previewRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.previewRow dd { margin: 0; text-align: right; }
+.cartBox { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 8px; background: var(--bg-subtle); }
+.cartBox p { margin: 0; }
+.skeletonField { display: flex; flex-direction: column; gap: 8px; }
+.padded { margin: 0; padding: 12px 16px; }
+/* Scroll box is positioned so the hidden captions stay clipped on phones (T1052 lesson). */
+.tableScroll { position: relative; overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font: 400 14px/20px var(--font-sans); }
+.table thead th { height: 36px; padding: 0 12px; background: var(--bg-subtle); color: var(--text-secondary); font: 500 12px/16px var(--font-sans); text-align: left; border-bottom: 1px solid var(--border-default); white-space: nowrap; }
+.table td { padding: 8px 12px; border-bottom: 1px solid var(--border-default); vertical-align: top; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.cell > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cell { min-width: 84px; }
+.capacity { width: 150px; }
+.postcode { width: 96px; min-width: 96px; }
+.km { width: 96px; }
+.outside { display: block; margin-top: 4px; color: var(--warning-fg); font: 400 12px/16px var(--font-sans); }
+.removeCell { width: 56px; text-align: right; }
+.withError td { background: color-mix(in srgb, var(--danger-bg) 60%, transparent); }
+.dayPicker { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border-default); }
+.dayChip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.dayChip:hover { background: var(--bg-subtle); }
+.dayChip[aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent-default); color: var(--accent-text); }
+.dayChipError { border-color: var(--danger-fg); color: var(--danger-fg); }
+.dayCount { color: var(--text-muted); font-weight: 400; }
+.mobileSave { display: none; }
+@media (max-width: 1199px) {
+  .columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  .row2 { grid-template-columns: 1fr; }
+  .revoke { margin-top: 0; }
+  .desktopSave { display: none; }
+  .headerActions > :global(.t-small), .headerActions > span:first-child { display: none; }
+  .statusRow { flex-wrap: wrap; }
+  .errorAlert, .failed, .waiting { flex-wrap: wrap; }
+  /* Sticky save bar 52 high (T-1069 01 §4 Mobile admin). */
+  .mobileSave { position: sticky; bottom: 0; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; margin: 0 -16px -16px; padding: 8px 16px; background: var(--bg-surface); border-top: 1px solid var(--border-default); }
+}
+@media print { .mobileSave { display: none; } }

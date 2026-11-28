@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Bakery\Pickup;
 
 use Bakery\Catalog\Stock;
+use Bakery\Delivery\DeliveryRepository;
 use Bakery\Delivery\DeliveryRules;
 use Bakery\Reservations\Cart;
 use Bakery\Reservations\CartCheck;
@@ -44,7 +45,7 @@ final class ShopService
                 'largeRule' => ['daysBefore' => $rules->largeSelfCancelDaysBefore, 'time' => $rules->largeSelfCancelTime],
                 'largeOrder' => ['minQty' => $rules->largeOrderMinQty, 'minTotalCzk' => $rules->largeOrderMinTotalCzk],
             ],
-            'delivery' => DeliveryRules::fromSettings($this->settings)->publicArray($this->calendar->today()),
+            'delivery' => DeliveryRules::fromSettings($this->settings)->publicArray($this->calendar->today(), (new DeliveryRepository($this->pdo))->deliversOn($this->calendar)),
             'now' => $this->clock->local()->format(DATE_ATOM),
         ];
     }

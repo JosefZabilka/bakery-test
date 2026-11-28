@@ -1,0 +1,29 @@
+.box { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid; border-radius: 8px; }
+.icon { flex-shrink: 0; }
+.text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.title { margin: 0; font: 500 14px/20px var(--font-sans); }
+.body { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--text-primary); }
+.actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.info { background: var(--info-bg); border-color: var(--info-fg); }
+.info .icon, .info .title { color: var(--info-fg); }
+.success { background: var(--success-bg); border-color: var(--success-fg); }
+.success .icon, .success .title { color: var(--success-fg); }
+.neutral { background: var(--bg-subtle); border-color: var(--border-default); }
+.neutral .icon { color: var(--text-secondary); }
+.neutral .title { color: var(--text-primary); }
+.overdue { color: var(--warning-fg); }
+.dialogBody { display: flex; flex-direction: column; gap: 16px; }
+.fieldset { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; }
+.fieldset legend { padding: 0; margin-bottom: 10px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.textarea { padding: 8px 12px; border: 1px solid var(--border-input); border-radius: 6px; font: 400 14px/20px var(--font-sans); color: var(--text-primary); background: var(--bg-surface); resize: vertical; }
+.note { display: flex; gap: 8px; padding: 12px; border-radius: 8px; background: var(--info-bg); color: var(--text-primary); font: 400 14px/20px var(--font-sans); }
+.note > :first-child { color: var(--info-fg); margin-top: 2px; flex-shrink: 0; }
+.eta { display: flex; align-items: flex-end; gap: 16px; }
+.etaTo { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; }
+.time { height: 36px; padding: 0 12px; border: 1px solid var(--border-input); border-radius: 6px; font: 400 14px/20px var(--font-sans); color: var(--text-primary); background: var(--bg-surface); font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .box { flex-wrap: wrap; align-items: flex-start; }
+  .actions { width: 100%; flex-wrap: wrap; }
+  .actions > * { flex: 1; }
+}
