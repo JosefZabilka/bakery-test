@@ -199,7 +199,8 @@ final class DeliveryAdminTest extends DeliveryTestCase
             $saved['settings']['minOrderCzk'], $saved['settings']['feeCzk'], $saved['settings']['freeFromCzk'], $saved['settings']['areaKm'],
             $saved['settings']['windowMinutes'], $saved['settings']['paused'], $saved['settings']['pausedUntil'], $saved['settings']['pausedMessage'],
         ]);
-        self::assertSame([true, '2026-12-01', 1], [$saved['pausedActive'], $saved['resumesOn'], $saved['pendingRequests']]);
+        // Paused through Mon 30. 11.: the test shop delivers only on Sat/Sun, so it is on again on Sat 5. 12.
+        self::assertSame([true, '2026-12-05', 1], [$saved['pausedActive'], $saved['resumesOn'], $saved['pendingRequests']]);
         self::assertNotNull($saved['savedAt']);
         // The pause toast's «Vrátit» sends only the pause back.
         $undo = $this->send('PUT', '/api/v1/admin/settings/delivery', ['paused' => false], 200);
@@ -207,6 +208,31 @@ final class DeliveryAdminTest extends DeliveryTestCase
         self::assertSame(2, $this->countRows("SELECT COUNT(*) FROM audit_log WHERE action = 'settings.delivery'"));
         // 10 km now covers 150 00 too.
         self::assertCount(3, $this->getJson('/api/v1/public/delivery')['delivery']['area']);
+    }
+
+    public function testWeekStatsAndTheRestartDayIsARealDeliveryDay(): void
+    {
+        $accepted = $this->idOf($this->reserveDelivery()['number']);
+        $declined = $this->idOf($this->reserveDelivery(['customer' => ['name' => 'Eva Bílá', 'email' => 'eva@example.cz'], 'delivery' => [
+            'address' => ['street' => 'Lipová 3', 'city' => 'Praha 2', 'postcode' => '120 00'], 'slotId' => $this->slotId(self::SAT, '10:00'),
+        ]])['number']);
+        $this->reserveDelivery(['date' => self::SUN, 'customer' => ['name' => 'Petr Malý', 'email' => 'petr@example.cz']]);
+        $this->loginOwner();
+        $this->send('POST', "/api/v1/admin/reservations/{$accepted}/delivery/accept", null, 200);
+        $this->send('POST', "/api/v1/admin/reservations/{$declined}/delivery/decline", ['reason' => 'Mimo oblast'], 200);
+
+        // D11 «Tento týden»: delivery days Mon 23. – Sun 29. 11.
+        $week = $this->getJson('/api/v1/admin/settings/delivery')['week'];
+        self::assertSame(['from' => '2026-11-23', 'to' => '2026-11-29', 'requests' => 3, 'pending' => 1, 'accepted' => 1, 'declined' => 1, 'topDeclineReason' => 'Mimo oblast'], $week);
+
+        // Paused through Sunday: Monday to Friday have no slots, so «Znovu vozíme od» is Saturday 5. 12.
+        $saved = $this->send('PUT', '/api/v1/admin/settings/delivery', ['paused' => true, 'pausedUntil' => self::SUN], 200);
+        self::assertSame('2026-12-05', $saved['resumesOn']);
+        self::assertSame('2026-12-05', $this->getJson('/api/v1/public/delivery')['delivery']['paused']['resumesOn']);
+        self::assertSame('2026-12-05', $this->getJson('/api/v1/public/settings')['delivery']['paused']['resumesOn']);
+        // A closed Saturday moves it to Sunday 6. 12.
+        $this->pdo->exec("INSERT INTO closed_days (date, note) VALUES ('2026-12-05', 'Inventura')");
+        self::assertSame('2026-12-06', $this->getJson('/api/v1/admin/settings/delivery')['resumesOn']);
     }
 
     public function testSlotsAndZonesAreSavedAsLists(): void

@@ -92,14 +92,28 @@ final class DeliveryRules
         return $this->paused && ($this->pausedUntil === null || $date->format('Y-m-d') <= $this->pausedUntil);
     }
 
-    /** First day delivery is on again (null = «Do odvolání» or not paused now). */
-    public function resumesOn(\DateTimeImmutable $today): ?string
+    /**
+     * First day delivery is on again (null = «Do odvolání» or not paused now). With $deliversOn it is the
+     * first real delivery day after «Do kdy» (open, with slots): after Sunday 6. 12. that is Tuesday 8. 12.,
+     * not the closed Monday (T-1069 copy fix 11).
+     *
+     * @param (callable(\DateTimeImmutable): bool)|null $deliversOn
+     */
+    public function resumesOn(\DateTimeImmutable $today, ?callable $deliversOn = null): ?string
     {
         if (!$this->pausedOn($today) || $this->pausedUntil === null) {
             return null;
         }
+        $first = PickupCalendar::parseDate($this->pausedUntil)->modify('+1 day');
+        if ($deliversOn !== null) {
+            for ($day = $first, $i = 0; $i < 60; $day = $day->modify('+1 day'), $i++) {
+                if ($deliversOn($day)) {
+                    return $day->format('Y-m-d');
+                }
+            }
+        }
 
-        return PickupCalendar::parseDate($this->pausedUntil)->modify('+1 day')->format('Y-m-d');
+        return $first->format('Y-m-d');
     }
 
     /** Delivery fee for a goods total (0 from «zdarma od»). */
@@ -150,7 +164,8 @@ final class DeliveryRules
      *
      * @return array<string, mixed>
      */
-    public function publicArray(\DateTimeImmutable $today): array
+    /** @param (callable(\DateTimeImmutable): bool)|null $deliversOn see resumesOn() */
+    public function publicArray(\DateTimeImmutable $today, ?callable $deliversOn = null): array
     {
         $pausedNow = $this->enabled && $this->pausedOn($today);
 
@@ -169,7 +184,7 @@ final class DeliveryRules
             'paused' => [
                 'active' => $pausedNow,
                 'until' => $pausedNow ? $this->pausedUntil : null,
-                'resumesOn' => $pausedNow ? $this->resumesOn($today) : null,
+                'resumesOn' => $pausedNow ? $this->resumesOn($today, $deliversOn) : null,
                 'message' => $pausedNow && $this->pausedMessage !== '' ? $this->pausedMessage : null,
             ],
         ];

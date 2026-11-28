@@ -48,11 +48,13 @@ final class DeliverySettingsService
         return [
             'settings' => $rules->toArray(),
             'pausedActive' => $rules->pausedOn($today),
-            'resumesOn' => $rules->resumesOn($today),
+            'resumesOn' => $rules->resumesOn($today, $this->repo->deliversOn($this->calendar)),
             'slots' => $this->repo->allSlots(),
             'zones' => $this->repo->zones(),
             // D13: «2 žádosti o doručení čekají na odpověď» + «Otevřít žádosti».
             'pendingRequests' => $this->repo->pendingCount(),
+            // D11 «Tento týden».
+            'week' => $this->repo->weekStats($today),
             'options' => [
                 'areaKm' => DeliveryRules::AREA_OPTIONS,
                 'minOrderCzk' => ['min' => 0, 'max' => DeliveryRules::MIN_ORDER_MAX],
