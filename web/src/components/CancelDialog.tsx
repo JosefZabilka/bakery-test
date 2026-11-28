@@ -1,4 +1,5 @@
 import type { Reservation } from '../api/types';
+import { isDelivery } from '../delivery/model';
 import { formatCzk, formatDay, formatPieces, formatWindow } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -11,6 +12,7 @@ type Props = { open: boolean; reservation: Reservation; address: string; busy: b
  * Výchozí / Rušíme: while the request runs the confirm button spins and nothing closes it.
  */
 export function CancelDialog({ open, reservation: r, address, busy, onConfirm, onClose }: Props) {
+  const delivery = isDelivery(r);
   const day = formatDay(r.pickupDate);
   return (
     <Dialog
@@ -30,8 +32,10 @@ export function CancelDialog({ open, reservation: r, address, busy, onConfirm, o
       }
     >
       <div className={styles.summary}>
-        <p className={styles.strong}>{`${day.charAt(0).toUpperCase()}${day.slice(1)}, ${formatWindow(r.window.start, r.window.end)} · vyzvednutí`}</p>
-        <p className={styles.small}>{`${address} · ${formatPieces(r.pieces)} · ${formatCzk(r.totalCzk)}`}</p>
+        <p className={styles.strong}>{`${day.charAt(0).toUpperCase()}${day.slice(1)}, ${formatWindow(r.window.start, r.window.end)} · ${delivery ? 'doručení' : 'vyzvednutí'}`}</p>
+        <p className={styles.small}>
+          {delivery ? `${r.delivery.address.street} · ${formatPieces(r.pieces)} · ${formatCzk(r.delivery.payableCzk)}` : `${address} · ${formatPieces(r.pieces)} · ${formatCzk(r.totalCzk)}`}
+        </p>
       </div>
       <p className={styles.text}>Pečivo pro vás přestaneme držet a nabídneme ho ostatním. Zrušení nejde vrátit.</p>
     </Dialog>
