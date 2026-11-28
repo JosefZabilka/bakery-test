@@ -10,6 +10,20 @@ final class CzechFormat
     private const NBSP = "\u{00A0}";
     private const WEEKDAYS = [1 => 'po', 2 => 'út', 3 => 'st', 4 => 'čt', 5 => 'pá', 6 => 'so', 7 => 'ne'];
 
+    private const ON_WEEKDAYS = [1 => 'v pondělí', 2 => 'v úterý', 3 => 've středu', 4 => 've čtvrtek', 5 => 'v pátek', 6 => 'v sobotu', 7 => 'v neděli'];
+
+    /** "v sobotu", "ve středu" (e-mail subjects: «přijede v sobotu»). */
+    public static function onWeekday(\DateTimeImmutable $date): string
+    {
+        return str_replace(' ', self::NBSP, self::ON_WEEKDAYS[(int) $date->format('N')]);
+    }
+
+    /** "do 1 hodiny", "do 2 hodin": the genitive after «do». */
+    public static function hours(int $count): string
+    {
+        return $count . self::NBSP . ($count === 1 ? 'hodiny' : 'hodin');
+    }
+
     /** 1 500 Kč (NBSP thousands separator and before Kč). */
     public static function money(int $czk): string
     {

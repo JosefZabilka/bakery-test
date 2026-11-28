@@ -7,6 +7,8 @@ namespace Bakery\Reservations;
 use Bakery\Account\CustomerSession;
 use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
+use Bakery\Delivery\DeliveryRepository;
+use Bakery\Delivery\DeliveryService;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
 use Bakery\Production\OrderStatusSync;
@@ -32,6 +34,8 @@ final class ReservationService
         private readonly AuditLog $audit,
         private readonly Idempotency $idempotency,
         private readonly OrderLinks $links,
+        private readonly ?DeliveryService $delivery = null,
+        private readonly ?DeliveryRepository $deliveries = null,
     ) {}
 
     /**
@@ -55,25 +59,40 @@ final class ReservationService
                     return $prior;
                 }
             }
-            $web ? $this->calendar->assertBookable($input->date) : $this->calendar->assertStaffBookable($input->date);
+            $delivery = $input->isDelivery() ? $this->delivery : null;
+            $request = $input->delivery;
+            if ($delivery !== null && $request !== null) {
+                // Delivery rules (on, pause, its own deadline) cover the pickup calendar's too.
+                $delivery->assertDay($input->date);
+            } else {
+                $web ? $this->calendar->assertBookable($input->date) : $this->calendar->assertStaffBookable($input->date);
+            }
 
-            $check = $this->guard->check($input->date, $input->items, $input->windowId, $web, null, true);
+            $check = $this->guard->check($input->date, $input->items, $delivery === null ? $input->windowId : null, $web, null, true);
+            $slot = $delivery !== null && $request !== null ? $delivery->lockSlot($request->slotId, $input->date) : null;
             $this->assertFits($check, $input, $web);
-            \assert($check->window !== null);
+            $order = $delivery !== null && $request !== null ? $delivery->assertOrder($request, $check) : null;
+            $time = $slot ?? $check->window;
+            \assert($time !== null);
 
             $now = $this->clock->nowDb();
             $customerId = $accountCustomerId ?? $this->customers->upsert($input->name, $input->email, $input->phone, $now);
             $pieces = $check->pieces();
             $total = $check->totalCzk();
-            $cancelUntil = $this->calendar->cancelUntil($input->date, $check->window['start'], $pieces, $total);
-            Database::run($this->pdo, 'INSERT INTO reservations (customer_id, customer_name, customer_email, customer_phone, channel, pickup_date,
+            $cancelUntil = $delivery !== null
+                ? $delivery->cancelUntil($input->date, $time['start'], $pieces, $total)
+                : $this->calendar->cancelUntil($input->date, $time['start'], $pieces, $total);
+            Database::run($this->pdo, 'INSERT INTO reservations (customer_id, customer_name, customer_email, customer_phone, channel, fulfilment, pickup_date,
                     window_id, window_start, window_end, status, total_czk, item_count, note, created_by, cancel_until, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-                $customerId, $input->name, $input->email, $input->phone, $web ? 'web' : 'phone', $input->date->format('Y-m-d'),
-                $input->windowId, $check->window['start'], $check->window['end'], $web ? 'new' : 'confirmed', $total, $pieces,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+                $customerId, $input->name, $input->email, $input->phone, $web ? 'web' : 'phone', $input->fulfilment, $input->date->format('Y-m-d'),
+                $delivery === null ? $input->windowId : null, $time['start'], $time['end'], $web ? 'new' : 'confirmed', $total, $pieces,
                 $input->note, $staff?->userId, $cancelUntil?->format(Clock::DB_FORMAT), $now,
             ]);
             $id = (int) $this->pdo->lastInsertId();
+            if ($delivery !== null && $request !== null && $slot !== null && $order !== null) {
+                $delivery->createRequest($id, $input->date, $request, $slot, $order, $now);
+            }
             Database::run($this->pdo, 'UPDATE reservations SET number = ? WHERE id = ?', [$id + ReservationRepository::NUMBER_OFFSET, $id]);
             $this->insertItems($id, $check, []);
             $status = $web ? 'new' : 'confirmed';
@@ -142,6 +161,10 @@ final class ReservationService
                 [$name, $email, $phone, $contactFields] = ReservationInput::contact($body['customer'], false);
                 $fields += $contactFields;
             }
+            $isDelivery = $row['fulfilment'] === 'delivery';
+            if ($isDelivery && (array_key_exists('windowId', $body) || $date->format('Y-m-d') !== $row['pickup_date'])) {
+                $fields['date'] = 'U doručení den ani čas nezměníte. Nejdřív doručení odmítněte (jen osobně), pak rezervaci přesuňte.';
+            }
             if ($fields !== []) {
                 throw ApiError::validation($fields);
             }
@@ -153,16 +176,18 @@ final class ReservationService
             $check = $this->guard->check(
                 $date,
                 $items,
-                $windowId,
+                $isDelivery ? null : $windowId,
                 false,
                 $id,
                 true,
                 array_column($oldItems, 'productId'),
-                [(int) $row['window_id']]
+                $isDelivery ? [] : [(int) $row['window_id']]
             );
             $overbook = ($body['allowWindowOverbook'] ?? false) === true || !$moved;
             $this->assertFits($check, new ReservationInput($date, $windowId, $items, $name, $email, $phone, $note, $overbook), false);
-            \assert($check->window !== null);
+            // A delivery keeps its slot (window_id NULL, window_start/end = the slot).
+            $time = $isDelivery ? ['start' => (string) $row['window_start'], 'end' => (string) $row['window_end']] : $check->window;
+            \assert($time !== null);
 
             $now = $this->clock->nowDb();
             $customerId = (int) $row['customer_id'];
@@ -175,13 +200,18 @@ final class ReservationService
             }
             $total = $this->syncItems($id, $check, $prices);
             $pieces = $check->pieces();
-            $cancelUntil = $this->calendar->cancelUntil($date, $check->window['start'], $pieces, $total);
+            $cancelUntil = $isDelivery && $this->delivery !== null
+                ? $this->delivery->cancelUntil($date, $time['start'], $pieces, $total)
+                : $this->calendar->cancelUntil($date, $time['start'], $pieces, $total);
             Database::run($this->pdo, 'UPDATE reservations SET customer_id = ?, customer_name = ?, customer_email = ?, customer_phone = ?,
                     pickup_date = ?, window_id = ?, window_start = ?, window_end = ?, total_czk = ?, item_count = ?, note = ?,
                     cancel_until = ?, updated_at = ? WHERE id = ?', [
-                $customerId, $name, $email, $phone, $date->format('Y-m-d'), $windowId, $check->window['start'], $check->window['end'],
+                $customerId, $name, $email, $phone, $date->format('Y-m-d'), $isDelivery ? null : $windowId, $time['start'], $time['end'],
                 $total, $pieces, $note, $cancelUntil?->format(Clock::DB_FORMAT), $now, $id,
             ]);
+            if ($isDelivery) {
+                $this->delivery?->refreshFee($id, $total, $now);
+            }
             $this->repo->addHistory($id, (string) $row['status'], (string) $row['status'], 'edit', 'staff', $staff->userId, null, $now);
             (new OrderStatusSync($this->pdo, $this->clock, $this->repo, $this->emails))->sync($this->repo->get($id, true), $staff->userId);
 
@@ -222,6 +252,9 @@ final class ReservationService
             $oldItems = $this->repo->items([$id])[$id];
             if (!in_array($row['status'], ['new', 'confirmed'], true)) {
                 throw new ApiError(409, 'not_editable', 'Vyzvednutou ani zrušenou rezervaci nejde upravit.');
+            }
+            if ($row['fulfilment'] === 'delivery') {
+                throw new ApiError(409, 'not_editable', 'Objednávku s doručením upravíme po telefonu. Zavolejte nám prosím.');
             }
             $rules = $this->calendar->rules();
             if (ReservationRepository::cancelState($row, $rules->selfCancelEnabled, $this->clock) !== 'allowed') {
@@ -362,7 +395,25 @@ final class ReservationService
             'orderUrl' => $token === null ? null : $this->links->orderUrl($number, $token),
             'cancelUrl' => $token === null ? null : $this->links->cancelUrl($number, $token),
             'icsUrl' => $token === null ? null : '/api/v1/public/reservations/' . $number . '.ics?t=' . rawurlencode($token),
+            'fulfilment' => $row['fulfilment'],
+            'delivery' => $this->deliveryView($row),
         ];
+    }
+
+    /**
+     * «Doručení čeká na potvrzení» (W-M17) and the same in the profile; null for pickup.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>|null
+     */
+    private function deliveryView(array $row): ?array
+    {
+        if ($row['fulfilment'] !== 'delivery' || $this->deliveries === null || $this->delivery === null) {
+            return null;
+        }
+        $request = $this->deliveries->forReservation((int) $row['id']);
+
+        return $request === null ? null : DeliveryRepository::publicView($request, (int) $row['total_czk'], $this->delivery->rules()->replyHours);
     }
 
     private function assertFits(CartCheck $check, ReservationInput $input, bool $web): void

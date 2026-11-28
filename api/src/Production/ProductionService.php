@@ -6,6 +6,7 @@ namespace Bakery\Production;
 
 use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
+use Bakery\Delivery\DeliveryRepository;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
 use Bakery\Pickup\PickupRules;
@@ -203,7 +204,9 @@ final class ProductionService
     public function workshopOrders(\DateTimeImmutable $date, string $filter): array
     {
         $rows = Database::all($this->pdo, 'SELECT * FROM reservations WHERE pickup_date = ? AND status <> \'cancelled\' ORDER BY window_start, number', [$date->format('Y-m-d')]);
-        $progress = $this->production->progressFor(array_map(static fn(array $r): int => (int) $r['id'], $rows));
+        $ids = array_map(static fn(array $r): int => (int) $r['id'], $rows);
+        $progress = $this->production->progressFor($ids);
+        $deliveries = (new DeliveryRepository($this->pdo))->forReservations($ids);
         $counts = ['all' => 0, 'in_production' => 0, 'waiting' => 0, 'done' => 0];
         $orders = [];
         foreach ($rows as $r) {
@@ -213,7 +216,7 @@ final class ProductionService
             if ($filter !== 'all' && $filter !== $group) {
                 continue;
             }
-            $orders[] = $this->workshopRow($r, $progress[(int) $r['id']]) + ['group' => $group];
+            $orders[] = $this->workshopRow($r, $progress[(int) $r['id']], $deliveries[(int) $r['id']] ?? null) + ['group' => $group];
         }
 
         return ['date' => $date->format('Y-m-d'), 'filter' => $filter, 'orders' => $orders, 'counts' => $counts, 'serverTime' => $this->clock->local()->format(DATE_ATOM)];
@@ -237,7 +240,7 @@ final class ProductionService
             $row['pickup_date'], $id, $row['window_start'], $row['window_start'], $row['number'],
         ])->fetchColumn();
 
-        return $this->workshopRow($row, $block['progress']) + [
+        return $this->workshopRow($row, $block['progress'], (new DeliveryRepository($this->pdo))->forReservation($id)) + [
             'group' => self::group((string) $row['status']),
             'note' => $row['note'],
             'large' => $block['large'],
@@ -336,9 +339,10 @@ final class ProductionService
     /**
      * @param array<string, mixed> $r reservation row
      * @param array<string, mixed> $progress
+     * @param array<string, mixed>|null $request delivery request
      * @return array<string, mixed>
      */
-    private function workshopRow(array $r, array $progress): array
+    private function workshopRow(array $r, array $progress, ?array $request = null): array
     {
         return [
             'id' => (int) $r['id'],
@@ -352,6 +356,8 @@ final class ProductionService
             'hasNote' => is_string($r['note']) && $r['note'] !== '',
             'large' => $this->rules->isLarge((int) $r['item_count'], (int) $r['total_czk']),
             'progress' => $progress,
+            // Pickup/delivery tag: stage + slot only (no address on the shared device).
+            'delivery' => $r['fulfilment'] === 'delivery' && $request !== null ? DeliveryRepository::tag($request) : null,
         ];
     }
 }

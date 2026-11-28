@@ -109,7 +109,7 @@ final class ReservationStatusService
             $last = Database::run($this->pdo, 'SELECT action, from_status, to_status, created_at FROM reservation_status_history
                 WHERE reservation_id = ? AND action <> \'edit\' ORDER BY id DESC LIMIT 1', [$id])->fetch();
             $since = $this->clock->now()->modify('-' . self::UNDO_MINUTES . ' minutes');
-            if (!is_array($last) || !in_array($last['action'], ['confirm', 'hand_over', 'cancel', 'ready_manual', 'no_show'], true)
+            if (!is_array($last) || !in_array($last['action'], ['confirm', 'hand_over', 'delivered', 'cancel', 'ready_manual', 'no_show'], true)
                 || $last['to_status'] !== $row['status'] || ReservationRepository::utc((string) $last['created_at']) < $since) {
                 throw new ApiError(409, 'nothing_to_undo', 'Tento krok už vrátit nejde.');
             }
@@ -123,8 +123,11 @@ final class ReservationStatusService
             Database::run($this->pdo, "UPDATE reservations SET status = ?, updated_at = ?{$clearCancel} WHERE id = ?", [$from, $now, $id]);
             $this->repo->addHistory($id, (string) $row['status'], $from, 'undo', 'staff', $staff->userId, null, $now);
             $this->audit->record($staff->userId, 'reservation.undo', 'reservation', $id, ['status' => $row['status']], ['status' => $from], $ip);
-            if ($last['action'] === 'hand_over') {
+            if ($last['action'] === 'hand_over' || $last['action'] === 'delivered') {
                 $this->emails->thanksWithdrawn($row); // E08 is still held back, it never leaves
+            }
+            if ($last['action'] === 'delivered') {
+                Database::run($this->pdo, 'UPDATE delivery_requests SET delivered_at = NULL, delivered_by = NULL, updated_at = ? WHERE reservation_id = ?', [$now, $id]);
             }
             if ($last['action'] === 'ready_manual') {
                 $this->emails->readyWithdrawn($row);

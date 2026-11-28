@@ -19,6 +19,9 @@ use Bakery\Catalog\ProductService;
 use Bakery\Catalog\Stock;
 use Bakery\Customers\CustomerAdminService;
 use Bakery\Customers\CustomerGdpr;
+use Bakery\Delivery\DeliveryRepository;
+use Bakery\Delivery\DeliveryService;
+use Bakery\Delivery\DeliverySettingsService;
 use Bakery\Export\ExportJobs;
 use Bakery\Export\ExportStorage;
 use Bakery\Export\ExportWorker;
@@ -236,7 +239,33 @@ final class Services
             $this->config->get('WEB_URL', 'http://localhost:5180'),
             $this->config->int('E08_DELAY_MINUTES', ReservationStatusService::UNDO_MINUTES),
             $this->config->int('E04_DELAY_MINUTES', ReservationEmails::READY_DELAY_MINUTES),
+            $this->deliveryRepository(),
         );
+    }
+
+    public function deliveryRepository(): DeliveryRepository
+    {
+        return new DeliveryRepository($this->pdo());
+    }
+
+    public function delivery(): DeliveryService
+    {
+        return new DeliveryService(
+            $this->pdo(),
+            $this->clock,
+            $this->settings(),
+            $this->calendar(),
+            $this->deliveryRepository(),
+            $this->reservationRepository(),
+            $this->reservationEmails(),
+            $this->audit(),
+            new RateLimiter($this->pdo(), $this->clock),
+        );
+    }
+
+    public function deliverySettings(): DeliverySettingsService
+    {
+        return new DeliverySettingsService($this->pdo(), $this->clock, $this->settings(), $this->calendar(), $this->deliveryRepository(), $this->audit());
     }
 
     public function reservations(): ReservationService
@@ -252,6 +281,8 @@ final class Services
             $this->audit(),
             new Idempotency($this->pdo(), $this->clock),
             $this->orderLinks(),
+            $this->delivery(),
+            $this->deliveryRepository(),
         );
     }
 

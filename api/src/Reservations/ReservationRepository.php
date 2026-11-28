@@ -154,8 +154,10 @@ final class ReservationRepository
             'status' => $row['status'],
             'displayStatus' => self::displayStatus($row),
             'channel' => $row['channel'],
+            'fulfilment' => $row['fulfilment'],
             'pickupDate' => $row['pickup_date'],
-            'window' => ['id' => (int) $row['window_id'], 'start' => substr((string) $row['window_start'], 0, 5), 'end' => substr((string) $row['window_end'], 0, 5)],
+            // A delivery has no pickup window (id null): start/end are its delivery slot.
+            'window' => ['id' => $row['window_id'] === null ? null : (int) $row['window_id'], 'start' => substr((string) $row['window_start'], 0, 5), 'end' => substr((string) $row['window_end'], 0, 5)],
             'customer' => [
                 'id' => (int) $row['customer_id'],
                 'name' => $row['customer_name'],

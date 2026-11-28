@@ -170,7 +170,8 @@ final class AccountService
 
         return $view + [
             'channel' => $row['channel'],
-            'editState' => $view['cancelState'],
+            // Delivery orders are changed by phone (the slot and fee depend on the cart).
+            'editState' => $row['fulfilment'] === 'delivery' && $view['cancelState'] === 'allowed' ? 'disabled' : $view['cancelState'],
             'editUntil' => $view['cancelUntil'],
         ];
     }
@@ -300,7 +301,7 @@ final class AccountService
      * @param array<string, string> $fields
      * @return array{street: string, city: string, postcode: string, note: string|null}|null
      */
-    private static function address(mixed $value, array &$fields): ?array
+    public static function address(mixed $value, array &$fields): ?array
     {
         if (!is_array($value)) {
             $fields['address'] = 'Adresa má neplatný tvar.';
