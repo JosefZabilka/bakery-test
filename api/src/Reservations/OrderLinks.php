@@ -26,7 +26,7 @@ final class OrderLinks
         if (strlen($current) < 32) {
             throw new \RuntimeException('ORDER_LINK_SECRET must be set (at least 32 characters).');
         }
-        $keys[$config->get('ORDER_LINK_KEY_ID', 'k1')] = $current;
+        $keys[$config->get('ORDER_LINK_KEY_ID', '') ?: 'k1'] = $current;
         // Older keys still verify during a rotation: "k0:secret,k-1:secret".
         foreach ($config->list('ORDER_LINK_OLD_SECRETS') as $pair) {
             [$kid, $secret] = array_pad(explode(':', $pair, 2), 2, '');

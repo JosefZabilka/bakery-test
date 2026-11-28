@@ -31,6 +31,12 @@ final class Idempotency
             Database::run($this->pdo, 'INSERT INTO idempotency_keys (key_hash, scope, request_hash, created_at) VALUES (?, ?, ?, ?)', [
                 $keyHash, $scope, $requestHash, $this->clock->nowDb(),
             ]);
+            if (random_int(1, 100) === 1) {
+                // Keys only guard against double submits and retries: a week is plenty.
+                Database::run($this->pdo, 'DELETE FROM idempotency_keys WHERE created_at < ? AND response_body IS NOT NULL', [
+                    $this->clock->now()->modify('-7 days')->format(Clock::DB_FORMAT),
+                ]);
+            }
 
             return null;
         } catch (\PDOException $e) {

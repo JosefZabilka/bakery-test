@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Bakery\Support\Config;
 use Bakery\Support\Database;
 use Phinx\Seed\AbstractSeed;
 
@@ -15,6 +16,7 @@ final class A4CatalogSeeder extends AbstractSeed
     public function run(): void
     {
         $pdo = $this->getAdapter()->getConnection();
+        $this->copyMockPhotos();
 
         if ((int) Database::run($pdo, 'SELECT COUNT(*) FROM product_categories')->fetchColumn() === 0) {
             $stmt = $pdo->prepare('INSERT INTO product_categories (slug, name, sort) VALUES (?, ?, ?)');
@@ -73,6 +75,21 @@ final class A4CatalogSeeder extends AbstractSeed
             }
             foreach ([['07:00', '09:00', 15], ['09:00', '11:00', 15], ['11:00', '12:00', 8]] as [$start, $end, $cap]) {
                 $stmt->execute([6, $start, $end, $cap]);
+            }
+        }
+    }
+
+    /** Pixabay stand-ins (db/seeds/mock-photos, 800 px, sources in SOURCES.md) → MEDIA_DIR/mock. */
+    private function copyMockPhotos(): void
+    {
+        $config = Config::load(dirname(__DIR__, 2));
+        $target = ($config->get('MEDIA_DIR', '') ?: dirname(__DIR__, 2) . '/public/media') . '/mock';
+        if (!is_dir($target) && !mkdir($target, 0775, true) && !is_dir($target)) {
+            throw new RuntimeException("Cannot create {$target}");
+        }
+        foreach (glob(__DIR__ . '/mock-photos/*.jpg') ?: [] as $file) {
+            if (!is_file($target . '/' . basename($file))) {
+                copy($file, $target . '/' . basename($file));
             }
         }
     }

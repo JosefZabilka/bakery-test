@@ -186,9 +186,9 @@ final class Services
 
     public function media(): Media
     {
-        $dir = $this->config->get('MEDIA_DIR', dirname(__DIR__) . '/public/media');
+        $dir = $this->config->get('MEDIA_DIR', '') ?: dirname(__DIR__) . '/public/media';
 
-        return new Media($dir, $this->config->get('MEDIA_URL', '/media'));
+        return new Media($dir, $this->config->get('MEDIA_URL', '') ?: '/media');
     }
 
     public function products(): ProductService
