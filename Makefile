@@ -9,7 +9,7 @@ ADMIN_PORT ?= 5181
 WORKSHOP_PORT ?= 5182
 DB_PORT ?= 3316
 
-.PHONY: help install db mailpit api worker export-worker web web-static admin workshop migrate seed reset-db check check-api check-web check-admin check-workshop
+.PHONY: help install db mailpit api worker export-worker web web-static admin workshop migrate seed reset-db check check-api check-web check-admin check-workshop package
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -52,6 +52,9 @@ admin: ## Admin (Vite) on http://localhost:$(ADMIN_PORT)/admin/
 
 workshop: ## Workshop app for the bakers' tablet/phone (Vite) on http://localhost:$(WORKSHOP_PORT)/dilna/
 	npm run dev -w workshop -- --port $(WORKSHOP_PORT) --strictPort --host
+
+package: ## Build dist/ for FTP upload to shared hosting (docs/install-ftp.md); PRERENDER_API=<url> prerenders the website
+	COMPOSER_BIN="$(COMPOSER_BIN)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" ./scripts/package.sh
 
 migrate: ## Run DB migrations
 	cd api && vendor/bin/phinx migrate

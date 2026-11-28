@@ -83,7 +83,7 @@ final class A4CatalogSeeder extends AbstractSeed
     private function copyMockPhotos(): void
     {
         $config = Config::load(dirname(__DIR__, 2));
-        $target = ($config->get('MEDIA_DIR', '') ?: dirname(__DIR__, 2) . '/public/media') . '/mock';
+        $target = $config->path('MEDIA_DIR', dirname(__DIR__, 2), dirname(__DIR__, 2) . '/public/media') . '/mock';
         if (!is_dir($target) && !mkdir($target, 0775, true) && !is_dir($target)) {
             throw new RuntimeException("Cannot create {$target}");
         }
