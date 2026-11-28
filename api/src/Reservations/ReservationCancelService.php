@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bakery\Reservations;
 
+use Bakery\Account\CustomerSession;
 use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
 use Bakery\Http\ApiError;
@@ -64,29 +65,57 @@ final class ReservationCancelService
     {
         $this->rateLimiter->hit('cancel:' . $ip . ':' . $number, self::RATE_MAX, self::RATE_WINDOW_SECONDS);
 
-        return Database::retryingTransaction($this->pdo, function () use ($number, $token, $view): array {
-            $row = $this->guestReservation($number, $token, true);
-            $id = (int) $row['id'];
-            if ($row['status'] === 'cancelled' && $row['cancel_source'] === 'customer') {
-                return ['row' => $row, 'alreadyCancelled' => true];
-            }
-            $state = ReservationRepository::cancelState($row, $this->calendar->rules()->selfCancelEnabled, $this->clock);
-            if ($state !== 'allowed') {
-                $code = match ($state) {
-                    'cancelled' => 'already_cancelled',
-                    'picked_up' => 'picked_up',
-                    default => 'deadline_passed',
-                };
-                $message = match ($code) {
-                    'already_cancelled' => 'Objednávka už je zrušená.',
-                    'picked_up' => 'Objednávku jste už vyzvedli.',
-                    default => 'Lhůta pro zrušení už uplynula. Zavolejte nám prosím.',
-                };
-                throw new ApiError(409, $code, $message, [], ['reservation' => $view($row, $this->repo->items([$id])[$id])]);
+        return Database::retryingTransaction($this->pdo, fn(): array => $this->customerCancel($this->guestReservation($number, $token, true), $view));
+    }
+
+    /**
+     * POST /me/reservations/{number}/cancel: same rules and answers as the signed link,
+     * for a reservation the signed-in customer owns (404 otherwise).
+     *
+     * @param callable(array<string, mixed>, list<array<string, mixed>>): array<string, mixed> $view
+     * @return array{row: array<string, mixed>, alreadyCancelled: bool}
+     */
+    public function cancelByAccount(int $number, CustomerSession $customer, string $ip, callable $view): array
+    {
+        $this->rateLimiter->hit('cancel:' . $ip . ':' . $number, self::RATE_MAX, self::RATE_WINDOW_SECONDS);
+
+        return Database::retryingTransaction($this->pdo, function () use ($number, $customer, $view): array {
+            $row = $this->repo->findOwned($number, $customer->customerId, $customer->email, true);
+            if ($row === null) {
+                throw new ApiError(404, 'not_found', 'Rezervace nenalezena.');
             }
 
-            return ['row' => $this->apply($row, 'customer', null, null, null), 'alreadyCancelled' => false];
+            return $this->customerCancel($row, $view);
         });
+    }
+
+    /**
+     * @param array<string, mixed> $row locked reservation row
+     * @param callable(array<string, mixed>, list<array<string, mixed>>): array<string, mixed> $view
+     * @return array{row: array<string, mixed>, alreadyCancelled: bool}
+     */
+    private function customerCancel(array $row, callable $view): array
+    {
+        $id = (int) $row['id'];
+        if ($row['status'] === 'cancelled' && $row['cancel_source'] === 'customer') {
+            return ['row' => $row, 'alreadyCancelled' => true];
+        }
+        $state = ReservationRepository::cancelState($row, $this->calendar->rules()->selfCancelEnabled, $this->clock);
+        if ($state !== 'allowed') {
+            $code = match ($state) {
+                'cancelled' => 'already_cancelled',
+                'picked_up' => 'picked_up',
+                default => 'deadline_passed',
+            };
+            $message = match ($code) {
+                'already_cancelled' => 'Objednávka už je zrušená.',
+                'picked_up' => 'Objednávku jste už vyzvedli.',
+                default => 'Lhůta pro zrušení už uplynula. Zavolejte nám prosím.',
+            };
+            throw new ApiError(409, $code, $message, [], ['reservation' => $view($row, $this->repo->items([$id])[$id])]);
+        }
+
+        return ['row' => $this->apply($row, 'customer', null, null, null), 'alreadyCancelled' => false];
     }
 
     /** @return array<string, mixed> the cancelled row */

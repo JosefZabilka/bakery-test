@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bakery\Reservations;
 
+use Bakery\Account\CustomerSession;
 use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
 use Bakery\Http\ApiError;
@@ -34,17 +35,19 @@ final class ReservationService
 
     /**
      * POST /public/reservations (staff = null) and POST /admin/reservations (phone).
+     * A signed-in customer's web reservation is filed under the account's customer, so it
+     * shows in the profile even when another e-mail was typed into the checkout.
      *
      * @param array<string, mixed> $body
      * @return array{status: int, body: array<string, mixed>}
      */
-    public function create(array $body, ?StaffSession $staff, string $ip, ?string $idempotencyKey): array
+    public function create(array $body, ?StaffSession $staff, string $ip, ?string $idempotencyKey, ?int $accountCustomerId = null): array
     {
         $web = $staff === null;
         $input = ReservationInput::fromBody($body, $web);
         $scope = $web ? 'reservation.web' : 'reservation.phone';
 
-        return Database::retryingTransaction($this->pdo, function () use ($input, $staff, $ip, $idempotencyKey, $web, $body, $scope): array {
+        return Database::retryingTransaction($this->pdo, function () use ($input, $staff, $ip, $idempotencyKey, $web, $body, $scope, $accountCustomerId): array {
             if ($idempotencyKey !== null) {
                 $prior = $this->idempotency->claim($scope, $idempotencyKey, $body);
                 if ($prior !== null) {
@@ -58,7 +61,7 @@ final class ReservationService
             \assert($check->window !== null);
 
             $now = $this->clock->nowDb();
-            $customerId = $this->customers->upsert($input->name, $input->email, $input->phone, $now);
+            $customerId = $accountCustomerId ?? $this->customers->upsert($input->name, $input->email, $input->phone, $now);
             $pieces = $check->pieces();
             $total = $check->totalCzk();
             $cancelUntil = $this->calendar->cancelUntil($input->date, $check->window['start'], $pieces, $total);
@@ -196,6 +199,131 @@ final class ReservationService
     }
 
     /**
+     * PATCH /me/reservations/{number} (Q7 "Upravit"): day, window, items and note of the
+     * signed-in customer's own reservation, until its self-cancel deadline. Same stock and
+     * window rules as the checkout (a full window only blocks a move into it); prices of
+     * items already in the order are kept. Refused when the edited order's own deadline
+     * (e.g. it became a large order) has already passed.
+     *
+     * @param array<string, mixed> $body
+     * @return array{row: array<string, mixed>, items: list<array<string, mixed>>, changed: bool}
+     */
+    public function updateByCustomer(int $number, CustomerSession $customer, array $body, string $ip): array
+    {
+        return Database::retryingTransaction($this->pdo, function () use ($number, $customer, $body, $ip): array {
+            $row = $this->repo->findOwned($number, $customer->customerId, $customer->email, true);
+            if ($row === null) {
+                throw new ApiError(404, 'not_found', 'Rezervace nenalezena.');
+            }
+            $id = (int) $row['id'];
+            $oldItems = $this->repo->items([$id])[$id];
+            if (!in_array($row['status'], ['new', 'confirmed'], true)) {
+                throw new ApiError(409, 'not_editable', 'Vyzvednutou ani zrušenou rezervaci nejde upravit.');
+            }
+            $rules = $this->calendar->rules();
+            if (ReservationRepository::cancelState($row, $rules->selfCancelEnabled, $this->clock) !== 'allowed') {
+                throw new ApiError(409, 'edit_deadline_passed', 'Lhůta pro úpravy už uplynula. Zavolejte nám prosím.', [], [
+                    'reservation' => $this->publicView($row, $oldItems),
+                ]);
+            }
+
+            $fields = [];
+            $date = PickupCalendar::parseDate($row['pickup_date']);
+            if (array_key_exists('date', $body)) {
+                try {
+                    $date = PickupCalendar::parseDate($body['date']);
+                } catch (ApiError $e) {
+                    $fields += $e->fields;
+                }
+            }
+            $windowId = (int) $row['window_id'];
+            if (array_key_exists('windowId', $body)) {
+                if (!is_int($body['windowId']) || $body['windowId'] <= 0) {
+                    $fields['windowId'] = 'Vyberte čas vyzvednutí.';
+                } else {
+                    $windowId = $body['windowId'];
+                }
+            }
+            $items = array_map(static fn(array $i): array => ['productId' => $i['productId'], 'qty' => $i['qty']], $oldItems);
+            if (array_key_exists('items', $body)) {
+                try {
+                    $items = Cart::parse($body['items']);
+                } catch (ApiError $e) {
+                    $fields += $e->fields;
+                }
+            }
+            $note = $row['note'];
+            if (array_key_exists('note', $body)) {
+                $note = ReservationInput::note($body['note'], $fields);
+            }
+            if ($fields !== []) {
+                throw ApiError::validation($fields);
+            }
+            $dayChanged = $date->format('Y-m-d') !== $row['pickup_date'];
+            $moved = $dayChanged || $windowId !== (int) $row['window_id'];
+            if ($dayChanged) {
+                $this->calendar->assertBookable($date);
+            }
+
+            // Items already in the order stay editable even when hidden on the web since
+            // (e.g. a phone order); new ones must be on the web offer.
+            $oldIds = array_column($oldItems, 'productId');
+            $check = $this->guard->check($date, $items, $windowId, false, $id, true, $oldIds, [(int) $row['window_id']]);
+            $lines = array_map(function (array $line) use ($oldIds): array {
+                return in_array($line['productId'], $oldIds, true) || $this->onWeb($line['productId'])
+                    ? $line
+                    : ['qty' => 0, 'remaining' => 0, 'issue' => 'unavailable'] + $line;
+            }, $check->lines);
+            $check = new CartCheck($lines, $check->windowId, $check->window);
+            $this->assertFits($check, new ReservationInput($date, $windowId, $items, (string) $row['customer_name'], null, null, $note, !$moved), false);
+            \assert($check->window !== null);
+
+            $prices = [];
+            foreach ($oldItems as $old) {
+                $prices[$old['productId']] = $old['unitPriceCzk'];
+            }
+            $pieces = $check->pieces();
+            $total = 0;
+            foreach ($check->lines as $line) {
+                $total += ($prices[$line['productId']] ?? $line['unitPriceCzk']) * $line['qty'];
+            }
+            $cancelUntil = $this->calendar->cancelUntil($date, $check->window['start'], $pieces, $total);
+            if ($cancelUntil === null || $this->clock->now() >= $cancelUntil) {
+                throw new ApiError(409, 'edit_deadline_passed', 'Takto upravenou objednávku už nejde přijmout přes web, lhůta pro ni uplynula. Zavolejte nám prosím.', [], [
+                    'cancelUntil' => $cancelUntil?->setTimezone(PickupCalendar::tz())->format(DATE_ATOM),
+                ]);
+            }
+
+            $newKey = self::itemKey(array_map(static fn(array $l): array => ['productId' => $l['productId'], 'qty' => $l['qty']], $check->lines));
+            $orderChanged = $moved || self::itemKey($oldItems) !== $newKey;
+            if (!$orderChanged && $note === $row['note']) {
+                return ['row' => $row, 'items' => $oldItems, 'changed' => false];
+            }
+
+            $now = $this->clock->nowDb();
+            $before = ReservationRepository::adminView($row, $oldItems);
+            Database::run($this->pdo, 'DELETE FROM reservation_items WHERE reservation_id = ?', [$id]);
+            $this->insertItems($id, $check, $prices);
+            Database::run($this->pdo, 'UPDATE reservations SET pickup_date = ?, window_id = ?, window_start = ?, window_end = ?, total_czk = ?,
+                    item_count = ?, note = ?, cancel_until = ?, updated_at = ? WHERE id = ?', [
+                $date->format('Y-m-d'), $windowId, $check->window['start'], $check->window['end'], $total, $pieces, $note,
+                $cancelUntil->format(Clock::DB_FORMAT), $now, $id,
+            ]);
+            $this->repo->addHistory($id, (string) $row['status'], (string) $row['status'], 'edit', 'customer', null, null, $now);
+            $after = $this->repo->get($id);
+            $newItems = $this->repo->items([$id])[$id];
+            $this->audit->record(null, 'reservation.update_by_customer', 'reservation', $id, $before, ReservationRepository::adminView($after, $newItems), $ip);
+            if ($orderChanged) {
+                $kept = array_column($newItems, 'productId');
+                $removed = array_values(array_filter($oldItems, static fn(array $i): bool => !in_array($i['productId'], $kept, true)));
+                $this->emails->changed($after, $newItems, $removed, $rules->selfCancelEnabled);
+            }
+
+            return ['row' => $after, 'items' => $newItems, 'changed' => true];
+        });
+    }
+
+    /**
      * What the customer sees: confirmation (W-M16) and the guest order page.
      *
      * @param array<string, mixed> $row
@@ -262,6 +390,11 @@ final class ReservationService
         }
 
         return $total;
+    }
+
+    private function onWeb(int $productId): bool
+    {
+        return Database::run($this->pdo, 'SELECT 1 FROM products WHERE id = ? AND visible_on_web = 1 AND deleted_at IS NULL', [$productId])->fetch() !== false;
     }
 
     /** @param list<array<string, mixed>> $items */

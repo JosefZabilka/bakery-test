@@ -6,10 +6,12 @@ namespace Bakery;
 
 use Bakery\Auth\Permissions as P;
 use Bakery\Http\Action\AdminActions;
+use Bakery\Http\Action\CustomerActions;
 use Bakery\Http\Action\HealthAction;
 use Bakery\Http\Action\ShopActions;
 use Bakery\Http\Action\StaffAuthActions;
 use Bakery\Http\Middleware\CsrfMiddleware;
+use Bakery\Http\Middleware\CustomerAuthMiddleware;
 use Bakery\Http\Middleware\ErrorMiddleware;
 use Bakery\Http\Middleware\RequirePermission;
 use Bakery\Http\Middleware\SecurityHeadersMiddleware;
@@ -69,6 +71,37 @@ final class AppFactory
                 $g->get('/reservations/{number:[0-9]{1,10}}', static fn($rq, $rs, $a) => $shop()->reservation($rq, $rs, $a));
                 $g->post('/reservations/{number:[0-9]{1,10}}/cancel', static fn($rq, $rs, $a) => $shop()->cancel($rq, $rs, $a));
             });
+
+            // Customer accounts (phase 3). Profile routes need a customer session.
+            $customer = static fn(): CustomerActions => new CustomerActions($services);
+            $customerOnly = new class ($services) implements \Psr\Http\Server\MiddlewareInterface {
+                public function __construct(private readonly Services $services) {}
+
+                public function process(ServerRequestInterface $request, \Psr\Http\Server\RequestHandlerInterface $handler): ResponseInterface
+                {
+                    return (new CustomerAuthMiddleware($this->services->customerSessions()))->process($request, $handler);
+                }
+            };
+            $v1->group('/auth', function (RouteCollectorProxy $g) use ($customer, $customerOnly): void {
+                $g->post('/register', static fn($rq, $rs) => $customer()->register($rq, $rs));
+                $g->post('/login', static fn($rq, $rs) => $customer()->login($rq, $rs));
+                $g->post('/logout', static fn($rq, $rs) => $customer()->logout($rq, $rs))->add($customerOnly);
+                $g->post('/verify-email', static fn($rq, $rs) => $customer()->verifyEmail($rq, $rs));
+                $g->post('/resend-verification', static fn($rq, $rs) => $customer()->resendVerification($rq, $rs));
+                $g->post('/forgot-password', static fn($rq, $rs) => $customer()->forgotPassword($rq, $rs));
+                $g->post('/reset-password', static fn($rq, $rs) => $customer()->resetPassword($rq, $rs));
+            });
+            $v1->group('/me', function (RouteCollectorProxy $g) use ($customer): void {
+                $number = '{number:[0-9]{1,10}}';
+                $g->get('', static fn($rq, $rs) => $customer()->me($rq, $rs));
+                $g->patch('', static fn($rq, $rs) => $customer()->updateMe($rq, $rs));
+                $g->get('/reservations', static fn($rq, $rs) => $customer()->reservations($rq, $rs));
+                $g->get("/reservations/{$number}", static fn($rq, $rs, $a) => $customer()->reservation($rq, $rs, $a));
+                $g->patch("/reservations/{$number}", static fn($rq, $rs, $a) => $customer()->updateReservation($rq, $rs, $a));
+                $g->post("/reservations/{$number}/cancel", static fn($rq, $rs, $a) => $customer()->cancel($rq, $rs, $a));
+                $g->post("/reservations/{$number}/reorder", static fn($rq, $rs, $a) => $customer()->reorder($rq, $rs, $a));
+                $g->get('/favourites', static fn($rq, $rs) => $customer()->favourites($rq, $rs));
+            })->add($customerOnly);
 
             // Admin: every route needs a staff session (CSRF bound to it) and its permission.
             $admin = static fn(): AdminActions => new AdminActions($services);

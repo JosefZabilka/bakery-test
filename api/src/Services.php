@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Bakery;
 
+use Bakery\Account\AccountService;
+use Bakery\Account\CustomerAuthEmails;
+use Bakery\Account\CustomerAuthService;
+use Bakery\Account\CustomerSessionStore;
 use Bakery\Audit\AuditLog;
 use Bakery\Auth\LoginThrottle;
 use Bakery\Auth\SessionStore;
@@ -43,6 +47,7 @@ final class Services
     private ?\PDO $pdo;
     private ?Settings $settings = null;
     private ?SessionStore $sessions = null;
+    private ?CustomerSessionStore $customerSessions = null;
 
     public function __construct(
         public readonly Config $config,
@@ -94,6 +99,39 @@ final class Services
             $this->outbox(),
             $this->settings(),
             $this->config->get('ADMIN_URL', 'http://localhost:5181/admin'),
+        );
+    }
+
+    public function customerSessions(): CustomerSessionStore
+    {
+        return $this->customerSessions ??= new CustomerSessionStore($this->pdo(), $this->clock);
+    }
+
+    public function customerAuth(): CustomerAuthService
+    {
+        return new CustomerAuthService(
+            $this->pdo(),
+            $this->clock,
+            new LoginThrottle($this->pdo(), $this->clock, 'customer', LoginThrottle::CUSTOMER_LOCK_SECONDS),
+            $this->customerSessions(),
+            $this->customers(),
+            new CustomerAuthEmails($this->outbox(), $this->settings(), $this->config->get('WEB_URL', 'http://localhost:5180')),
+            $this->audit(),
+            new RateLimiter($this->pdo(), $this->clock),
+        );
+    }
+
+    public function account(): AccountService
+    {
+        return new AccountService(
+            $this->pdo(),
+            $this->clock,
+            $this->calendar(),
+            $this->reservationRepository(),
+            $this->reservations(),
+            $this->products(),
+            $this->shop(),
+            $this->audit(),
         );
     }
 
