@@ -92,6 +92,14 @@ final class ReservationService
             $id = (int) $this->pdo->lastInsertId();
             if ($delivery !== null && $request !== null && $slot !== null && $order !== null) {
                 $delivery->createRequest($id, $input->date, $request, $slot, $order, $now);
+                if ($accountCustomerId !== null) {
+                    // Profile «Adresa pro doručení» (W-M26): the first delivery fills an empty one.
+                    Database::run($this->pdo, 'INSERT INTO customer_addresses (account_id, street, city, postcode, note, is_default, created_at)
+                        SELECT a.id, ?, ?, ?, ?, 1, ? FROM customer_accounts a
+                        WHERE a.customer_id = ? AND NOT EXISTS (SELECT 1 FROM customer_addresses x WHERE x.account_id = a.id)', [
+                        $request->street, $request->city, $request->postcode, $request->note, $now, $accountCustomerId,
+                    ]);
+                }
             }
             Database::run($this->pdo, 'UPDATE reservations SET number = ? WHERE id = ?', [$id + ReservationRepository::NUMBER_OFFSET, $id]);
             $this->insertItems($id, $check, []);
@@ -401,19 +409,23 @@ final class ReservationService
     }
 
     /**
-     * «Doručení čeká na potvrzení» (W-M17) and the same in the profile; null for pickup.
+     * «Doručení čeká na potvrzení» (W-M17) and the same in the profile; null for pickup. A declined
+     * request («jen osobně») turned the order into pickup but stays visible: «Jen k vyzvednutí».
      *
      * @param array<string, mixed> $row
      * @return array<string, mixed>|null
      */
     private function deliveryView(array $row): ?array
     {
-        if ($row['fulfilment'] !== 'delivery' || $this->deliveries === null || $this->delivery === null) {
+        if ($this->deliveries === null || $this->delivery === null) {
             return null;
         }
         $request = $this->deliveries->forReservation((int) $row['id']);
+        if ($request === null || ($row['fulfilment'] !== 'delivery' && $request['status'] !== 'declined')) {
+            return null;
+        }
 
-        return $request === null ? null : DeliveryRepository::publicView($request, (int) $row['total_czk'], $this->delivery->rules()->replyHours);
+        return DeliveryRepository::publicView($request, (int) $row['total_czk'], $this->delivery->rules()->replyHours);
     }
 
     private function assertFits(CartCheck $check, ReservationInput $input, bool $web): void

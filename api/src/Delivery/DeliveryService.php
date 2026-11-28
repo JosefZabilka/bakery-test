@@ -96,7 +96,7 @@ final class DeliveryService
         }
         if ($zone['distanceKm'] > $rules->areaKm) {
             return ['inArea' => false, 'reason' => 'too_far', 'distanceKm' => $zone['distanceKm'], 'city' => $zone['city'],
-                'message' => 'Vozíme do ' . $rules->areaKm . ' km od prodejny. Objednávku si můžete vyzvednout v prodejně.'];
+                'message' => 'Vozíme do ' . $rules->areaKm . ' km od pekárny. Objednávku si můžete vyzvednout v prodejně.'];
         }
 
         return ['inArea' => true, 'reason' => null, 'distanceKm' => $zone['distanceKm'], 'city' => $zone['city'], 'message' => null];

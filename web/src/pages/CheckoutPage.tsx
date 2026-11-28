@@ -7,7 +7,10 @@ import { useCartCheck, useDayWindows, useDays, useSettings } from '../api/querie
 import type { Shop } from '../api/types';
 import { cart, cartItems, cartPieces, cartTotal, useCart } from '../cart/cart';
 import { useChangeDay } from '../cart/useChangeDay';
-import { contactDraft } from '../checkout/session';
+import { AddressSection, DeliveryRequestNote, DeliverySlots, DeliveryTotal, FulfilmentChoice, METER_ID, useChosenSlot, useDeliveryForm, useFulfilment, type DeliveryForm } from '../checkout/DeliveryStep';
+import { contactDraft, deliveryDraft } from '../checkout/session';
+import { DeliveryMeter } from '../delivery/DeliveryMeter';
+import { addressLine, deliveryCancelUntil, feeFor } from '../delivery/model';
 import { useSubmitReservation, type SubmitProblem } from '../checkout/useSubmit';
 import { errorSummaryTitle, validateContact, validateField, type Contact, type ContactErrors } from '../checkout/validate';
 import { CancelDeadline } from '../components/CancelDeadline';
@@ -31,12 +34,18 @@ type Step = 'pickup' | 'contact';
 
 /** Mobile: Převzetí (W-M09/W-M11) and Kontakt (WA-M16, W-M12–W-M15) as steps 2 and 3. Desktop: one page W-D04. */
 export function CheckoutPage({ step }: { step: Step }) {
-  usePageMeta(step === 'pickup' ? 'Vyzvednutí' : 'Kontakt', { noindex: true });
+  const f = useFulfilment();
+  usePageMeta(step === 'pickup' ? (f.state === 'hidden' ? 'Vyzvednutí' : 'Převzetí') : 'Kontakt', { noindex: true });
   const desktop = useMediaQuery(DESKTOP);
   const state = useCart();
   if (state.lines.length === 0) return <Navigate to="/kosik" replace />;
   if (desktop) return <DesktopCheckout />;
-  if (step === 'contact' && (state.windowId === null || state.editing)) return <Navigate to="/vyzvednuti" replace />;
+  if (step === 'contact') {
+    // A delivery cart waits for the rules before deciding (reload of /kontakt).
+    if (state.fulfilment === 'delivery' && f.loading) return null;
+    const ready = f.delivery ? Boolean(state.slotId) && deliveryDraft.get() !== null : state.windowId !== null;
+    if (!ready || state.editing) return <Navigate to="/vyzvednuti" replace />;
+  }
   return step === 'pickup' ? <PickupStep /> : <ContactStep />;
 }
 
@@ -57,12 +66,38 @@ function PickupCard({ shop }: { shop: Shop | null }) {
   );
 }
 
-/** Day tabs + pickup windows; changing the day re-checks the cart on the server. */
+/** Day tabs; changing the day re-checks the cart on the server (pickup and delivery alike). */
+function DaySection({ desktop, title, label }: { desktop: boolean; title: string; label: string }) {
+  const state = useCart();
+  const days = useDays();
+  const { changeDay, changes, error } = useChangeDay();
+  const tabs = useMemo(() => offerDays(days.data?.days ?? []).filter((d) => d.bookable), [days.data]);
+  const date = state.date;
+
+  // The cart's day may have passed the cutoff meanwhile: move to the first bookable day.
+  useEffect(() => {
+    if (days.data && tabs.length > 0 && !tabs.some((d) => d.date === date)) void changeDay(tabs[0]!.date);
+  }, [days.data, tabs, date, changeDay]);
+
+  const H = desktop ? 'h2' : 'h3';
+  return (
+    <section className={styles.section} aria-labelledby="den-h">
+      <H id="den-h" className={desktop ? styles.h3l : styles.h3}>
+        {title}
+      </H>
+      {tabs.length > 0 ? <DayTabs days={tabs} selected={date} onSelect={(d) => void changeDay(d)} label={label} /> : null}
+      {changes ? <CartChanges date={changes.date} lines={changes.lines} /> : null}
+      {error ? <Alert type="error" title={error} /> : null}
+    </section>
+  );
+}
+
+/** Day tabs + pickup windows. */
 function WhenSection({ desktop }: { desktop: boolean }) {
   const state = useCart();
   const days = useDays();
   const settings = useSettings();
-  const { changeDay, changes, error } = useChangeDay();
+  const { changeDay } = useChangeDay();
   const tabs = useMemo(() => offerDays(days.data?.days ?? []).filter((d) => d.bookable), [days.data]);
   const date = state.date;
   const windows = useDayWindows(date, state.editing?.number ?? null, cartItems(state));
@@ -75,22 +110,9 @@ function WhenSection({ desktop }: { desktop: boolean }) {
     if (!w || w.state === 'full') cart.setWindow(null);
   }, [windows.data, state.windowId]);
 
-  // The cart's day may have passed the cutoff meanwhile: move to the first bookable day.
-  useEffect(() => {
-    if (days.data && tabs.length > 0 && !tabs.some((d) => d.date === date)) void changeDay(tabs[0]!.date);
-  }, [days.data, tabs, date, changeDay]);
-
-  const H = desktop ? 'h2' : 'h3';
   return (
     <>
-      <section className={styles.section} aria-labelledby="den-h">
-        <H id="den-h" className={desktop ? styles.h3l : styles.h3}>
-          {desktop ? '2\u00a0\u00a0Kdy' : 'Den'}
-        </H>
-        {tabs.length > 0 ? <DayTabs days={tabs} selected={date} onSelect={(d) => void changeDay(d)} label="Den vyzvednutí" /> : null}
-        {changes ? <CartChanges date={changes.date} lines={changes.lines} /> : null}
-        {error ? <Alert type="error" title={error} /> : null}
-      </section>
+      <DaySection desktop={desktop} title={desktop ? '2\u00a0\u00a0Kdy' : 'Den'} label="Den vyzvednutí" />
       <section className={styles.section} aria-labelledby="cas-h">
         {!desktop ? (
           <h3 id="cas-h" className={styles.h3}>
@@ -150,12 +172,39 @@ function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Delivery chosen (W-M10): «Kam vezeme», day + slots, the request note (and the total on mobile). */
+function DeliveryBlocks({ form, desktop }: { form: DeliveryForm; desktop: boolean }) {
+  const f = useFulfilment();
+  if (!f.rules) return null;
+  return (
+    <>
+      <AddressSection form={form} desktop={desktop} />
+      <DaySection desktop={desktop} title={desktop ? '3\u00a0\u00a0Kdy to má být u vás' : 'Den'} label="Den doručení" />
+      <DeliverySlots form={form} desktop={desktop} rules={f.rules} />
+      <div className={desktop ? undefined : styles.block}>
+        <DeliveryRequestNote rules={f.rules} />
+      </div>
+      {desktop ? null : <DeliveryTotal rules={f.rules} />}
+    </>
+  );
+}
+
 function PickupStep() {
   const navigate = useNavigate();
   const state = useCart();
   const shop = useShop();
+  const f = useFulfilment();
+  const form = useDeliveryForm();
+  const [checking, setChecking] = useState(false);
   const message = (useLocation().state as { message?: string } | null)?.message;
   if (state.editing) return <EditPickupStep />;
+  const next = async () => {
+    if (!f.delivery) return navigate('/kontakt');
+    setChecking(true);
+    const ok = await form.validate();
+    setChecking(false);
+    if (ok) void navigate('/kontakt');
+  };
   return (
     <div className={styles.narrow}>
       <StepHeader step={2} backTo="/kosik" />
@@ -168,11 +217,12 @@ function PickupStep() {
         <h2 id="zpusob-h" className={styles.h3}>
           Jak si pečivo převezmete?
         </h2>
-        <PickupCard shop={shop} />
+        <FulfilmentChoice shop={shop} desktop={false} fallback={<PickupCard shop={shop} />} />
+        <DeliveryMeter subtotal={f.subtotal} id={METER_ID} />
       </section>
-      <WhenSection desktop={false} />
+      {f.delivery ? <DeliveryBlocks form={form} desktop={false} /> : <WhenSection desktop={false} />}
       <div className={styles.actions}>
-        <Button fullWidth disabled={state.windowId === null} onClick={() => navigate('/kontakt')}>
+        <Button fullWidth disabled={!f.delivery && state.windowId === null} loading={checking} onClick={() => void next()}>
           Pokračovat na kontakt
         </Button>
       </div>
@@ -280,7 +330,8 @@ function ErrorSummary({ count, summaryRef }: { count: number; summaryRef: React.
   );
 }
 
-function useSubmitFlow() {
+/** `asDelivery` + `validateDelivery`: the desktop page checks «Kam vezeme» and the slot on submit too. */
+function useSubmitFlow(opts: { asDelivery?: boolean; validateDelivery?: () => Promise<boolean> } = {}) {
   const sub = useSubmitReservation();
   const form = useContactForm(sub.serverErrors);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -288,11 +339,15 @@ function useSubmitFlow() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (sub.sending) return;
-    if (!cart.get().editing && !form.check()) {
-      requestAnimationFrame(() => summaryRef.current?.focus());
-      return;
-    }
-    void sub.submit(form.contact);
+    const contactOk = Boolean(cart.get().editing) || form.check();
+    void (async () => {
+      const deliveryOk = opts.asDelivery && opts.validateDelivery ? await opts.validateDelivery() : true;
+      if (!contactOk) {
+        requestAnimationFrame(() => summaryRef.current?.focus());
+        return;
+      }
+      if (deliveryOk) void sub.submit(form.contact, Boolean(opts.asDelivery));
+    })();
   };
   useEffect(() => {
     if (sub.problem) problemRef.current?.focus();
@@ -300,27 +355,45 @@ function useSubmitFlow() {
   return { sub, form, summaryRef, problemRef, onSubmit };
 }
 
-function submitLabel(problem: SubmitProblem | null, editing = false): { label: string; icon?: 'refresh' } {
+function submitLabel(problem: SubmitProblem | null, editing = false, delivery = false): { label: string; icon?: 'refresh' } {
   if (editing) return problem?.kind === 'network' ? { label: 'Zkusit uložit znovu', icon: 'refresh' } : { label: 'Uložit změny' };
   if (problem?.kind === 'network') return { label: 'Zkusit odeslat znovu', icon: 'refresh' };
   if (problem?.kind === 'stock') return { label: 'Odeslat s upraveným košíkem' };
-  return { label: 'Odeslat rezervaci' };
+  return { label: delivery ? 'Odeslat žádost o doručení' : 'Odeslat rezervaci' };
+}
+
+/** Rows «Doručení / Kam / Doprava» of a delivery summary (03 §5 proposal). */
+function useDeliverySummary() {
+  const state = useCart();
+  const f = useFulfilment();
+  const slot = useChosenSlot();
+  const draft = deliveryDraft.get();
+  const fee = f.rules ? feeFor(f.rules, f.subtotal) : 0;
+  return {
+    when: state.date ? `${formatDay(state.date)}${slot ? `, ${formatWindow(slot.start, slot.end)}` : ''}` : '–',
+    where: draft && draft.street.trim() ? addressLine({ street: draft.street.trim(), city: draft.city.trim(), postcode: draft.postcode }) : '–',
+    fee,
+    feeText: fee === 0 ? 'zdarma' : formatCzk(fee),
+    total: f.subtotal + fee,
+  };
 }
 
 function ContactStep() {
   const state = useCart();
   const shop = useShop();
-  const windows = useDayWindows(state.date, state.editing?.number ?? null, cartItems(state));
+  const f = useFulfilment();
+  const windows = useDayWindows(f.delivery ? null : state.date, state.editing?.number ?? null, cartItems(state));
   const navigate = useNavigate();
-  const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow();
+  const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow({ asDelivery: f.delivery });
   const w = windows.data?.windows.find((x) => x.id === state.windowId);
+  const ds = useDeliverySummary();
 
-  // Window filled up meanwhile → back to step 2 with the message there.
+  // Window / slot filled up meanwhile, or delivery not possible any more → back to step 2 with the message there.
   useEffect(() => {
-    if (sub.problem?.kind === 'window_full') navigate('/vyzvednuti', { state: { message: sub.problem.message } });
+    if (sub.problem?.kind === 'window_full' || sub.problem?.kind === 'delivery') navigate('/vyzvednuti', { state: { message: sub.problem.message } });
   }, [sub.problem, navigate]);
 
-  const label = submitLabel(sub.problem);
+  const label = submitLabel(sub.problem, false, f.delivery);
   return (
     <form className={styles.narrow} onSubmit={onSubmit} noValidate aria-busy={sub.sending || undefined}>
       <StepHeader step={3} backTo="/vyzvednuti" />
@@ -336,22 +409,43 @@ function ContactStep() {
         <ContactFields form={form} disabled={sub.sending} />
       </div>
       <div className={styles.summaryWrap}>
-        <dl className={styles.summary}>
-          <div>
-            <dt>Vyzvednutí</dt>
-            <dd>{state.date ? `${formatDay(state.date)}${w ? `, ${formatWindow(w.start, w.end)}` : ''}` : ''}</dd>
-          </div>
-          <div>
-            <dt>Kde</dt>
-            <dd>{shop?.address}</dd>
-          </div>
-          <div>
-            <dt>Celkem</dt>
-            <dd>{`${formatPieces(cartPieces(state))} · ${formatCzk(cartTotal(state))}`}</dd>
-          </div>
-        </dl>
+        {f.delivery ? (
+          <dl className={styles.summary}>
+            <div>
+              <dt>Doručení</dt>
+              <dd>{ds.when}</dd>
+            </div>
+            <div>
+              <dt>Kam</dt>
+              <dd>{ds.where}</dd>
+            </div>
+            <div>
+              <dt>Doprava</dt>
+              <dd>{ds.feeText}</dd>
+            </div>
+            <div>
+              <dt>Celkem</dt>
+              <dd>{`${formatPieces(cartPieces(state))} · ${formatCzk(ds.total)}`}</dd>
+            </div>
+          </dl>
+        ) : (
+          <dl className={styles.summary}>
+            <div>
+              <dt>Vyzvednutí</dt>
+              <dd>{state.date ? `${formatDay(state.date)}${w ? `, ${formatWindow(w.start, w.end)}` : ''}` : ''}</dd>
+            </div>
+            <div>
+              <dt>Kde</dt>
+              <dd>{shop?.address}</dd>
+            </div>
+            <div>
+              <dt>Celkem</dt>
+              <dd>{`${formatPieces(cartPieces(state))} · ${formatCzk(cartTotal(state))}`}</dd>
+            </div>
+          </dl>
+        )}
         <p className={styles.small}>
-          Odesláním souhlasíte s <Link to="/obchodni-podminky">obchodními podmínkami</Link>. Platíte až při vyzvednutí.
+          Odesláním souhlasíte s <Link to="/obchodni-podminky">obchodními podmínkami</Link>. {f.state === 'hidden' ? 'Platíte až při vyzvednutí.' : 'Platíte až při převzetí.'}
         </p>
       </div>
       <div className={styles.actions}>
@@ -366,12 +460,17 @@ function ContactStep() {
 function DesktopCheckout() {
   const state = useCart();
   const shop = useShop();
-  const windows = useDayWindows(state.date, state.editing?.number ?? null, cartItems(state));
+  const f = useFulfilment();
+  const dform = useDeliveryForm();
+  const windows = useDayWindows(f.delivery ? null : state.date, state.editing?.number ?? null, cartItems(state));
   const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
-  const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow();
+  const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow({ asDelivery: f.delivery, validateDelivery: dform.validate });
   const w = windows.data?.windows.find((x) => x.id === state.windowId);
-  const cancelUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : null;
-  const label = submitLabel(sub.problem, Boolean(state.editing));
+  const pickupUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : null;
+  const cancelUntil = f.delivery && f.rules && state.date && pickupUntil !== null ? deliveryCancelUntil(f.rules, state.date, pickupUntil) : pickupUntil;
+  const label = submitLabel(sub.problem, Boolean(state.editing), f.delivery);
+  const ds = useDeliverySummary();
+  const pay = f.state === 'hidden' ? 'Platíte až při vyzvednutí, hotově nebo kartou.' : 'Platíte až při převzetí, hotově nebo kartou.';
   return (
     <form className={styles.desktop} onSubmit={onSubmit} noValidate aria-busy={sub.sending || undefined}>
       <div className={styles.formCol}>
@@ -390,14 +489,20 @@ function DesktopCheckout() {
           <h2 id="zpusob-d" className={styles.h3l}>
             {'1\u00a0\u00a0Jak si pečivo převezmete?'}
           </h2>
-          <div className={styles.optionRow}>
-            <PickupCard shop={shop} />
-          </div>
+          <FulfilmentChoice
+            shop={shop}
+            desktop
+            fallback={
+              <div className={styles.optionRow}>
+                <PickupCard shop={shop} />
+              </div>
+            }
+          />
         </section>
-        <WhenSection desktop />
+        {f.delivery ? <DeliveryBlocks form={dform} desktop /> : <WhenSection desktop />}
         <section className={styles.section} aria-labelledby="kontakt-d">
           <h2 id="kontakt-d" className={styles.h3l}>
-            {state.editing ? '3\u00a0\u00a0Poznámka' : '3\u00a0\u00a0Komu pečivo připravíme?'}
+            {state.editing ? '3\u00a0\u00a0Poznámka' : f.delivery ? '4\u00a0\u00a0Komu pečivo přivezeme?' : '3\u00a0\u00a0Komu pečivo připravíme?'}
           </h2>
           {state.editing ? (
             <EditNote disabled={sub.sending} />
@@ -423,26 +528,48 @@ function DesktopCheckout() {
           <Link to="/kosik" className={styles.editLink}>
             Upravit košík
           </Link>
-          <div className={styles.kv}>
-            <span>Vyzvednutí</span>
-            <strong>{state.date ? `${formatDay(state.date)}${w ? `, ${formatWindow(w.start, w.end)}` : ''}` : '–'}</strong>
-          </div>
-          <div className={styles.kv}>
-            <span>Kde</span>
-            <strong>{shop?.address}</strong>
-          </div>
+          {state.editing ? null : <DeliveryMeter subtotal={f.subtotal} id={METER_ID} />}
+          {f.delivery ? (
+            <>
+              <div className={styles.kv}>
+                <span>Doručení</span>
+                <strong>{ds.when}</strong>
+              </div>
+              <div className={styles.kv}>
+                <span>Kam</span>
+                <strong>{ds.where}</strong>
+              </div>
+              <div className={styles.kv}>
+                <span>Doprava</span>
+                <strong>{ds.feeText}</strong>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={styles.kv}>
+                <span>Vyzvednutí</span>
+                <strong>{state.date ? `${formatDay(state.date)}${w ? `, ${formatWindow(w.start, w.end)}` : ''}` : '–'}</strong>
+              </div>
+              <div className={styles.kv}>
+                <span>Kde</span>
+                <strong>{shop?.address}</strong>
+              </div>
+            </>
+          )}
           <div className={styles.totalRow + ' ' + styles.totalTop}>
             <span className={styles.strong}>Celkem · {formatPieces(cartPieces(state))}</span>
-            <span className={styles.price}>{formatCzk(cartTotal(state))}</span>
+            <span className={styles.price}>{formatCzk(f.delivery ? ds.total : cartTotal(state))}</span>
           </div>
-          <Button type="submit" fullWidth loading={sub.sending} disabled={state.windowId === null} icon={label.icon}>
+          <Button type="submit" fullWidth loading={sub.sending} disabled={!f.delivery && state.windowId === null} icon={label.icon}>
             {sub.sending ? (state.editing ? 'Ukládáme…' : 'Odesíláme…') : label.label}
           </Button>
-          {state.windowId === null ? <p className={styles.small}>Vyberte čas vyzvednutí.</p> : null}
+          {!f.delivery && state.windowId === null ? <p className={styles.small}>Vyberte čas vyzvednutí.</p> : null}
           <p className={styles.small}>
-            Odesláním souhlasíte s <Link to="/obchodni-podminky">obchodními podmínkami</Link>. Platíte až při vyzvednutí, hotově nebo kartou.
+            Odesláním souhlasíte s <Link to="/obchodni-podminky">obchodními podmínkami</Link>. {pay}
           </p>
-          {shop && check.data ? <CancelDeadline cancelUntil={cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} /> : null}
+          {shop && check.data ? (
+            <CancelDeadline cancelUntil={cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} prefix={f.delivery ? 'Doručení zrušíte sami do' : undefined} />
+          ) : null}
         </div>
       </aside>
     </form>

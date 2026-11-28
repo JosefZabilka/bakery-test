@@ -33,6 +33,20 @@ export const contactDraft = {
   clearNote: () => write(CONTACT, { ...contactDraft.get(), note: '' }),
 };
 
+const DELIVERY = 'bakery_delivery_v1';
+
+export type DeliveryDraft = { street: string; city: string; postcode: string; note: string };
+export const EMPTY_DELIVERY: DeliveryDraft = { street: '', city: '', postcode: '', note: '' };
+
+/** «Kam vezeme» draft (personal, so per tab like the contact draft). */
+export const deliveryDraft = {
+  get: (): DeliveryDraft | null => {
+    const d = read<Partial<DeliveryDraft>>(DELIVERY);
+    return d ? { ...EMPTY_DELIVERY, ...d } : null;
+  },
+  set: (d: DeliveryDraft) => write(DELIVERY, d),
+};
+
 export type LastOrder = { reservation: Reservation; email: string; cartCleared?: boolean };
 
 export const lastOrder = {

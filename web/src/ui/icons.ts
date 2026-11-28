@@ -14,6 +14,7 @@ import visibility from '@material-symbols/svg-400/outlined/visibility.svg?raw';
 import visibilityOff from '@material-symbols/svg-400/outlined/visibility_off.svg?raw';
 import warning from '@material-symbols/svg-400/outlined/warning.svg?raw';
 
+import localshipping from '@material-symbols/svg-400/outlined/local_shipping.svg?raw';
 import schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw';
 import calendaraddon from '@material-symbols/svg-400/outlined/calendar_add_on.svg?raw';
 import checkcircle from '@material-symbols/svg-400/outlined/check_circle.svg?raw';
@@ -82,6 +83,7 @@ export const icons = {
   favorite: pathOf(favorite),
   receipt_long: pathOf(receiptlong),
   home_pin: pathOf(homepin),
+  local_shipping: pathOf(localshipping),
 } as const;
 
 export type IconName = keyof typeof icons;
