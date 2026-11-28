@@ -120,6 +120,7 @@ function ReservationForm({ original }: { original: ReservationDetail | null }) {
       const found = (await lookupCustomers(by))[0] ?? null;
       setKnown(found);
       if (found) {
+        setFields((f) => ({ ...f, 'customer.name': undefined, 'customer.phone': undefined, 'customer.email': undefined }));
         setCustomer((c) => ({
           phone: c.phone || (found.phone ? fmtPhone(found.phone) : ''),
           email: c.email || found.email || '',
@@ -192,6 +193,8 @@ function ReservationForm({ original }: { original: ReservationDetail | null }) {
   };
 
   const fieldErrors = Object.values(fields).filter(Boolean);
+  // The validation summary goes away once every highlighted field is fixed.
+  const shownError = formError && formError.title === 'Rezervaci nejde uložit' && fieldErrors.length === 0 ? null : formError;
   const categories = groupByCategory(list);
 
   return (
@@ -208,9 +211,9 @@ function ReservationForm({ original }: { original: ReservationDetail | null }) {
       />
 
       <div ref={summaryRef} tabIndex={-1} className={styles.summaryAnchor}>
-        {formError ? (
-          <Alert tone={formError.tone} title={formError.title}>
-            {formError.message}
+        {shownError ? (
+          <Alert tone={shownError.tone} title={shownError.title}>
+            {shownError.message}
             {fieldErrors.length > 1 ? (
               <ul className={styles.errorList}>
                 {fieldErrors.map((m) => (
@@ -235,7 +238,10 @@ function ReservationForm({ original }: { original: ReservationDetail | null }) {
                 placeholder="601 234 567"
                 value={customer.phone}
                 error={fields['customer.phone']}
-                onChange={(e) => setCustomer((c) => ({ ...c, phone: e.target.value }))}
+                onChange={(e) => {
+                  setCustomer((c) => ({ ...c, phone: e.target.value }));
+                  setFields((f) => ({ ...f, 'customer.phone': undefined }));
+                }}
                 onBlur={() => {
                   if (PHONE_RE.test(customer.phone.trim())) void lookup({ phone: customer.phone.trim() });
                 }}
@@ -248,17 +254,23 @@ function ReservationForm({ original }: { original: ReservationDetail | null }) {
                 helper="Pošleme na něj potvrzení."
                 value={customer.email}
                 error={fields['customer.email']}
-                onChange={(e) => setCustomer((c) => ({ ...c, email: e.target.value }))}
+                onChange={(e) => {
+                  setCustomer((c) => ({ ...c, email: e.target.value }));
+                  setFields((f) => ({ ...f, 'customer.email': undefined, 'customer.phone': undefined }));
+                }}
                 onBlur={() => {
                   if (!known && EMAIL_RE.test(customer.email.trim())) void lookup({ email: customer.email.trim() });
                 }}
               />
-              <Input label="Jméno a příjmení" autoComplete="off" value={customer.name} error={fields['customer.name']} onChange={(e) => setCustomer((c) => ({ ...c, name: e.target.value }))} />
+              <Input label="Jméno a příjmení" autoComplete="off" value={customer.name} error={fields['customer.name']} onChange={(e) => {
+                  setCustomer((c) => ({ ...c, name: e.target.value }));
+                  setFields((f) => ({ ...f, 'customer.name': undefined }));
+                }} />
             </div>
             {known ? (
               <p className={styles.known} role="status">
                 <Icon name="check" size={16} /> Známý zákazník: {known.name} · {known.reservations} rezervací
-                {known.lastPickupDate ? `, naposledy ${shortDate(known.lastPickupDate)}` : ''}. Údaje jsme doplnili.
+                {known.lastPickupDate ? `, naposledy ${shortDate(known.lastPickupDate)}` : ''} – údaje jsme doplnili.
               </p>
             ) : null}
           </Card>

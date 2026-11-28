@@ -12,15 +12,15 @@ async function fillLogin(email: string, password: string) {
 }
 
 describe('admin login (A01, U08)', () => {
-  it('signs in with the CSRF header and lands on the home page', async () => {
+  it('signs in with the CSRF header and lands on Rezervace', async () => {
     const calls = mockApi({ 'POST /admin/auth/login': { status: 200, body: { user: owner, csrfToken: 'n' } } });
     const router = renderApp('/prihlaseni');
     expect(screen.getByRole('checkbox', { name: 'Zůstat přihlášen 30 dní' })).toBeChecked();
 
     await fillLogin('majitel@pekarnaulipy.cz', 'Pekarna-dev-2026');
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-    expect(await screen.findByRole('heading', { name: 'Dobrý den, Jana Lipová' })).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/rezervace'));
+    expect(await screen.findByRole('heading', { name: 'Rezervace', level: 1 })).toBeInTheDocument();
     const login = calls.find((c) => c.method === 'POST');
     expect(login?.headers['X-CSRF-Token']).toBe('test-csrf');
     expect(login?.body).toEqual({ email: 'majitel@pekarnaulipy.cz', password: 'Pekarna-dev-2026', remember: true });
