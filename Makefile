@@ -53,7 +53,7 @@ admin: ## Admin (Vite) on http://localhost:$(ADMIN_PORT)/admin/
 workshop: ## Workshop app for the bakers' tablet/phone (Vite) on http://localhost:$(WORKSHOP_PORT)/dilna/
 	npm run dev -w workshop -- --port $(WORKSHOP_PORT) --strictPort --host
 
-package: ## Build dist/ for FTP upload to shared hosting (docs/install-ftp.md); PRERENDER_API=<url> prerenders the website
+package: ## Build dist/ for FTP upload (docs/install-ftp.md), runs npm ci itself if needed; PRERENDER_API=<url> prerenders the website
 	COMPOSER_BIN="$(COMPOSER_BIN)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" ./scripts/package.sh
 
 migrate: ## Run DB migrations

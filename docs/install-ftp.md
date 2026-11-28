@@ -16,7 +16,10 @@ Všechno běží na jedné doméně (nebo subdoméně) v jejím kořeni.
 ## Postup
 
 1. **Sestavte balíček** (na vývojovém počítači, jednou za verzi):
-   `make install` a pak `make package`. Vznikne složka `dist/`:
+   stačí `make package` (potřebuje Node 22 a Composer). Závislosti si nainstaluje sám:
+   `npm ci`, pokud chybí `node_modules` nebo je starší než `package-lock.json`, a PHP knihovny
+   (`composer install --no-dev`) přímo do balíčku; `make install` předem není potřeba.
+   Vznikne složka `dist/`:
    `dist/www/` se nahrává na hosting, `dist/NAVOD-INSTALACE.md` je tento návod,
    `dist/BUILD.txt` říká, z jaké verze balíček je. Balíček neobsahuje žádná hesla ani `.env`.
 2. **Založte databázi** v administraci hostingu: MySQL 8, kódování `utf8mb4`

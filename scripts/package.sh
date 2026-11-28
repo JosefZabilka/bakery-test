@@ -18,8 +18,16 @@ PRERENDER_API="${PRERENDER_API:-}"
 [ -n "${SITE_URL:-}" ] || unset SITE_URL
 cd "$ROOT"
 
-if [ ! -d node_modules ]; then
-  echo "node_modules missing: run make install first." >&2
+# Node dependencies: installed here, so `make package` works on a fresh clone. npm ci runs when
+# node_modules is missing or older than package-lock.json (npm writes node_modules/.package-lock.json
+# on every install). PHP dependencies are installed into the package itself further down.
+if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+  echo "› npm ci (node_modules missing or older than package-lock.json)"
+  npm ci --no-audit --no-fund
+fi
+# Composer is needed for the API part; fail now rather than after the frontend builds.
+if ! $COMPOSER_BIN --version >/dev/null 2>&1; then
+  echo "Composer not found ($COMPOSER_BIN): install Composer or set COMPOSER_BIN, e.g. make package COMPOSER_BIN=\"php composer.phar\"." >&2
   exit 1
 fi
 case "$DIST" in
