@@ -22,7 +22,7 @@ t985/settings-spec.md. Admin screens come with #1057, hardcoding removal with #1
 | Group (route) | Permission | Keys |
 |---|---|---|
 | `bakery` (Pekárna) | `web.manage` (owner) | shop_name*, shop_name_genitive, shop_name_locative, about_short (≤200), address_street, address_city, address_zip (→ "616 00"), phone (CZ → "+420 601 234 567"), contact_email, legal_operator, legal_ico (8 digits + checksum), legal_dic (CZ + 8–10 digits), legal_address, payment_note (≤120), cancel_terms_text (≤1000) |
-| `appearance` (Vzhled) | `web.manage` | brand_accent (#RRGGBB, white text contrast ≥ 4.5 : 1), logo + storefront_photo (media, read-only here: upload endpoints come with #1057), storefront_alt |
+| `appearance` (Vzhled) | `web.manage` | brand_accent (#RRGGBB, white text contrast ≥ 4.5 : 1), logo + storefront_photo (media, set only by the upload endpoints below), storefront_alt |
 | `email` (Odesílání) | `settings.manage` (owner, vedoucí) | smtp_host, smtp_port (1–65535), smtp_encryption (ssl/starttls/none), smtp_user, smtp_password (secret), mail_from_name, mail_from_email (required once smtp_host is set) |
 | `web` (Propojení s webem) | `web.manage` | web_mode (shipped/same_domain/other_domain), web_url (https, path allowed, required unless shipped), admin_url, order_page_mode (customer_site/hosted), allowed_origins (list of `https://host[:port]`, max 20, no duplicates; `http` only for localhost/127.0.0.1/*.test) |
 
@@ -30,7 +30,7 @@ t985/settings-spec.md. Admin screens come with #1057, hardcoding removal with #1
 All under `/api/v1`, staff session + CSRF like every admin route.
 - `GET /admin/settings` (settings.manage) → `{groups: {<group>: {values, savedAt}}}`, only the groups the user may see.
 - `GET /admin/settings/{group}` → `{values: {key: value}, savedAt}`. Secret: `{set, readable}` (`readable` false =
-  stored with another APP_KEY). Media: `{path, url}` or null. Ints as numbers, origins as an array.
+  stored with another APP_KEY). Media: `{path, url, bytes, uploadedAt}` or null (bytes/uploadedAt null when the file is missing). Ints as numbers, origins as an array.
 - `PUT /admin/settings/{group}` `{values: {key: value}}` → same shape. Partial: keys not sent stay. Errors: 422
   `validation_failed` with `fields` (Czech messages; unknown key / other group's key = "Neznámé nastavení.").
   Nothing is saved when any field fails. Secret `""` = unchanged, `null` = removed. Audited as `settings.save`
@@ -38,6 +38,14 @@ All under `/api/v1`, staff session + CSRF like every admin route.
 - `POST /admin/settings/email/test` `{to?}` (settings.manage) → `{sent, to, mode}`; sends now through the current
   server (not the outbox). 409 `sending_not_set_up` without a server; 502 `smtp_failed` with `error.detail` = raw
   SMTP error for the code box.
+- `POST /admin/settings/appearance/{logo|storefront_photo}` (web.manage), multipart `file` → same shape as
+  `GET /admin/settings/appearance`. Logo: SVG or PNG, ≤ 2 MB; PNG ≥ 512 px wide, re-encoded with GD (metadata
+  dropped), scaled to ≤ 1024 px; SVG is refused (422 `fields.logo`) when it has a DOCTYPE/entities, scripts,
+  `on*` handlers, foreignObject/iframe/embed/object/animate/set, or `href`/`url()` pointing outside the file
+  (only `#id` and `data:image/…;base64` allowed). Stored under `media/brand/`. Storefront photo: the product
+  photo pipeline (JPG/PNG ≥ 1200 × 900, 4:3, AVIF/WebP/JPEG at 600/1200 px); the key holds the 1200 px JPEG.
+  The replaced files are deleted; audited as `settings.save`; `settings_version` +1.
+- `DELETE /admin/settings/appearance/{logo|storefront_photo}` → removes the file and empties the key.
 - `GET /admin/site-keys` (web.manage) → `{keys: [{id, name, kind, masked, createdAt, createdBy, lastUsedAt, lastOrigin, active, revokedAt}]}`.
 - `POST /admin/site-keys` `{name, kind: live|test}` → 201 `{key, secret}`; `secret` (`pk_live_<32 hex>`) is shown
   only here, the DB keeps its sha256. Max 10 active keys (409 `too_many_keys`).
@@ -73,7 +81,7 @@ group (password decrypted per send, read fresh so the mail worker sees admin cha
 `EmailTemplates::sendingMode()` uses the same host.
 
 ## Not in this step
-- Logo/storefront upload (SVG sanitising, PNG 2×, favicons) and the Nastavení screens: #1057.
+- A PNG rendering of SVG logos for e-mails and the generated favicons (needs a rasteriser; GD can't read SVG).
 - Using the new keys in web/, e-mails, ICS, legal pages (`about_short`, `contact_email`, `cancel_terms_text`,
   `brand_accent`, `order_page_mode`…), the U Lípy fallbacks in `Settings::shop()/shopNameForms()`: #1058.
 - Test keys (`kind: test`) are stored and shown but don't yet mark reservations as demo / skip e-mails.

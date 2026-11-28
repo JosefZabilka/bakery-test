@@ -39,6 +39,7 @@ final class SettingsService
         private readonly SecretBox $secrets,
         private readonly AuditLog $audit,
         private readonly Media $media,
+        private readonly ?BrandMedia $brandMedia = null,
     ) {}
 
     /** @return array{groups: array<string, array<string, mixed>>} */
@@ -140,6 +141,45 @@ final class SettingsService
     }
 
     /**
+     * «Vzhled» files (NS06/NS07): stores an uploaded logo or storefront photo, or removes it
+     * ($file null). The replaced files are deleted after the change is saved.
+     *
+     * @param 'logo'|'storefront_photo' $key
+     *
+     * @return array{values: array<string, mixed>, savedAt: string|null}
+     */
+    public function saveMedia(string $key, ?string $file, int $size, StaffSession $me, string $ip): array
+    {
+        if ($this->brandMedia === null) {
+            throw new \LogicException('BrandMedia not configured');
+        }
+        $old = $this->current($key);
+        $path = $file === null ? '' : ($key === 'logo' ? $this->brandMedia->logo($file, $size) : $this->brandMedia->storefront($file, $size));
+        try {
+            Database::transaction($this->pdo, function () use ($key, $old, $path, $me, $ip): void {
+                if ($old === $path) {
+                    return;
+                }
+                $now = $this->clock->nowDb();
+                $this->settings->set($key, $path, $now);
+                $this->settings->set(self::VERSION_KEY, (string) ($this->settings->int(self::VERSION_KEY, 0) + 1), $now);
+                $this->audit->record($me->userId, 'settings.save', 'settings', 'appearance', [$key => $old === '' ? null : $old], [$key => $path === '' ? null : $path], $ip);
+            });
+        } catch (\Throwable $e) {
+            if ($path !== '') {
+                $this->brandMedia->remove($path);
+            }
+            throw $e;
+        }
+        $this->settings->forget();
+        if ($old !== '' && $old !== $path) {
+            $this->brandMedia->remove($old);
+        }
+
+        return $this->group('appearance');
+    }
+
+    /**
      * Public brand block of GET /public/settings (only `public` registry keys).
      *
      * @return array<string, mixed>
@@ -201,9 +241,28 @@ final class SettingsService
             'secret' => ['set' => $raw !== '', 'readable' => $raw === '' || $this->secrets->decrypt($raw) !== null],
             'origins' => self::list($raw),
             'int' => (int) $raw,
-            'media' => $raw === '' ? null : ['path' => $raw, 'url' => $this->media->url($raw)],
+            'media' => $raw === '' ? null : $this->mediaValue($raw),
             default => $raw,
         };
+    }
+
+    /**
+     * Media key for the admin: the file row of «Vzhled» shows its type, size and upload date.
+     *
+     * @return array{path: string, url: string, bytes: int|null, uploadedAt: string|null}
+     */
+    private function mediaValue(string $path): array
+    {
+        $file = $this->media->dir . '/' . $path;
+        $exists = !str_contains($path, '..') && is_file($file);
+        $mtime = $exists ? filemtime($file) : false;
+
+        return [
+            'path' => $path,
+            'url' => $this->media->url($path),
+            'bytes' => $exists ? (int) filesize($file) : null,
+            'uploadedAt' => $mtime === false ? null : (new \DateTimeImmutable('@' . $mtime))->setTimezone(new \DateTimeZone('Europe/Prague'))->format(DATE_ATOM),
+        ];
     }
 
     /** Stored value, else the phase 0 key's, else the registry default. */

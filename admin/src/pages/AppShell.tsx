@@ -25,6 +25,10 @@ export function crumbs(pathname: string): string[] {
   }
   if (area === 'zakaznici' && sub) return ['Provoz', 'Zákazníci', 'Zákazník'];
   if (area === 'kategorie-webu') return ['Nastavení', 'Kategorie na webu'];
+  if (area === 'nastaveni') {
+    const page = NAV.find((n) => n.to === `/nastaveni/${sub ?? ''}`);
+    return page ? ['Nastavení', page.label] : ['Nastavení'];
+  }
   if (area === 'vyroba' && sub === 'dilna') return ['Provoz', 'Výroba', 'Režim pro dílnu'];
   const entry = NAV.find((n) => n.to === `/${area ?? ''}`);
   if (entry) return [entry.section === 'PROVOZ' ? 'Provoz' : 'Nastavení', entry.label];

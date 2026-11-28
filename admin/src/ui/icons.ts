@@ -54,6 +54,9 @@ import call_split from '@material-symbols/svg-400/outlined/call_split.svg?raw';
 import backspace from '@material-symbols/svg-400/outlined/backspace.svg?raw';
 import local_shipping from '@material-symbols/svg-400/outlined/local_shipping.svg?raw';
 import shopping_cart from '@material-symbols/svg-400/outlined/shopping_cart.svg?raw';
+import palette from '@material-symbols/svg-400/outlined/palette.svg?raw';
+import upload from '@material-symbols/svg-400/outlined/upload.svg?raw';
+import language from '@material-symbols/svg-400/outlined/language.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -89,6 +92,9 @@ export const icons = {
   visibility_off: pathOf(visibility_off),
   event_busy: pathOf(event_busy),
   storefront: pathOf(storefront),
+  palette: pathOf(palette),
+  upload: pathOf(upload),
+  language: pathOf(language),
   cloud_off: pathOf(cloud_off),
   person: pathOf(person),
   bar_chart: pathOf(bar_chart),

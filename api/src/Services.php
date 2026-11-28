@@ -51,6 +51,7 @@ use Bakery\Reservations\ReservationRepository;
 use Bakery\Reservations\ReservationService;
 use Bakery\Reservations\ReservationStatusService;
 use Bakery\Reservations\StockGuard;
+use Bakery\Settings\BrandMedia;
 use Bakery\Settings\OriginPolicy;
 use Bakery\Settings\SecretBox;
 use Bakery\Settings\SettingsService;
@@ -97,7 +98,9 @@ final class Services
 
     public function settingsAdmin(): SettingsService
     {
-        return new SettingsService($this->pdo(), $this->clock, $this->settings(), $this->secretBox(), $this->audit(), $this->media());
+        $media = $this->media();
+
+        return new SettingsService($this->pdo(), $this->clock, $this->settings(), $this->secretBox(), $this->audit(), $media, new BrandMedia($media, new PhotoProcessor($media)));
     }
 
     public function mailServer(): MailServer

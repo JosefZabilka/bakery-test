@@ -54,6 +54,8 @@ describe('role-based navigation', () => {
       'Zákazníci',
       'Statistiky objednávek',
       'Zprávy',
+      'Pekárna',
+      'Vzhled',
       'Časy vyzvednutí',
       'Doručení',
       'E-maily',

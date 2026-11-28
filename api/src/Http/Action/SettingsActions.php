@@ -12,6 +12,7 @@ use Bakery\Services;
 use Bakery\Settings\SettingsValidator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
 
 /** Admin «Nastavení»: settings groups, site keys, Propojení s webem status (docs/settings-api.md). */
 final class SettingsActions
@@ -63,6 +64,42 @@ final class SettingsActions
         $this->services->audit()->record($staff->userId, 'settings.test_email', 'settings', 'email', null, ['to' => $to, 'ok' => true], Json::ip($request));
 
         return Json::respond($response, ['sent' => true, 'to' => $to, 'mode' => $mode]);
+    }
+
+    /**
+     * «Vzhled»: multipart `file` → logo (SVG/PNG ≤ 2 MB) or storefront photo (JPG/PNG ≤ 10 MB).
+     *
+     * @param array<string, string> $args
+     */
+    public function uploadMedia(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        /** @var 'logo'|'storefront_photo' $key */
+        $key = $args['key'];
+        $file = $request->getUploadedFiles()['file'] ?? null;
+        if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
+            $tooBig = $file instanceof UploadedFileInterface && in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+            throw ApiError::validation([$key => $tooBig ? ($key === 'logo' ? 'Logo může mít nejvýš 2 MB.' : 'Fotka může mít nejvýš 10 MB.') : 'Vyberte soubor k nahrání.']);
+        }
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'brand');
+        try {
+            $file->moveTo($tmp);
+            $result = $this->services->settingsAdmin()->saveMedia($key, $tmp, (int) $file->getSize(), $this->staff($request), Json::ip($request));
+        } finally {
+            if (is_file($tmp)) {
+                unlink($tmp);
+            }
+        }
+
+        return Json::respond($response, $result);
+    }
+
+    /** @param array<string, string> $args */
+    public function removeMedia(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        /** @var 'logo'|'storefront_photo' $key */
+        $key = $args['key'];
+
+        return Json::respond($response, $this->services->settingsAdmin()->saveMedia($key, null, 0, $this->staff($request), Json::ip($request)));
     }
 
     public function siteKeys(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
