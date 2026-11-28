@@ -241,9 +241,28 @@ final class SettingsService
             'secret' => ['set' => $raw !== '', 'readable' => $raw === '' || $this->secrets->decrypt($raw) !== null],
             'origins' => self::list($raw),
             'int' => (int) $raw,
-            'media' => $raw === '' ? null : ['path' => $raw, 'url' => $this->media->url($raw)],
+            'media' => $raw === '' ? null : $this->mediaValue($raw),
             default => $raw,
         };
+    }
+
+    /**
+     * Media key for the admin: the file row of «Vzhled» shows its type, size and upload date.
+     *
+     * @return array{path: string, url: string, bytes: int|null, uploadedAt: string|null}
+     */
+    private function mediaValue(string $path): array
+    {
+        $file = $this->media->dir . '/' . $path;
+        $exists = !str_contains($path, '..') && is_file($file);
+        $mtime = $exists ? filemtime($file) : false;
+
+        return [
+            'path' => $path,
+            'url' => $this->media->url($path),
+            'bytes' => $exists ? (int) filesize($file) : null,
+            'uploadedAt' => $mtime === false ? null : (new \DateTimeImmutable('@' . $mtime))->setTimezone(new \DateTimeZone('Europe/Prague'))->format(DATE_ATOM),
+        ];
     }
 
     /** Stored value, else the phase 0 key's, else the registry default. */

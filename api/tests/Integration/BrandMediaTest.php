@@ -26,6 +26,8 @@ final class BrandMediaTest extends AdminPhase4TestCase
         $logo = $this->json($first)['values']['logo'];
         self::assertMatchesRegularExpression('#^brand/logo-[0-9a-f]{8}\.svg$#', $logo['path']);
         self::assertSame('/media/' . $logo['path'], $logo['url']);
+        self::assertSame(strlen(self::SVG), $logo['bytes']);
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+0[12]:00$/', (string) $logo['uploadedAt']);
         $dir = (string) $this->config()->get('MEDIA_DIR');
         self::assertSame(self::SVG, file_get_contents($dir . '/' . $logo['path']));
 

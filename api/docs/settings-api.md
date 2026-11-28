@@ -30,7 +30,7 @@ t985/settings-spec.md. Admin screens come with #1057, hardcoding removal with #1
 All under `/api/v1`, staff session + CSRF like every admin route.
 - `GET /admin/settings` (settings.manage) → `{groups: {<group>: {values, savedAt}}}`, only the groups the user may see.
 - `GET /admin/settings/{group}` → `{values: {key: value}, savedAt}`. Secret: `{set, readable}` (`readable` false =
-  stored with another APP_KEY). Media: `{path, url}` or null. Ints as numbers, origins as an array.
+  stored with another APP_KEY). Media: `{path, url, bytes, uploadedAt}` or null (bytes/uploadedAt null when the file is missing). Ints as numbers, origins as an array.
 - `PUT /admin/settings/{group}` `{values: {key: value}}` → same shape. Partial: keys not sent stay. Errors: 422
   `validation_failed` with `fields` (Czech messages; unknown key / other group's key = "Neznámé nastavení.").
   Nothing is saved when any field fails. Secret `""` = unchanged, `null` = removed. Audited as `settings.save`
