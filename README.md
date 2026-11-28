@@ -77,6 +77,14 @@ script). GitHub Actions runs the same in `.github/workflows/ci.yml`.
   Alert, Nav item + Sidebar, Tabs, Toast, Dialog, Side panel, Table, Skeleton (preview at `/admin/kit`) and
   the login screens A01, U08, A02 + reset page.
 
+## Phase 1 API
+
+Public reservations (offer, pickup windows, cart check, guest checkout with idempotency key, signed order
+link with self-cancel and .ics) and admin reservations, phone orders, products with photos and daily limits,
+pickup times and closed days, and the production list. Endpoints, rules and error codes:
+[`api/docs/phase1-api.md`](api/docs/phase1-api.md). New settings in `api/.env`: `WEB_URL`,
+`ORDER_LINK_SECRET` (required), `ORDER_LINK_KEY_ID`, `ORDER_LINK_OLD_SECRETS`, `MEDIA_DIR`, `MEDIA_URL`.
+
 ## Defaults for the plan's open questions
 
 Answers we assumed until the owner decides (from `outputs/t944/context.md`):

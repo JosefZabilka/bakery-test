@@ -18,6 +18,14 @@ final class A2SettingsSeeder extends AbstractSeed
             'web_url' => 'https://pekarnaulipy.cz',
             'order_cutoff' => '18:00',
             'days_ahead' => '7',
+            // Self-cancel (T-963, Q24 defaults); the large-order threshold is Q22's shared setting.
+            'self_cancel_enabled' => '1',
+            'self_cancel_days_before' => '1',
+            'self_cancel_time' => '18:00',
+            'large_self_cancel_days_before' => '2',
+            'large_self_cancel_time' => '18:00',
+            'large_order_min_qty' => '20',
+            'large_order_min_total_czk' => '1500',
         ];
         $pdo = $this->getAdapter()->getConnection();
         $stmt = $pdo->prepare('INSERT IGNORE INTO settings (`key`, `value`, updated_at) VALUES (?, ?, UTC_TIMESTAMP())');

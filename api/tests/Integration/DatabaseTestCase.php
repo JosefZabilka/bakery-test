@@ -64,6 +64,10 @@ abstract class DatabaseTestCase extends TestCase
             'APP_ENV' => 'test',
             'ALLOWED_ORIGINS' => 'http://localhost:5181',
             'ADMIN_URL' => 'http://localhost:5181/admin',
+            'WEB_URL' => 'http://localhost:5180',
+            'ORDER_LINK_SECRET' => 'test-secret-0123456789-abcdefghijklmnopqrstuvwxyz',
+            'ORDER_LINK_KEY_ID' => 'k1',
+            'MEDIA_DIR' => sys_get_temp_dir() . '/bakery-test-media',
         ]);
     }
 
