@@ -63,7 +63,7 @@ final class ReservationEmails
         $day = $this->clock->local()->format('Y-m-d') === $date->format('Y-m-d') ? 'dnes' : CzechFormat::day($date);
         $window = CzechFormat::window((string) $row['window_start'], (string) $row['window_end']);
         $token = $this->links->token((int) $row['id'], $email);
-        $subject = "Rezervace č.\u{00A0}{$number} je připravená k\u{00A0}vyzvednutí";
+        $subject = "Rezervace č. {$number} je připravená k vyzvednutí";
         $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $shop['phone']);
         $rendered = $this->layout()->render(
             $subject,

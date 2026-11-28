@@ -154,6 +154,7 @@ final class ReservationStatusService
             $this->audit->record($staff->userId, 'reservation.' . $action, 'reservation', $id, ['status' => $row['status']], ['status' => $to], $ip);
             $after = $this->repo->get($id);
             if ($to === 'picked_up') {
+                $this->emails->readyWithdrawn($after); // picked up within E04's hold: no «ready» e-mail after the fact
                 $this->emails->thanks($after);
             }
             if ($to === 'ready') {

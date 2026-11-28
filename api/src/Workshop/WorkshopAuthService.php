@@ -93,7 +93,7 @@ final class WorkshopAuthService
         }
         if ($outcome['error'] === 'invalid') {
             $left = $outcome['left'];
-            throw new ApiError(401, 'pin_invalid', $outcome['warning'] ? "Nesprávný PIN. Zbývají {$left} pokusy, pak se tablet na 5 minut zamkne." : 'Nesprávný PIN.', [], [
+            throw new ApiError(401, 'pin_invalid', $outcome['warning'] ? ($left === 1 ? 'Nesprávný PIN. Zbývá 1 pokus' : "Nesprávný PIN. Zbývají {$left} pokusy") . ', pak se tablet na 5 minut zamkne.' : 'Nesprávný PIN.', [], [
                 'attemptsLeft' => $left,
                 'warning' => $outcome['warning'],
             ]);

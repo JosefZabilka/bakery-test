@@ -71,6 +71,7 @@ abstract class DatabaseTestCase extends TestCase
             'EXPORT_DIR' => sys_get_temp_dir() . '/bakery-test-exports',
             // The dev .env may shorten the undo delay for demos; tests use the real default.
             'E08_DELAY_MINUTES' => '15',
+            'E04_DELAY_MINUTES' => '2',
             'MAIL_HOST' => '127.0.0.1',
         ]);
     }
