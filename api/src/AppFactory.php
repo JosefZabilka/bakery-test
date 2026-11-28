@@ -9,6 +9,7 @@ use Bakery\Http\Action\AdminActions;
 use Bakery\Http\Action\CustomerActions;
 use Bakery\Http\Action\CustomerAdminActions;
 use Bakery\Http\Action\HealthAction;
+use Bakery\Http\Action\SettingsActions;
 use Bakery\Http\Action\ShopActions;
 use Bakery\Http\Action\StaffAuthActions;
 use Bakery\Http\Action\StatsActions;
@@ -19,6 +20,7 @@ use Bakery\Http\Middleware\ErrorMiddleware;
 use Bakery\Http\Middleware\RequirePermission;
 use Bakery\Http\Middleware\SecurityHeadersMiddleware;
 use Bakery\Http\Middleware\StaffAuthMiddleware;
+use Bakery\Http\Middleware\WebAccessMiddleware;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
@@ -118,7 +120,8 @@ final class AppFactory
             $can = static fn(string $permission): RequirePermission => new RequirePermission($permission);
             $customers = static fn(): CustomerAdminActions => new CustomerAdminActions($services);
             $stats = static fn(): StatsActions => new StatsActions($services);
-            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can, $team, $customers, $stats): void {
+            $settings = static fn(): SettingsActions => new SettingsActions($services);
+            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can, $team, $customers, $stats, $settings): void {
                 $id = '{id:[0-9]{1,10}}';
                 $date = '{date:[0-9]{4}-[0-9]{2}-[0-9]{2}}';
                 $g->get('/reservations', static fn($rq, $rs) => $admin()->reservations($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
@@ -171,6 +174,18 @@ final class AppFactory
                 $g->get('/settings/large-orders', static fn($rq, $rs) => $team()->largeOrders($rq, $rs))->add($can(P::SETTINGS_MANAGE));
                 $g->put('/settings/large-orders', static fn($rq, $rs) => $team()->saveLargeOrders($rq, $rs))->add($can(P::SETTINGS_MANAGE));
 
+                // Nastavení (goal #32): Pekárna, Vzhled, Propojení s webem = owner (web.manage); Odesílání = settings.manage.
+                $g->get('/settings', static fn($rq, $rs) => $settings()->all($rq, $rs))->add($can(P::SETTINGS_MANAGE));
+                $g->get('/settings/{group:bakery|appearance|web}', static fn($rq, $rs, $a) => $settings()->group($rq, $rs, $a))->add($can(P::WEB_MANAGE));
+                $g->put('/settings/{group:bakery|appearance|web}', static fn($rq, $rs, $a) => $settings()->save($rq, $rs, $a))->add($can(P::WEB_MANAGE));
+                $g->get('/settings/{group:email}', static fn($rq, $rs, $a) => $settings()->group($rq, $rs, $a))->add($can(P::SETTINGS_MANAGE));
+                $g->put('/settings/{group:email}', static fn($rq, $rs, $a) => $settings()->save($rq, $rs, $a))->add($can(P::SETTINGS_MANAGE));
+                $g->get('/site-keys', static fn($rq, $rs) => $settings()->siteKeys($rq, $rs))->add($can(P::WEB_MANAGE));
+                $g->post('/site-keys', static fn($rq, $rs) => $settings()->createSiteKey($rq, $rs))->add($can(P::WEB_MANAGE));
+                $g->post("/site-keys/{$id}/revoke", static fn($rq, $rs, $a) => $settings()->revokeSiteKey($rq, $rs, $a))->add($can(P::WEB_MANAGE));
+                $g->get('/web-connection', static fn($rq, $rs) => $settings()->connection($rq, $rs))->add($can(P::WEB_MANAGE));
+                $g->post('/web-connection/check', static fn($rq, $rs) => $settings()->checkConnection($rq, $rs))->add($can(P::WEB_MANAGE));
+
                 // Zákazníci.
                 $g->get('/customers', static fn($rq, $rs) => $customers()->list($rq, $rs))->add($can(P::CUSTOMERS_VIEW));
                 $g->get("/customers/{$id}", static fn($rq, $rs, $a) => $customers()->detail($rq, $rs, $a))->add($can(P::CUSTOMERS_VIEW));
@@ -195,10 +210,17 @@ final class AppFactory
         });
 
         $app->addBodyParsingMiddleware();
-        $app->add(new CsrfMiddleware($services->cookies(), $services->config->list('ALLOWED_ORIGINS')));
+        $app->add(new CsrfMiddleware($services->cookies(), static fn() => $services->originPolicy()));
         $app->add(new SecurityHeadersMiddleware());
         $app->addRoutingMiddleware();
         $app->add(new ErrorMiddleware($responses, $services->config->get('APP_ENV', 'prod') === 'dev'));
+        // Outermost, so error replies to an allowed origin carry the CORS headers too.
+        $app->add(new WebAccessMiddleware(
+            $responses,
+            static fn() => $services->originPolicy(),
+            static fn() => $services->siteKeys(),
+            static fn() => $services->webTraffic(),
+        ));
 
         return $app;
     }

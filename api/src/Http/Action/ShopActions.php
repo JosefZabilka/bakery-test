@@ -20,7 +20,7 @@ final class ShopActions
 
     public function settings(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        return Json::respond($response, $this->services->shop()->settings());
+        return Json::respond($response, $this->services->shop()->settings() + ['brand' => $this->services->settingsAdmin()->brand()]);
     }
 
     public function days(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

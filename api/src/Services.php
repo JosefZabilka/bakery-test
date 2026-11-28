@@ -43,6 +43,11 @@ use Bakery\Reservations\ReservationRepository;
 use Bakery\Reservations\ReservationService;
 use Bakery\Reservations\ReservationStatusService;
 use Bakery\Reservations\StockGuard;
+use Bakery\Settings\OriginPolicy;
+use Bakery\Settings\SecretBox;
+use Bakery\Settings\SettingsService;
+use Bakery\Settings\SiteKeys;
+use Bakery\Settings\WebTraffic;
 use Bakery\Stats\StatsService;
 use Bakery\Support\Clock;
 use Bakery\Support\Config;
@@ -79,6 +84,32 @@ final class Services
     public function settings(): Settings
     {
         return $this->settings ??= new Settings($this->pdo());
+    }
+
+    public function settingsAdmin(): SettingsService
+    {
+        return new SettingsService($this->pdo(), $this->clock, $this->settings(), $this->secretBox(), $this->audit(), $this->media());
+    }
+
+    public function secretBox(): SecretBox
+    {
+        return new SecretBox($this->config->get('APP_KEY', ''));
+    }
+
+    public function siteKeys(): SiteKeys
+    {
+        return new SiteKeys($this->pdo(), $this->clock, $this->audit());
+    }
+
+    public function webTraffic(): WebTraffic
+    {
+        return new WebTraffic($this->pdo(), $this->clock, $this->settings());
+    }
+
+    /** Per request: reads the settings (lazily) once per instance. */
+    public function originPolicy(): OriginPolicy
+    {
+        return new OriginPolicy($this->config, fn(): Settings => $this->settings());
     }
 
     public function cookies(): Cookies
