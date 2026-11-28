@@ -8,10 +8,15 @@ use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
+use Bakery\Production\OrderStatusSync;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
 
-/** Staff status steps: Potvrdit, Vydat (+ E08 Děkujeme), Obnovit (after cancel) and undo of the last step. */
+/**
+ * Staff status steps: Potvrdit, Vydat (+ E08 Děkujeme), Obnovit (after cancel), Připravená by
+ * hand (+ E04), Nevyzvednutá (after the pickup window) and undo of the last step. Ve výrobě
+ * and the automatic Připravená follow the items' progress (Production\OrderStatusSync).
+ */
 final class ReservationStatusService
 {
     /** Undo toast lasts 6 s; the server accepts an undo for a while longer (slow networks, reloads). */
@@ -36,7 +41,50 @@ final class ReservationStatusService
     /** @return array<string, mixed> row after */
     public function handOver(int $id, StaffSession $staff, string $ip): array
     {
-        return $this->step($id, $staff, $ip, ['new', 'confirmed'], 'picked_up', 'hand_over');
+        return $this->step($id, $staff, $ip, ['new', 'confirmed', 'in_production', 'ready'], 'picked_up', 'hand_over');
+    }
+
+    /**
+     * «Připravená» by hand: the owner's override when not every item is ticked (V02). Sends
+     * E04 like the automatic step; ticks don't revert it.
+     *
+     * @return array<string, mixed> row after
+     */
+    public function markReady(int $id, StaffSession $staff, string $ip): array
+    {
+        return $this->step($id, $staff, $ip, ['new', 'confirmed', 'in_production'], 'ready', 'ready_manual');
+    }
+
+    /**
+     * Nevyzvednutá (Q17): after the pickup window ended without a pickup. Stored as cancelled
+     * with cancel_source no_show: the pieces are free again, Statistiky count it under
+     * «nevyzvednuto», the customer gets no e-mail. Undo / Obnovit bring it back.
+     *
+     * @return array<string, mixed> row after
+     */
+    public function noShow(int $id, StaffSession $staff, string $ip): array
+    {
+        return Database::retryingTransaction($this->pdo, function () use ($id, $staff, $ip): array {
+            $row = $this->repo->get($id, true);
+            if ($row['status'] === 'cancelled' && $row['cancel_source'] === 'no_show') {
+                return $row;
+            }
+            if (!in_array($row['status'], OrderStatusSync::OPEN, true)) {
+                throw new ApiError(409, 'invalid_transition', 'Rezervace je v jiném stavu. Obnovte stránku.');
+            }
+            $windowEnd = PickupCalendar::at(PickupCalendar::parseDate($row['pickup_date']), 0, substr((string) $row['window_end'], 0, 5));
+            if ($this->clock->now() < $windowEnd) {
+                throw new ApiError(409, 'window_not_over', 'Nevyzvednutou ji můžete označit až po konci času vyzvednutí.');
+            }
+            $now = $this->clock->nowDb();
+            Database::run($this->pdo, 'UPDATE reservations SET status = \'cancelled\', cancelled_at = ?, cancel_source = \'no_show\', cancelled_by = ?,
+                cancel_reason = NULL, updated_at = ? WHERE id = ?', [$now, $staff->userId, $now, $id]);
+            $this->repo->addHistory($id, (string) $row['status'], 'cancelled', 'no_show', 'staff', $staff->userId, null, $now);
+            $this->audit->record($staff->userId, 'reservation.no_show', 'reservation', $id, ['status' => $row['status']], ['status' => 'cancelled', 'cancelSource' => 'no_show'], $ip);
+            $this->emails->readyWithdrawn($row);
+
+            return $this->repo->get($id);
+        });
     }
 
     /**
@@ -61,7 +109,7 @@ final class ReservationStatusService
             $last = Database::run($this->pdo, 'SELECT action, from_status, to_status, created_at FROM reservation_status_history
                 WHERE reservation_id = ? AND action <> \'edit\' ORDER BY id DESC LIMIT 1', [$id])->fetch();
             $since = $this->clock->now()->modify('-' . self::UNDO_MINUTES . ' minutes');
-            if (!is_array($last) || !in_array($last['action'], ['confirm', 'hand_over', 'cancel'], true)
+            if (!is_array($last) || !in_array($last['action'], ['confirm', 'hand_over', 'cancel', 'ready_manual', 'no_show'], true)
                 || $last['to_status'] !== $row['status'] || ReservationRepository::utc((string) $last['created_at']) < $since) {
                 throw new ApiError(409, 'nothing_to_undo', 'Tento krok už vrátit nejde.');
             }
@@ -70,11 +118,16 @@ final class ReservationStatusService
             }
             $from = (string) $last['from_status'];
             $now = $this->clock->nowDb();
-            Database::run($this->pdo, 'UPDATE reservations SET status = ?, updated_at = ? WHERE id = ?', [$from, $now, $id]);
+            // A no-show undo restores the order as it was (the day is over, no stock check).
+            $clearCancel = $last['action'] === 'no_show' ? ', cancelled_at = NULL, cancel_source = NULL, cancelled_by = NULL' : '';
+            Database::run($this->pdo, "UPDATE reservations SET status = ?, updated_at = ?{$clearCancel} WHERE id = ?", [$from, $now, $id]);
             $this->repo->addHistory($id, (string) $row['status'], $from, 'undo', 'staff', $staff->userId, null, $now);
             $this->audit->record($staff->userId, 'reservation.undo', 'reservation', $id, ['status' => $row['status']], ['status' => $from], $ip);
             if ($last['action'] === 'hand_over') {
                 $this->emails->thanksWithdrawn($row); // E08 is still held back, it never leaves
+            }
+            if ($last['action'] === 'ready_manual') {
+                $this->emails->readyWithdrawn($row);
             }
 
             return $this->repo->get($id);
@@ -101,7 +154,11 @@ final class ReservationStatusService
             $this->audit->record($staff->userId, 'reservation.' . $action, 'reservation', $id, ['status' => $row['status']], ['status' => $to], $ip);
             $after = $this->repo->get($id);
             if ($to === 'picked_up') {
+                $this->emails->readyWithdrawn($after); // picked up within E04's hold: no «ready» e-mail after the fact
                 $this->emails->thanks($after);
+            }
+            if ($to === 'ready') {
+                $this->emails->ready($after, $this->repo->items([$id])[$id]);
             }
 
             return $after;
@@ -130,7 +187,7 @@ final class ReservationStatusService
             throw new ApiError(409, 'stock_unavailable', 'Obnovit nejde: část zboží už je rezervovaná pro jiné zákazníky.', [], ['cart' => $check->toArray()]);
         }
         $previous = Database::run($this->pdo, 'SELECT from_status FROM reservation_status_history WHERE reservation_id = ? AND action = \'cancel\' ORDER BY id DESC LIMIT 1', [$id])->fetchColumn();
-        $to = in_array($previous, ['new', 'confirmed'], true) ? (string) $previous : 'confirmed';
+        $to = in_array($previous, OrderStatusSync::OPEN, true) ? (string) $previous : 'confirmed';
         $now = $this->clock->nowDb();
         Database::run($this->pdo, 'UPDATE reservations SET status = ?, cancelled_at = NULL, cancel_source = NULL, cancelled_by = NULL,
             cancel_reason = NULL, updated_at = ? WHERE id = ?', [$to, $now, $id]);

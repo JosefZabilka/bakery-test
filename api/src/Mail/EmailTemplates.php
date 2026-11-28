@@ -65,7 +65,8 @@ final class EmailTemplates
      */
     public function sendingMode(): string
     {
-        $host = strtolower(trim($this->config->get('MAIL_HOST', '')));
+        // .env MAIL_HOST wins (dev, tests); otherwise «E-maily › Odesílání» (MailServer).
+        $host = strtolower(trim($this->config->get('MAIL_HOST', '')) ?: trim($this->settings->get('smtp_host')));
         if ($host === '') {
             return 'off';
         }

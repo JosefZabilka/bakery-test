@@ -20,7 +20,7 @@ final class OrdersExportWriter
     public const PARTS = ['orders', 'items', 'daily'];
     private const TITLES = ['orders' => 'Objednávky', 'items' => 'Položky objednávek', 'daily' => 'Souhrn po dnech'];
     private const FILES = ['orders' => 'objednavky.csv', 'items' => 'polozky-objednavek.csv', 'daily' => 'souhrn-po-dnech.csv'];
-    private const STATUS = ['new' => 'Nová', 'confirmed' => 'Potvrzená', 'picked_up' => 'Vydaná', 'cancelled' => 'Zrušená'];
+    private const STATUS = ['new' => 'Nová', 'confirmed' => 'Potvrzená', 'in_production' => 'Ve výrobě', 'ready' => 'Připravená', 'picked_up' => 'Vydaná', 'cancelled' => 'Zrušená'];
     private const FULFILMENT = ['pickup' => 'Vyzvednutí', 'delivery' => 'Doručení'];
     private const CHANNEL = ['web' => 'Web', 'phone' => 'Telefon'];
     private const SOURCE = ['customer' => 'Zákazník na webu', 'staff' => 'Prodejna', 'no_show' => 'Nevyzvednuto'];

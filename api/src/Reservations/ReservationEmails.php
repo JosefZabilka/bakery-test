@@ -27,6 +27,10 @@ final class ReservationEmails
 
     /** Settings key of the optional E08 (on by default; the admin toggle comes in phase 4). */
     public const E08_SETTING = 'email_e08_enabled';
+    /** Settings key of the optional E04 (toggle in E-maily, on by default). */
+    public const E04_SETTING = 'email_e04_enabled';
+    /** E04 waits this long before it leaves, so the «Vrátit» of the last tick can withdraw it. */
+    public const READY_DELAY_MINUTES = 2;
 
     public function __construct(
         private readonly Outbox $outbox,
@@ -35,7 +39,63 @@ final class ReservationEmails
         private readonly Clock $clock,
         private readonly string $webUrl,
         private readonly int $thanksDelayMinutes = ReservationStatusService::UNDO_MINUTES,
+        private readonly int $readyDelayMinutes = self::READY_DELAY_MINUTES,
     ) {}
+
+    /**
+     * E04 Připraveno k vyzvednutí (Figma 75:10327, highlight box per t941): when the order
+     * becomes Připravená (every item packed in the workshop, or set by hand). Held back
+     * READY_DELAY_MINUTES so an undone last tick withdraws it (readyWithdrawn). Optional
+     * template: nothing is queued while E04 is switched off in E-maily.
+     *
+     * @param array<string, mixed> $row reservation row (ready)
+     * @param list<array{name: string, qty: int, unitPriceCzk: int, lineTotalCzk: int}> $items
+     */
+    public function ready(array $row, array $items): void
+    {
+        $email = $row['customer_email'];
+        if (!is_string($email) || $email === '' || !$this->settings->bool(self::E04_SETTING, true)) {
+            return;
+        }
+        $number = (int) $row['number'];
+        $shop = $this->settings->shop();
+        $date = PickupCalendar::parseDate($row['pickup_date']);
+        $day = $this->clock->local()->format('Y-m-d') === $date->format('Y-m-d') ? 'dnes' : CzechFormat::day($date);
+        $window = CzechFormat::window((string) $row['window_start'], (string) $row['window_end']);
+        $token = $this->links->token((int) $row['id'], $email);
+        $subject = "Rezervace č. {$number} je připravená k vyzvednutí";
+        $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $shop['phone']);
+        $rendered = $this->layout()->render(
+            $subject,
+            "Vyzvedněte si ji {$day}, {$window}. Platíte až na místě.",
+            "Připraveno k\u{00A0}vyzvednutí",
+            ["Dobrý den, vaši rezervaci č.\u{00A0}{$number} máme připravenou. Čeká na vás v\u{00A0}" . $this->settings->shopNameForms()['locative'] . '.'],
+            ['label' => 'Zobrazit rezervaci', 'url' => $this->links->orderUrl($number, $token)],
+            null,
+            [
+                ['type' => 'highlight', 'value' => mb_strtoupper(mb_substr($day, 0, 1)) . mb_substr($day, 1) . ', ' . $window, 'sub' => 'Kdy si ji můžete vyzvednout'],
+                ['type' => 'box', 'label' => 'Vyzvednutí', 'pairs' => [
+                    ['Číslo rezervace', (string) $number],
+                    ['Kde', $shop['shopName'] . ', ' . $shop['address']],
+                    ['Platba', 'Platíte při vyzvednutí, ' . CzechFormat::money((int) $row['total_czk'])],
+                    ['Nestihnete to?', 'Zavolejte nám na ' . $shop['phone'], $tel],
+                ]],
+                ['type' => 'items', 'rows' => $this->itemRows($items), 'total' => CzechFormat::money((int) $row['total_czk'])],
+            ],
+            footerNote: $this->footerNote(),
+        );
+        $this->outbox->enqueue(
+            new EmailMessage('E04', $email, (string) $row['customer_name'], $subject, $rendered['html'], $rendered['text']),
+            self::ref($row),
+            $this->readyDelayMinutes,
+        );
+    }
+
+    /** @param array<string, mixed> $row */
+    public function readyWithdrawn(array $row): int
+    {
+        return $this->outbox->withdraw(self::ref($row), 'E04');
+    }
 
     /**
      * E08 Děkujeme after «Vydat». Held back until the undo of «Vydat» has run out, so an

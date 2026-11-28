@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Bakery\Support;
 
+use Bakery\Settings\SettingsSchema;
+
 /** Key/value shop settings (name, address, phone, sender…). */
 final class Settings
 {
@@ -12,13 +14,14 @@ final class Settings
 
     public function __construct(private readonly \PDO $pdo) {}
 
-    public function get(string $key, string $default = ''): string
+    /** The stored value, else $default, else the registry's product default, else "". */
+    public function get(string $key, ?string $default = null): string
     {
         if ($this->cache === null) {
             $this->cache = array_map('strval', Database::run($this->pdo, 'SELECT `key`, `value` FROM settings')->fetchAll(\PDO::FETCH_KEY_PAIR));
         }
 
-        return $this->cache[$key] ?? $default;
+        return $this->cache[$key] ?? $default ?? SettingsSchema::default($key) ?? '';
     }
 
     /** @return array{shopName: string, address: string, phone: string, webUrl: string} */
@@ -26,7 +29,8 @@ final class Settings
     {
         return [
             'shopName' => $this->get('shop_name', 'Pekárna U Lípy'),
-            'address' => $this->get('address'),
+            // address_street is the registry key; phase 0 installs only have `address`.
+            'address' => $this->get('address_street', $this->get('address')),
             'phone' => $this->get('phone'),
             'webUrl' => $this->get('web_url', 'https://pekarnaulipy.cz'),
         ];

@@ -18,7 +18,7 @@ namespace Bakery\Mail;
  * - text: one more paragraph (after an image)
  * - image: a full-width 600×260 photo (@2x file), skipped without an asset base and in plain text
  *
- * @phpstan-type Block array{type: 'box', label: string, pairs: list<array{0: string, 1: string, 2?: string}>}|array{type: 'items', rows: list<array{name: string, detail: string, price: string, struck?: bool}>, total: string}|array{type: 'link', label: string, url: string}|array{type: 'image', file: string, alt: string}|array{type: 'text', text: string}
+ * @phpstan-type Block array{type: 'box', label: string, pairs: list<array{0: string, 1: string, 2?: string}>}|array{type: 'items', rows: list<array{name: string, detail: string, price: string, struck?: bool}>, total: string}|array{type: 'link', label: string, url: string}|array{type: 'image', file: string, alt: string}|array{type: 'text', text: string}|array{type: 'highlight', value: string, sub: string}
  */
 final class EmailLayout
 {
@@ -144,6 +144,13 @@ HTML;
                 $rows .= '<tr><td class="ink" style="padding:12px 0 0 0;font:bold 16px/22px Arial,Helvetica,sans-serif;color:#261C16;">Celkem</td>'
                     . '<td class="ink" align="right" style="padding:12px 0 0 0;font:bold 16px/22px Arial,Helvetica,sans-serif;color:#261C16;white-space:nowrap;">' . $e($block['total']) . '</td></tr>';
                 $html .= '<tr><td class="px" style="padding:0 40px 24px 40px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' . $rows . '</table></td></tr>';
+            } elseif ($block['type'] === 'highlight') {
+                // E04/E05 highlight (t941): accent/crust-subtle box, Georgia Bold 28/34 value, 14/20 muted line.
+                $html .= '<tr><td class="px" style="padding:0 40px 16px 40px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+                    . '<td style="padding:20px;background:#F1E2D3;border-radius:4px;">'
+                    . '<div class="ink" style="font:bold 28px/34px Georgia,\'Times New Roman\',serif;color:#261C16;">' . $e($block['value']) . '</div>'
+                    . '<div class="muted" style="font:14px/20px Arial,Helvetica,sans-serif;color:#6B5B4E;padding-top:4px;">' . $e($block['sub']) . '</div>'
+                    . '</td></tr></table></td></tr>';
             } elseif ($block['type'] === 'text') {
                 $html .= '<tr><td class="px ink" style="padding:16px 40px 16px 40px;font:16px/24px Arial,Helvetica,sans-serif;color:#261C16;">' . $e($block['text']) . '</td></tr>';
             } elseif ($block['type'] === 'image') {
@@ -178,6 +185,8 @@ HTML;
                 $text .= "\nCelkem: " . $block['total'];
             } elseif ($block['type'] === 'link') {
                 $text .= "\n\n" . $block['label'] . ': ' . $block['url'];
+            } elseif ($block['type'] === 'highlight') {
+                $text .= "\n\n" . $block['sub'] . ': ' . $block['value'];
             } elseif ($block['type'] === 'text') {
                 $text .= "\n\n" . $block['text'];
             }

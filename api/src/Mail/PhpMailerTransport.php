@@ -4,36 +4,40 @@ declare(strict_types=1);
 
 namespace Bakery\Mail;
 
-use Bakery\Support\Config;
 use PHPMailer\PHPMailer\PHPMailer;
 
-/** SMTP via PHPMailer. In development it points at Mailpit (127.0.0.1:1025), nothing leaves the machine. */
+/**
+ * SMTP via PHPMailer, server from MailServer (.env or «E-maily › Odesílání»). In development it
+ * points at Mailpit (127.0.0.1:1025), nothing leaves the machine.
+ */
 final class PhpMailerTransport implements Mailer
 {
-    public function __construct(private readonly Config $config) {}
+    public function __construct(private readonly MailServer $server) {}
 
     public function send(EmailMessage $message): void
     {
+        $server = $this->server->resolve();
+        if ($server['host'] === '') {
+            throw new \RuntimeException('Odesílání e-mailů není nastavené (chybí server SMTP).');
+        }
         $mail = new PHPMailer(true);
         $mail->isSMTP();
-        $mail->Host = $this->config->get('MAIL_HOST');
-        $mail->Port = (int) $this->config->get('MAIL_PORT', '1025');
+        $mail->Host = $server['host'];
+        $mail->Port = $server['port'];
         $mail->Timeout = 10;
-        $user = $this->config->get('MAIL_USER', '');
-        if ($user !== '') {
+        if ($server['user'] !== '') {
             $mail->SMTPAuth = true;
-            $mail->Username = $user;
-            $mail->Password = $this->config->get('MAIL_PASS', '');
+            $mail->Username = $server['user'];
+            $mail->Password = $server['pass'];
         }
-        $encryption = $this->config->get('MAIL_ENCRYPTION', '');
-        if ($encryption !== '') {
-            $mail->SMTPSecure = $encryption;
+        if ($server['encryption'] !== '') {
+            $mail->SMTPSecure = $server['encryption'];
         } else {
             $mail->SMTPAutoTLS = false;
         }
         $mail->CharSet = PHPMailer::CHARSET_UTF8;
         $mail->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
-        $mail->setFrom($this->config->get('MAIL_FROM'), $this->config->get('MAIL_FROM_NAME', ''));
+        $mail->setFrom($server['from'], $server['fromName']);
         $mail->addAddress($message->toEmail, $message->toName ?? '');
         $mail->Subject = $message->subject;
         $mail->isHTML(true);

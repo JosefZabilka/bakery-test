@@ -11,6 +11,7 @@ final class Cookies
     public const SESSION = 'bakery_staff';
     public const CSRF = 'bakery_csrf';
     public const CUSTOMER_SESSION = 'bakery_customer';
+    public const WORKSHOP = 'bakery_workshop';
 
     public function __construct(private readonly bool $secure) {}
 

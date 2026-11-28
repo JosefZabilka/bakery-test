@@ -163,6 +163,31 @@ Try it without the admin UI (owner session cookie from `POST /api/v1/admin/auth/
 `POST /api/v1/admin/stats/export {"from":…,"to":…,"format":"xlsx","parts":["orders","items","daily"]}` then
 `GET /api/v1/admin/exports/{id}` and `/download`.
 
+## Phase 5 API (production, large orders, workshop sync, E04)
+
+Statuses Ve výrobě / Připravená follow the items' ticks (Nevyzvednutá = cancelled + `cancel_source no_show`), Výroba
+gets large orders, the 4-week walk-in average and Upečeno x / y, Velké objednávky can be split into parts (one line in
+two batches too), and the shared workshop device signs in with its 4-digit PIN and sends idempotent ticks
+(`clientEventId`, replays change nothing, `expectedVersion` conflicts when the shop changed a quantity). E04
+Připraveno k vyzvednutí goes through the outbox, held 2 minutes for the undo. Details:
+[`api/docs/phase5-api.md`](api/docs/phase5-api.md). Existing DB: `make migrate`, then
+`cd api && vendor/bin/phinx seed:run -s A8DemoProductionSeeder` (demo PIN `2580` if none is set, free baker names,
+a large order split into two parts). The website keeps showing «Potvrzená» for orders being baked (`stage` in the API);
+admin and workshop screens come next.
+
+Try it: den services `api-t1060` (:8260) + `mail-worker-t1060` + `mailpit`, then
+`API=http://127.0.0.1:8260 OWNER_EMAIL=… OWNER_PASSWORD=… bash outputs/t1060/smoke.sh` (owner sets PIN 2580, the device
+packs the seeded large order twice, E04 lands in Mailpit http://localhost:8025 after ~2 min).
+
+## Settings layer (goal #32, `api/`)
+
+DB-backed settings for the installable product: a registry of every Nastavení key with neutral defaults
+(`api/src/Settings/SettingsSchema.php`), admin `GET/PUT /api/v1/admin/settings/{bakery|appearance|email|web}`,
+encrypted SMTP password (`APP_KEY` in `api/.env`), SMTP from the admin when `.env` has no `MAIL_HOST`, a test
+e-mail, publishable site keys (`X-Site-Key`) and «Povolené domény» with CORS on the public/customer routes, plus
+`brand` in `GET /public/settings`. Details: [`api/docs/settings-api.md`](api/docs/settings-api.md). Existing DB:
+`make migrate seed` (adds `site_keys`, `web_traffic` and today's U Lípy values for the new keys).
+
 ## Phase 4 admin (users, e-mails, Zprávy, Stav systému, Zákazníci, Statistiky)
 
 Specs: Figma via `outputs/t1053` (Bragi, frames U/N/G/K/S + shell), plan `outputs/t959/phases.md`. Light mode only, Czech.
@@ -333,7 +358,9 @@ Answers we assumed until the owner decides (from `outputs/t944/context.md`):
 | Q14 | System e-mails | v6 layout with short copy (staff password reset, staff invitation). |
 | Q22 | Large-order threshold | One setting for Statistiky, self-cancel and phase 5's "Velká": ≥ 20 ks or ≥ 1 500 Kč. |
 | Q23 | Guests in Zákazníci | List shows registered customers only; the detail and the GDPR endpoints also work on a guest's customer id. |
-| Q17 | "Nevyzvednutá" | Not in phase 1. |
+| Q15 | "Velká" threshold | The phase 4 setting (Q22) is used for the flag too. |
+| Q16 | Part of one line in another part | Splitting takes `{itemId, qty}`: one line can go into two parts (two rows of the same product; customers still see one line). |
+| Q17 | "Nevyzvednutá" | Phase 5: staff mark it after the pickup window (stored as cancelled + `cancel_source no_show`, no e-mail, undo 15 min). No automatic marking. |
 | Q20 | SMTP account | PHPMailer → Mailpit (127.0.0.1:1025) only. Real SMTP = set `MAIL_*` in `.env` after the decision. |
 | Q21 | Photos | Pixabay stand-ins from `outputs/t922/photos` (seed paths `mock/<name>.jpg`), placeholders otherwise. |
 | – | Third parties | All faked: no SMS, no one-time codes, no payments, no maps. |
@@ -344,7 +371,7 @@ Other choices made in Phase 0:
   computed in PHP only. The API's `time` fields are returned with the Prague offset.
 - Admin reset link validity 30 min (admin copy on A02 says 30; the customer reset in phase 3 says 60).
 - Password rule: at least 8 characters with a letter and a digit (WA-D13 copy).
-- "Přihlásit PINem" (tablet) is hidden until the workshop app (phase 5).
+- "Přihlásit PINem" (tablet) is hidden until the workshop app (phase 5; the API is `POST /workshop/auth/pin`).
 - Admin login lockout message and the "Poslat znovu" toast are not designed; copy from Bragi's proposal.
 
 ## Conventions

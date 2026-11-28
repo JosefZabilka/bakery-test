@@ -57,6 +57,8 @@ final class CustomerGdpr
                     cancel_reason = CASE WHEN cancel_source = 'customer' THEN NULL ELSE cancel_reason END, customer_id = ?
                     WHERE id IN ({$in})", [$name, $id, ...$reservationIds]);
                 $this->scrubAudit($reservationIds, $name);
+                // Part names are typed by staff and may name the customer ("Svatba Novákových").
+                Database::run($this->pdo, "UPDATE order_parts SET name = CONCAT('Část ', sort + 1) WHERE reservation_id IN ({$in})", $reservationIds);
                 // Stored replies of idempotent submits hold the order with the contact data.
                 foreach (Database::run($this->pdo, "SELECT number FROM reservations WHERE id IN ({$in})", $reservationIds)->fetchAll(\PDO::FETCH_COLUMN) as $number) {
                     Database::run($this->pdo, 'DELETE FROM idempotency_keys WHERE response_body LIKE ?', ['%"number":' . (int) $number . '%']);
@@ -334,6 +336,13 @@ final class CustomerGdpr
                 }
                 if (($data['cancelSource'] ?? null) === 'customer' && array_key_exists('cancelReason', $data)) {
                     $data['cancelReason'] = null;
+                }
+                if (isset($data['parts']) && is_array($data['parts'])) {
+                    foreach ($data['parts'] as $n => $part) {
+                        if (is_array($part)) {
+                            $data['parts'][$n]['name'] = 'Část ' . ((int) $n + 1);
+                        }
+                    }
                 }
 
                 return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);

@@ -18,7 +18,7 @@ use Psr\Http\Message\UploadedFileInterface;
 /** Admin endpoints of phase 1 (/api/v1/admin/…). Permission checks sit on the route groups. */
 final class AdminActions
 {
-    private const STATUSES = ['new', 'confirmed', 'picked_up', 'cancelled'];
+    private const STATUSES = ['new', 'confirmed', 'in_production', 'ready', 'picked_up', 'cancelled', 'no_show'];
 
     public function __construct(private readonly Services $services) {}
 
@@ -33,7 +33,7 @@ final class AdminActions
                 throw ApiError::validation(['customer_id' => 'Neplatný zákazník.']);
             }
 
-            return Json::respond($response, $this->services->reservationRepository()->forCustomer((int) $query['customer_id']) + ['windows' => null]);
+            return Json::respond($response, $this->withProduction($this->services->reservationRepository()->forCustomer((int) $query['customer_id'])) + ['windows' => null]);
         }
         $from = isset($query['date']) ? PickupCalendar::parseDate($query['date']) : $this->services->calendar()->today();
         $range = $query['range'] ?? 'day';
@@ -46,7 +46,7 @@ final class AdminActions
         }
         $q = is_string($query['q'] ?? null) ? mb_substr(trim($query['q']), 0, 100) : '';
         $to = $range === 'week' ? $from->modify('+6 days') : $from;
-        $result = $this->services->reservationRepository()->search($from, $to, $q, $status);
+        $result = $this->withProduction($this->services->reservationRepository()->search($from, $to, $q, $status));
         $result['windows'] = $range === 'day' ? $this->services->calendar()->windows($from) : null;
 
         return Json::respond($response, $result);
@@ -86,6 +86,8 @@ final class AdminActions
             'hand-over' => $status->handOver($id, $staff, $ip),
             'restore' => $status->restore($id, $staff, $ip),
             'undo' => $status->undo($id, $staff, $ip),
+            'ready' => $status->markReady($id, $staff, $ip),
+            'no-show' => $status->noShow($id, $staff, $ip),
             'cancel' => $this->services->reservationCancel()->cancelByStaff($id, $staff, $this->reason($request), $ip),
             default => throw new ApiError(404, 'not_found', 'Nenalezeno.'),
         };
@@ -297,9 +299,30 @@ final class AdminActions
         $row = $repo->get($id);
         $view = ReservationRepository::adminView($row, $repo->items([$id])[$id]);
         $view['history'] = $repo->history($id);
-        $view['cancelState'] = ReservationRepository::cancelState($row, $this->services->calendar()->rules()->selfCancelEnabled, $this->services->clock);
+        $rules = $this->services->calendar()->rules();
+        $view['cancelState'] = ReservationRepository::cancelState($row, $rules->selfCancelEnabled, $this->services->clock);
+        $view['production'] = $this->services->productionRepository()->orderProduction($row, $rules);
+        $view['large'] = $view['production']['large'];
 
         return $view;
+    }
+
+    /**
+     * List rows get the «Velká» flag and the production progress (one query for all rows).
+     *
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private function withProduction(array $result): array
+    {
+        $rules = $this->services->calendar()->rules();
+        $progress = $this->services->productionRepository()->progressFor(array_values(array_map(static fn(array $r): int => $r['id'], $result['reservations'])));
+        $result['reservations'] = array_map(static fn(array $r): array => $r + [
+            'large' => $rules->isLarge($r['pieces'], $r['totalCzk']),
+            'progress' => $progress[$r['id']],
+        ], $result['reservations']);
+
+        return $result;
     }
 
     private function optionalDate(mixed $value): ?\DateTimeImmutable
