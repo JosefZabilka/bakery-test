@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Builds dist/ for shared hosting: upload the contents of dist/www/ into the web root by FTP and
-# follow docs/install-ftp.md (copied as dist/NAVOD-INSTALACE.md). Nothing is uploaded from here.
+# Builds dist/ for shared hosting: dist/www/ (upload its contents into the web root by FTP) and
+# dist/bakery-install.zip (the same + the guide), then docs/install-ftp.md (copied as
+# dist/NAVOD-INSTALACE.md): the host needs no shell, the browser installer /install/ does the rest.
+# Nothing is uploaded from here.
 #
 #   make package                                  website as a single-page app (works with any catalogue)
 #   make package PRERENDER_API=https://domena.cz  website with prerendered pages from that API (SEO),
@@ -83,9 +85,12 @@ rsync -a \
   api/ "$WWW/api/"
 $COMPOSER_BIN install -d "$WWW/api" --no-dev --optimize-autoloader --no-interaction --no-progress --quiet
 cp deploy/ftp/api.htaccess "$WWW/api/.htaccess"
-cp deploy/ftp/api.env.example "$WWW/api/.env.example"
 mkdir -p "$WWW/api/var/exports" "$WWW/media"
 cp deploy/ftp/media.htaccess "$WWW/media/.htaccess"
+
+echo "› browser installer (/install/)"
+mkdir -p "$WWW/install"
+cp deploy/ftp/install/index.php deploy/ftp/install/app.php deploy/ftp/install/.htaccess "$WWW/install/"
 
 cp docs/install-ftp.md "$DIST/NAVOD-INSTALACE.md"
 commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -96,12 +101,20 @@ dirty="$(git status --porcelain 2>/dev/null | head -1)"
   echo "website: $web_mode"
 } > "$DIST/BUILD.txt"
 
-# Guard: no secrets or dev-only files in the package.
-leaks="$(find "$DIST" \( -name '.env' -o -name '.env.local' -o -name '*.map' -o -path '*/vendor/phpunit' -o -path '*/api/tests' \) -print)"
+# Guard: no secrets, state or dev-only files in the package.
+leaks="$(find "$DIST" \( -name '.env' -o -name '.env.*' -o -name '*.map' -o -name 'install.lock' -o -name 'auto-worker.stamp' \
+  -o -path '*/vendor/phpunit' -o -path '*/api/tests' -o -path '*/media/mock' \) -print)"
 if [ -n "$leaks" ]; then
   echo "Package contains files that must not be uploaded:" >&2
   echo "$leaks" >&2
   exit 1
 fi
 
-echo "✓ $DIST ($(du -sh "$WWW" | cut -f1), website: $web_mode)"
+# One file to hand over: the guide, BUILD.txt and www/ (dotfiles like .htaccess included).
+(cd "$DIST" && zip -qrX bakery-install.zip NAVOD-INSTALACE.md BUILD.txt www -x '*.DS_Store')
+if unzip -Z1 "$DIST/bakery-install.zip" | grep -E '(^|/)\.env($|\.)|install\.lock$' >&2; then
+  echo "bakery-install.zip contains files that must not be uploaded" >&2
+  exit 1
+fi
+
+echo "✓ $DIST ($(du -sh "$WWW" | cut -f1), zip $(du -h "$DIST/bakery-install.zip" | cut -f1), website: $web_mode)"

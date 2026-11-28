@@ -1,8 +1,13 @@
 # PHP API (Slim) in /api/: every request goes to public/index.php, so nothing else in this
-# folder (.env, src/, vendor/, var/exports) can be downloaded. install.php and cron.php are the
-# two extra entry points (docs/install-ftp.md); both stay off until their token is in .env.
+# folder (.env, src/, vendor/, var/ with exports and the install lock) can be downloaded.
+# cron.php is the one extra entry point (optional URL cron, off until CRON_TOKEN is in .env).
 DirectoryIndex disabled
 RewriteEngine On
-RewriteRule ^(install|cron)\.php$ public/$1.php [L]
-RewriteRule ^public/(index|install|cron)\.php$ - [L]
+RewriteRule ^cron\.php$ public/cron.php [L]
+RewriteRule ^public/(index|cron)\.php$ - [L]
 RewriteRule ^ public/index.php [L]
+
+# Belt and braces for hosts where mod_rewrite is off: never hand out dotfiles (.env).
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>

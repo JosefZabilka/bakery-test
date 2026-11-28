@@ -45,13 +45,17 @@ make check    # = scripts/ci.sh: php-cs-fixer, PHPStan, PHPUnit, ESLint, tsc, Vi
 ## Install on shared hosting (FTP)
 
 ```bash
-make package  # dist/www/ = website, /admin/, /dilna/ and the API (composer --no-dev), ready for FTP
+make package  # dist/bakery-install.zip (+ the same unpacked in dist/www/): website, /admin/, /dilna/,
+              # the API with vendor/ (composer --no-dev) and the browser installer /install/
               # works on a fresh clone: runs npm ci itself when node_modules is missing or stale; needs Composer
 ```
 
-Steps for the hosting (Czech): `docs/install-ftp.md`. Migrations run from the browser
-(`/api/install.php`, protected by `INSTALL_TOKEN`), the mail worker from cron (CLI or
-`/api/cron.php`). Templates for `.htaccess` and the production `.env.example`: `deploy/ftp/`.
+The host needs only Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8: no shell, Composer,
+Node or cron. Steps for the bakery (Czech, 5 steps): `docs/install-ftp.md`. In short: upload `www/`,
+open `/install/` (server check, database and owner account; it writes `api/.env`, creates the
+tables, seeds and locks itself), delete `install/`. E-mails and exports run after API requests
+(`WORKER_AUTO=1`, at most once a minute); `/api/cron.php?token=<CRON_TOKEN>` is an optional URL
+cron. Templates for `.htaccess` and the installer: `deploy/ftp/`; logic in `api/src/Install/`.
 
 ## Connect an existing bakery website
 

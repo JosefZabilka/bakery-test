@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 /*
- * Cron over HTTP for hostings whose cron can only call a URL (docs/install-ftp.md):
+ * Optional cron over HTTP (docs/install-ftp.md). Without it the API runs the same pass after
+ * requests (WORKER_AUTO, Support\AutoWorker); a URL cron makes e-mails go out on time even when
+ * nobody uses the site:
  *   https://<domain>/api/cron.php?token=<CRON_TOKEN>   every minute
  * One pass of the mail worker (+ expired sessions) and of the export worker, the same as
  * `php bin/mail-worker.php` and `php bin/export-worker.php`. Off (404) without CRON_TOKEN.
@@ -11,6 +13,7 @@ declare(strict_types=1);
 
 use Bakery\Install\Token;
 use Bakery\Services;
+use Bakery\Support\AutoWorker;
 use Bakery\Support\Config;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -39,11 +42,8 @@ if (!Token::matches($configured, $given)) {
 ignore_user_abort(true);
 @set_time_limit(120);
 try {
-    $services = new Services($config);
-    $mail = $services->mailWorker()->runOnce();
-    $services->sessions()->purgeExpired();
-    $export = $services->exportWorker()->runOnce();
-    printf("ok mail sent %d failed %d; exports done %d failed %d purged %d\n", $mail['sent'], $mail['failed'], $export['done'], $export['failed'], $export['purged']);
+    $r = AutoWorker::pass(new Services($config));
+    printf("ok mail sent %d failed %d; exports done %d failed %d purged %d\n", $r['sent'], $r['failed'], $r['exportsDone'], $r['exportsFailed'], $r['exportsPurged']);
 } catch (\Throwable $ex) {
     error_log('cron.php: ' . $ex->getMessage());
     http_response_code(500);

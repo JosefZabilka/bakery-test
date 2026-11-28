@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Bakery\Install;
 
-/** Shared-secret check for install.php (INSTALL_TOKEN) and cron.php (CRON_TOKEN). */
+/** Shared-secret check for the optional URL cron (public/cron.php, CRON_TOKEN). */
 final class Token
 {
     public const MIN_LENGTH = 20;

@@ -1,0 +1,9 @@
+# One-time browser installer (docs/install-ftp.md). Only index.php answers; app.php is included
+# by it. After the install it locks itself; delete this folder by FTP.
+DirectoryIndex index.php
+# The website's .htaccess turns DirectorySlash off; /install must still redirect to /install/.
+DirectorySlash On
+RewriteEngine On
+RewriteRule ^$ - [L]
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^ - [R=404,L]

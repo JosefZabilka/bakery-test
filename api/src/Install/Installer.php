@@ -4,95 +4,237 @@ declare(strict_types=1);
 
 namespace Bakery\Install;
 
-use Bakery\Settings\SecretBox;
 use Bakery\Support\Config;
 use Bakery\Support\Database;
 use Phinx\Console\PhinxApplication;
 use Phinx\Wrapper\TextWrapper;
 
 /**
- * Install/upgrade on shared hosting without a shell (public/install.php): checks the server and
- * .env, then runs the Phinx migrations and seeders. Demo seeders only run with APP_ENV=dev,
- * the others only fill empty tables, so running it again after an upload is safe.
+ * One-time browser install for shared hosting without a shell (install/index.php in the FTP
+ * package, docs/install-ftp.md): checks the server, writes api/.env from the form, runs the Phinx
+ * migrations and seeders, creates the owner and locks itself (var/install.lock). On a locked site
+ * with a newer upload it only runs the new migrations, after the owner signs in.
+ *
+ * Form input = array<string, string> with webUrl, dbHost, dbPort, dbName, dbUser, dbPass, ownerName,
+ * ownerEmail, ownerPassword, ownerPassword2.
+ *
+ * @phpstan-type Check array{label: string, ok: bool, detail: string}
  */
 final class Installer
 {
+    public const MIN_PHP = '8.3.0';
     /** PHP extensions the API and its libraries need (composer check-platform-reqs + gd, sodium). */
     public const EXTENSIONS = ['pdo_mysql', 'mbstring', 'json', 'openssl', 'sodium', 'gd', 'zip', 'dom', 'xmlreader', 'fileinfo', 'iconv'];
+    public const MIN_PASSWORD = 10;
 
-    public function __construct(private readonly Config $config, private readonly string $apiDir) {}
+    public function __construct(private readonly string $apiDir, private readonly string $mediaDir) {}
+
+    public function envPath(): string
+    {
+        return $this->apiDir . '/.env';
+    }
+
+    public function lockPath(): string
+    {
+        return $this->apiDir . '/var/install.lock';
+    }
+
+    public function isLocked(): bool
+    {
+        return is_file($this->lockPath());
+    }
 
     /**
-     * Everything that blocks the install (an old PHP never gets here: Composer's platform check
-     * stops it first), as Czech sentences for the person at the FTP client.
+     * Server checks shown before the form; any failing one blocks the install.
      *
-     * @return list<string>
+     * @return list<Check>
      */
-    public function problems(): array
+    public function requirements(): array
     {
-        $problems = [];
-        foreach (self::EXTENSIONS as $ext) {
-            if (!extension_loaded($ext)) {
-                $problems[] = "Chybí rozšíření PHP {$ext} (zapněte ho v administraci hostingu).";
+        $checks = [[
+            'label' => 'PHP ' . self::MIN_PHP . ' nebo novější',
+            'ok' => version_compare(PHP_VERSION, self::MIN_PHP, '>='),
+            'detail' => 'Hosting má PHP ' . PHP_VERSION . '.',
+        ]];
+        $missing = array_values(array_filter(self::EXTENSIONS, static fn(string $ext): bool => !extension_loaded($ext)));
+        $checks[] = [
+            'label' => 'Rozšíření PHP: ' . implode(', ', self::EXTENSIONS),
+            'ok' => $missing === [],
+            'detail' => $missing === [] ? 'Všechna jsou zapnutá.' : 'Chybí ' . implode(', ', $missing) . ': zapněte je v administraci hostingu.',
+        ];
+        foreach (['api/' => $this->apiDir, 'api/var/' => $this->apiDir . '/var', 'media/' => $this->mediaDir] as $label => $dir) {
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0775, true);
             }
-        }
-        foreach (['DB_HOST', 'DB_NAME', 'DB_USER', 'WEB_URL', 'ADMIN_URL', 'ALLOWED_ORIGINS', 'OWNER_EMAIL'] as $key) {
-            if (trim($this->config->get($key, '')) === '') {
-                $problems[] = "V souboru api/.env chybí hodnota {$key}.";
-            }
-        }
-        if ($this->config->get('APP_ENV', 'prod') === 'dev') {
-            $problems[] = 'APP_ENV=dev patří jen na vývojový počítač (nahrála by se ukázková data), na hostingu nastavte APP_ENV=prod.';
-        }
-        if (strlen(trim($this->config->get('ORDER_LINK_SECRET', ''))) < 32) {
-            $problems[] = 'ORDER_LINK_SECRET v api/.env musí mít aspoň 32 znaků.';
-        }
-        if (!(new SecretBox($this->config->get('APP_KEY', '')))->available()) {
-            $problems[] = 'APP_KEY v api/.env chybí nebo nemá tvar base64:… (32 bajtů).';
-        }
-        foreach ($this->writableDirs() as $label => $dir) {
-            if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-                $problems[] = "Složku {$label} nejde vytvořit, povolte zápis do nadřazené složky.";
-            } elseif (!is_writable($dir)) {
-                $problems[] = "Do složky {$label} nejde zapisovat, nastavte jí práva pro zápis.";
-            }
-        }
-        if ($problems === []) {
-            try {
-                $version = (string) Database::run(Database::connect($this->config), 'SELECT VERSION()')->fetchColumn();
-                if (stripos($version, 'mariadb') !== false || version_compare($version, '8.0.19', '<')) {
-                    $problems[] = "Databáze je {$version}, aplikace potřebuje MySQL 8.0.19 nebo novější (ne MariaDB).";
-                }
-            } catch (\PDOException $e) {
-                $problems[] = 'Nepodařilo se připojit k databázi: ' . $e->getMessage();
-            }
+            $ok = is_dir($dir) && is_writable($dir);
+            $checks[] = [
+                'label' => "Zápis do složky {$label}",
+                'ok' => $ok,
+                'detail' => $ok ? 'V pořádku.' : 'PHP do ní nemůže zapisovat: ve FTP klientovi jí nastavte práva 755 (případně 775).',
+            ];
         }
 
-        return $problems;
+        return $checks;
     }
 
-    /** Runs the migrations, then the seeders; returns Phinx's output (incl. a generated owner password). */
-    public function run(): InstallResult
+    /** @param list<Check> $checks */
+    public static function allOk(array $checks): bool
     {
-        @set_time_limit(300);
-        $options = ['configuration' => $this->apiDir . '/phinx.php', 'parser' => 'php', 'environment' => 'dev'];
-        $migrate = new TextWrapper(new PhinxApplication(), $options);
-        $output = $migrate->getMigrate();
-        if ($migrate->getExitCode() !== 0) {
-            return new InstallResult(false, $output);
-        }
-        $seed = new TextWrapper(new PhinxApplication(), $options);
-        $output .= "\n" . $seed->getSeed();
-
-        return new InstallResult($seed->getExitCode() === 0, $output);
+        return array_filter($checks, static fn(array $c): bool => !$c['ok']) === [];
     }
 
     /**
-     * Fresh random values to paste into .env.
+     * Form errors by field name (Czech, for the person at the browser).
      *
+     * @param array<string, string> $in
      * @return array<string, string>
      */
-    public static function suggestedSecrets(): array
+    public static function validate(array $in): array
+    {
+        $errors = [];
+        foreach ($in as $key => $value) {
+            if (preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+                $errors[$key] = 'Hodnota nesmí obsahovat zalomení řádku ani řídicí znaky.';
+            }
+        }
+        $url = self::normalizeUrl($in['webUrl']);
+        if ($url === null) {
+            $errors['webUrl'] ??= 'Zadejte adresu webu ve tvaru https://vase-domena.cz (bez cesty).';
+        }
+        foreach (['dbHost' => 'server', 'dbName' => 'název databáze', 'dbUser' => 'uživatele'] as $key => $what) {
+            if (trim($in[$key]) === '') {
+                $errors[$key] ??= "Vyplňte {$what}.";
+            }
+        }
+        if (preg_match('/^\d{1,5}$/', trim($in['dbPort'])) !== 1) {
+            $errors['dbPort'] ??= 'Port je číslo, obvykle 3306.';
+        }
+        if (trim($in['ownerName']) === '') {
+            $errors['ownerName'] ??= 'Vyplňte jméno.';
+        }
+        if (filter_var(trim($in['ownerEmail']), FILTER_VALIDATE_EMAIL) === false) {
+            $errors['ownerEmail'] ??= 'Zadejte platný e-mail.';
+        }
+        if (mb_strlen($in['ownerPassword']) < self::MIN_PASSWORD) {
+            $errors['ownerPassword'] ??= 'Heslo musí mít aspoň ' . self::MIN_PASSWORD . ' znaků.';
+        } elseif ($in['ownerPassword'] !== $in['ownerPassword2']) {
+            $errors['ownerPassword2'] ??= 'Hesla se neshodují.';
+        }
+
+        return $errors;
+    }
+
+    /** "https://Pekarna.cz/" → "https://pekarna.cz"; null for anything with a path, query or other scheme. */
+    public static function normalizeUrl(string $url): ?string
+    {
+        $parts = parse_url(trim($url));
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) || !in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
+            return null;
+        }
+        if (isset($parts['user']) || isset($parts['query']) || isset($parts['fragment']) || !in_array($parts['path'] ?? '', ['', '/'], true)) {
+            return null;
+        }
+
+        return strtolower($parts['scheme']) . '://' . strtolower($parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    }
+
+    /**
+     * Null when the database is reachable and MySQL ≥ 8.0.19, otherwise the reason in Czech.
+     *
+     * @param array<string, string> $in
+     */
+    public static function databaseProblem(array $in): ?string
+    {
+        try {
+            $pdo = Database::connect(self::dbConfig($in));
+            $version = (string) Database::run($pdo, 'SELECT VERSION()')->fetchColumn();
+        } catch (\PDOException $e) {
+            return 'Nepodařilo se připojit k databázi (' . $e->getMessage() . '). Zkontrolujte server, port, název, uživatele a heslo.';
+        }
+        if (stripos($version, 'mariadb') !== false || version_compare($version, '8.0.19', '<')) {
+            return "Databáze je {$version}, aplikace potřebuje MySQL 8.0.19 nebo novější (ne MariaDB).";
+        }
+
+        return null;
+    }
+
+    /** @param array<string, string> $in */
+    private static function dbConfig(array $in): Config
+    {
+        return new Config([
+            'DB_HOST' => trim($in['dbHost']),
+            'DB_PORT' => trim($in['dbPort']),
+            'DB_NAME' => trim($in['dbName']),
+            'DB_USER' => trim($in['dbUser']),
+            'DB_PASS' => $in['dbPass'],
+        ]);
+    }
+
+    /**
+     * The api/.env the form produces, with fresh secrets. The owner's password is not in it.
+     *
+     * @param array<string, string> $in
+     * @param array<string, string> $secrets APP_KEY, ORDER_LINK_SECRET, CRON_TOKEN
+     */
+    public static function envFile(array $in, array $secrets): string
+    {
+        $web = (string) self::normalizeUrl($in['webUrl']);
+        $host = (string) parse_url($web, PHP_URL_HOST);
+        $origins = [$web];
+        $twin = str_starts_with($host, 'www.') ? substr($host, 4) : 'www.' . $host;
+        if (filter_var($host, FILTER_VALIDATE_IP) === false && str_contains($twin, '.')) {
+            $origins[] = str_replace('://' . $host, '://' . $twin, $web);
+        }
+        $values = [
+            '# Written by the browser installer (install/) on ' . gmdate('Y-m-d H:i') . ' UTC. Never upload it anywhere else.' => null,
+            'APP_ENV' => 'prod',
+            'APP_TZ' => 'Europe/Prague',
+            'WEB_URL' => $web,
+            'ADMIN_URL' => $web . '/admin',
+            'ALLOWED_ORIGINS' => implode(',', $origins),
+            'COOKIE_SECURE' => str_starts_with($web, 'https://') ? '1' : '0',
+            'APP_KEY' => $secrets['APP_KEY'],
+            'DB_HOST' => trim($in['dbHost']),
+            'DB_PORT' => trim($in['dbPort']),
+            'DB_NAME' => trim($in['dbName']),
+            'DB_USER' => trim($in['dbUser']),
+            'DB_PASS' => $in['dbPass'],
+            '# SMTP: empty MAIL_HOST = the server set in the admin (Nastavení › E-maily).' => null,
+            'MAIL_HOST' => '',
+            'E08_DELAY_MINUTES' => '15',
+            'ORDER_LINK_SECRET' => $secrets['ORDER_LINK_SECRET'],
+            'ORDER_LINK_KEY_ID' => 'k1',
+            'MEDIA_DIR' => '../media',
+            'MEDIA_URL' => '/media',
+            'EXPORT_DIR' => '',
+            '# E-mails and exports run after API requests (at most once a minute), no cron needed.' => null,
+            'WORKER_AUTO' => '1',
+            '# Optional cron by URL: https://<web>/api/cron.php?token=<CRON_TOKEN>' => null,
+            'CRON_TOKEN' => $secrets['CRON_TOKEN'],
+        ];
+        $lines = [];
+        foreach ($values as $key => $value) {
+            $lines[] = $value === null ? $key : $key . '=' . self::envValue($value);
+        }
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    /** A .env value phpdotenv reads back verbatim (single quotes are literal, without escapes). */
+    public static function envValue(string $value): string
+    {
+        if ($value === '' || preg_match('/^[A-Za-z0-9_.,:\/@+=-]+$/', $value) === 1) {
+            return $value;
+        }
+        if (!str_contains($value, "'")) {
+            return "'" . $value . "'";
+        }
+
+        return '"' . strtr($value, ['\\' => '\\\\', '"' => '\\"', '$' => '\\$']) . '"';
+    }
+
+    /** @return array<string, string> */
+    public static function newSecrets(): array
     {
         return [
             'APP_KEY' => 'base64:' . base64_encode(random_bytes(32)),
@@ -101,12 +243,135 @@ final class Installer
         ];
     }
 
-    /** @return array<string, string> label => absolute directory */
-    private function writableDirs(): array
+    /**
+     * Fresh install: writes api/.env, runs migrations + seeders, sets the owner and the site
+     * addresses, then writes the lock. A second call after a failure is safe (seeders only fill
+     * empty tables), and an install that already wrote the lock refuses.
+     *
+     * @param array<string, string> $in
+     */
+    public function install(array $in): InstallResult
     {
-        return [
-            'pro fotky (MEDIA_DIR)' => $this->config->path('MEDIA_DIR', $this->apiDir, $this->apiDir . '/public/media'),
-            'pro exporty (EXPORT_DIR)' => $this->config->path('EXPORT_DIR', $this->apiDir, $this->apiDir . '/var/exports'),
-        ];
+        if ($this->isLocked()) {
+            return new InstallResult(false, 'Instalace už proběhla.');
+        }
+        $env = self::envFile($in, self::newSecrets());
+        $tmp = $this->envPath() . '.tmp';
+        if (@file_put_contents($tmp, $env, LOCK_EX) === false || !@rename($tmp, $this->envPath())) {
+            @unlink($tmp);
+
+            return new InstallResult(false, 'Soubor api/.env nejde zapsat: povolte zápis do složky api/.');
+        }
+        @chmod($this->envPath(), 0600);
+
+        $email = strtolower(trim($in['ownerEmail']));
+        $result = $this->runPhinx([
+            'OWNER_EMAIL' => $email,
+            'OWNER_NAME' => trim($in['ownerName']),
+            'OWNER_PASSWORD' => $in['ownerPassword'],
+        ]);
+        if (!$result->ok) {
+            return $result;
+        }
+
+        $config = Config::load($this->apiDir);
+        $pdo = Database::connect($config);
+        // The seeder leaves an existing owner alone (a reinstall over an old database): the
+        // person at the form gets the account they just typed in any case.
+        $pdo->prepare('UPDATE staff_users SET name = ?, password_hash = ?, status = \'active\' WHERE email = ?')
+            ->execute([trim($in['ownerName']), password_hash($in['ownerPassword'], PASSWORD_ARGON2ID), $email]);
+        $set = $pdo->prepare('INSERT INTO settings (`key`, `value`, updated_at) VALUES (?, ?, UTC_TIMESTAMP()) AS new
+            ON DUPLICATE KEY UPDATE `value` = new.`value`, updated_at = new.updated_at');
+        $set->execute(['web_url', $config->get('WEB_URL')]);
+        $set->execute(['admin_url', $config->get('ADMIN_URL')]);
+
+        if (!$this->writeLock('install')) {
+            return new InstallResult(false, 'Zámek api/var/install.lock nejde zapsat: povolte zápis do složky api/var/.');
+        }
+
+        return new InstallResult(true, $this->redact($result->output));
+    }
+
+    /** Migrations of this upload that the database doesn't have yet. */
+    public function pendingMigrations(): int
+    {
+        $files = array_map(
+            static fn(string $f): string => (string) strtok(basename($f), '_'),
+            glob($this->apiDir . '/db/migrations/*.php') ?: [],
+        );
+        $done = Database::run(Database::connect(Config::load($this->apiDir)), 'SELECT version FROM migrations')->fetchAll(\PDO::FETCH_COLUMN);
+
+        return count(array_diff($files, array_map('strval', $done)));
+    }
+
+    /** The active owner with this e-mail and password (upgrade after a new upload). */
+    public function isOwner(string $email, string $password): bool
+    {
+        $stmt = Database::connect(Config::load($this->apiDir))->prepare('SELECT s.password_hash FROM staff_users s
+            JOIN roles r ON r.id = s.role_id WHERE s.email = ? AND r.slug = \'majitel\' AND s.status = \'active\'');
+        $stmt->execute([strtolower(trim($email))]);
+        $hash = $stmt->fetchColumn();
+
+        return is_string($hash) && password_verify($password, $hash);
+    }
+
+    /** New migrations + seeders after uploading a newer package (data and admin edits stay). */
+    public function upgrade(): InstallResult
+    {
+        $result = $this->runPhinx([]);
+        if ($result->ok) {
+            $this->writeLock('upgrade');
+        }
+
+        return new InstallResult($result->ok, $this->redact($result->output));
+    }
+
+    /** @param array<string, string> $env read by the seeders through Config::load (getenv) */
+    private function runPhinx(array $env): InstallResult
+    {
+        if (PHP_SAPI !== 'cli') {
+            @set_time_limit(300);
+        }
+        $previous = [];
+        foreach ($env as $key => $value) {
+            $previous[$key] = getenv($key);
+            putenv("{$key}={$value}");
+        }
+        try {
+            $options = ['configuration' => $this->apiDir . '/phinx.php', 'parser' => 'php', 'environment' => 'dev'];
+            $migrate = new TextWrapper(new PhinxApplication(), $options);
+            $output = $migrate->getMigrate();
+            if ($migrate->getExitCode() !== 0) {
+                return new InstallResult(false, $output);
+            }
+            $seed = new TextWrapper(new PhinxApplication(), $options);
+            $output .= "\n" . $seed->getSeed();
+
+            return new InstallResult($seed->getExitCode() === 0, $output);
+        } catch (\Throwable $e) {
+            error_log('installer: ' . $e->getMessage());
+
+            return new InstallResult(false, $e->getMessage());
+        } finally {
+            foreach ($previous as $key => $value) {
+                putenv($value === false ? $key : "{$key}={$value}");
+            }
+        }
+    }
+
+    private function writeLock(string $what): bool
+    {
+        $dir = dirname($this->lockPath());
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        return @file_put_contents($this->lockPath(), json_encode(['done' => $what, 'at' => gmdate('c')]) . "\n", FILE_APPEND | LOCK_EX) !== false;
+    }
+
+    /** Phinx prints the database name and the seeder may print a password: keep the log to the steps. */
+    private function redact(string $output): string
+    {
+        return (string) preg_replace('/^.*(password|using database).*$\n?/mi', '', $output);
     }
 }
