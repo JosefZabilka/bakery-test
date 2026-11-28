@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Bakery\Pickup;
+
+use Bakery\Catalog\Stock;
+use Bakery\Reservations\Cart;
+use Bakery\Reservations\StockGuard;
+use Bakery\Support\Clock;
+use Bakery\Support\Database;
+use Bakery\Support\Settings;
+
+/** Read side of the customer website: settings, bookable days, windows, cart check. */
+final class ShopService
+{
+    public function __construct(
+        private readonly \PDO $pdo,
+        private readonly Clock $clock,
+        private readonly Settings $settings,
+        private readonly PickupCalendar $calendar,
+        private readonly Stock $stock,
+        private readonly StockGuard $guard,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function settings(): array
+    {
+        $shop = $this->settings->shop();
+        $rules = $this->calendar->rules();
+        $hours = Database::all($this->pdo, 'SELECT weekday, open_time, close_time FROM opening_hours ORDER BY weekday');
+
+        return [
+            'shop' => $shop + ['phoneHref' => 'tel:' . preg_replace('/[^0-9+]/', '', $shop['phone'])],
+            'openingHours' => array_map(static fn(array $h): array => [
+                'weekday' => (int) $h['weekday'], 'open' => substr((string) $h['open_time'], 0, 5), 'close' => substr((string) $h['close_time'], 0, 5),
+            ], $hours),
+            'ordering' => ['cutoffTime' => $rules->cutoffTime, 'cutoffDaysBefore' => 1, 'daysAhead' => $rules->daysAhead],
+            'selfCancel' => [
+                'enabled' => $rules->selfCancelEnabled,
+                'rule' => ['daysBefore' => $rules->selfCancelDaysBefore, 'time' => $rules->selfCancelTime],
+                'largeRule' => ['daysBefore' => $rules->largeSelfCancelDaysBefore, 'time' => $rules->largeSelfCancelTime],
+                'largeOrder' => ['minQty' => $rules->largeOrderMinQty, 'minTotalCzk' => $rules->largeOrderMinTotalCzk],
+            ],
+            'delivery' => ['enabled' => false],
+            'now' => $this->clock->local()->format(DATE_ATOM),
+        ];
+    }
+
+    /** @return array{days: list<array<string, mixed>>, firstBookable: string|null} */
+    public function days(): array
+    {
+        $out = [];
+        $first = null;
+        foreach ($this->calendar->horizon() as $date) {
+            $state = $this->calendar->openState($date);
+            $bookable = $this->calendar->isBookable($date);
+            $windows = $state['open'] ? $this->calendar->windows($date) : [];
+            $free = array_sum(array_column($windows, 'free'));
+            $soldOut = false;
+            if ($state['open']) {
+                $stock = array_filter($this->stock->forDay($date), static fn(array $p): bool => $p['visibleOnWeb'] && $p['baked']);
+                $soldOut = $free === 0 || array_filter($stock, static fn(array $p): bool => $p['remaining'] === null || $p['remaining'] > 0) === [];
+            }
+            if ($bookable && !$soldOut && $first === null) {
+                $first = $date->format('Y-m-d');
+            }
+            $out[] = [
+                'date' => $date->format('Y-m-d'),
+                'weekday' => (int) $date->format('N'),
+                'open' => $state['open'],
+                'closedReason' => $state['reason'],
+                'note' => $state['note'],
+                'bookable' => $bookable,
+                'soldOut' => $soldOut,
+                'orderDeadline' => $this->calendar->orderDeadline($date)->format(DATE_ATOM),
+                'cancelUntil' => $state['open'] && $windows !== []
+                    ? $this->calendar->cancelUntil($date, $windows[0]['start'], 0, 0)?->setTimezone(PickupCalendar::tz())->format(DATE_ATOM)
+                    : null,
+            ];
+        }
+
+        return ['days' => $out, 'firstBookable' => $first];
+    }
+
+    /** @return array<string, mixed> */
+    public function windows(\DateTimeImmutable $date): array
+    {
+        $windows = $this->calendar->windows($date);
+        $allFull = $windows === [] || array_sum(array_column($windows, 'free')) === 0;
+        $next = null;
+        if ($allFull) {
+            foreach ($this->calendar->horizon() as $day) {
+                if ($day > $date && $this->calendar->isBookable($day) && array_sum(array_column($this->calendar->windows($day), 'free')) > 0) {
+                    $next = $day->format('Y-m-d');
+                    break;
+                }
+            }
+        }
+
+        return [
+            'date' => $date->format('Y-m-d'),
+            'bookable' => $this->calendar->isBookable($date),
+            'windows' => array_map(static fn(array $w): array => $w + ['state' => $w['free'] === 0 ? 'full' : 'free'], $windows),
+            'allFull' => $allFull,
+            'nextFreeDay' => $next,
+        ];
+    }
+
+    /**
+     * POST /public/cart/validate: re-check quantities for a day (day change, before submit).
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function validateCart(array $body): array
+    {
+        $date = PickupCalendar::parseDate($body['date'] ?? null);
+        $items = Cart::parse($body['items'] ?? [], true);
+        $windowId = is_int($body['windowId'] ?? null) ? $body['windowId'] : null;
+        $check = $this->guard->check($date, $items, $windowId, true);
+        $windows = $this->calendar->windows($date);
+        $start = $check->window['start'] ?? ($windows[0]['start'] ?? null);
+        $rules = $this->calendar->rules();
+        $cancelUntil = $start === null ? null : $this->calendar->cancelUntil($date, $start, $check->pieces(), $check->totalCzk());
+
+        return [
+            'date' => $date->format('Y-m-d'),
+            'bookable' => $this->calendar->isBookable($date),
+            'cart' => $check->toArray(),
+            'windowKnown' => $check->windowKnown(),
+            'large' => $rules->isLarge($check->pieces(), $check->totalCzk()),
+            'cancelUntil' => $cancelUntil?->setTimezone(PickupCalendar::tz())->format(DATE_ATOM),
+            'selfCancelEnabled' => $rules->selfCancelEnabled,
+        ];
+    }
+}

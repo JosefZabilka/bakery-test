@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Bakery\Http\Action;
+
+use Bakery\Auth\StaffSession;
+use Bakery\Http\ApiError;
+use Bakery\Http\Json;
+use Bakery\Pickup\PickupCalendar;
+use Bakery\Reservations\Customers;
+use Bakery\Reservations\ReservationRepository;
+use Bakery\Services;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
+
+/** Admin endpoints of phase 1 (/api/v1/admin/…). Permission checks sit on the route groups. */
+final class AdminActions
+{
+    private const STATUSES = ['new', 'confirmed', 'picked_up', 'cancelled'];
+
+    public function __construct(private readonly Services $services) {}
+
+    // Rezervace ---------------------------------------------------------------
+
+    public function reservations(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $query = $request->getQueryParams();
+        $from = isset($query['date']) ? PickupCalendar::parseDate($query['date']) : $this->services->calendar()->today();
+        $range = $query['range'] ?? 'day';
+        if (!in_array($range, ['day', 'week'], true)) {
+            throw ApiError::validation(['range' => 'Rozsah je day nebo week.']);
+        }
+        $status = $query['status'] ?? null;
+        if ($status !== null && !in_array($status, self::STATUSES, true)) {
+            throw ApiError::validation(['status' => 'Neznámý stav.']);
+        }
+        $q = is_string($query['q'] ?? null) ? mb_substr(trim($query['q']), 0, 100) : '';
+        $to = $range === 'week' ? $from->modify('+6 days') : $from;
+        $result = $this->services->reservationRepository()->search($from, $to, $q, $status);
+        $result['windows'] = $range === 'day' ? $this->services->calendar()->windows($from) : null;
+
+        return Json::respond($response, $result);
+    }
+
+    /** @param array<string, string> $args */
+    public function reservation(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['reservation' => $this->detail((int) $args['id'])]);
+    }
+
+    public function createReservation(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $key = $request->getHeaderLine('Idempotency-Key');
+        $result = $this->services->reservations()->create(Json::body($request), $this->staff($request), Json::ip($request), $key === '' ? null : $key);
+
+        return Json::respond($response, $result['body'], $result['status']);
+    }
+
+    /** @param array<string, string> $args */
+    public function updateReservation(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $this->services->reservations()->update((int) $args['id'], Json::body($request), $this->staff($request), Json::ip($request));
+
+        return Json::respond($response, ['reservation' => $this->detail((int) $args['id'])]);
+    }
+
+    /** @param array<string, string> $args */
+    public function reservationAction(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $id = (int) $args['id'];
+        $staff = $this->staff($request);
+        $ip = Json::ip($request);
+        $status = $this->services->reservationStatus();
+        match ($args['action']) {
+            'confirm' => $status->confirm($id, $staff, $ip),
+            'hand-over' => $status->handOver($id, $staff, $ip),
+            'restore' => $status->restore($id, $staff, $ip),
+            'undo' => $status->undo($id, $staff, $ip),
+            'cancel' => $this->services->reservationCancel()->cancelByStaff($id, $staff, $this->reason($request), $ip),
+            default => throw new ApiError(404, 'not_found', 'Nenalezeno.'),
+        };
+
+        return Json::respond($response, ['reservation' => $this->detail($id)]);
+    }
+
+    public function customerLookup(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $query = $request->getQueryParams();
+        $email = is_string($query['email'] ?? null) && trim($query['email']) !== '' ? mb_strtolower(trim($query['email'])) : null;
+        $phone = is_string($query['phone'] ?? null) && trim($query['phone']) !== '' ? Customers::normalizePhone($query['phone']) : null;
+
+        return Json::respond($response, ['customers' => $this->services->customers()->lookup($email, $phone)]);
+    }
+
+    // Výroba ----------------------------------------------------------------
+
+    public function production(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $query = $request->getQueryParams();
+        $date = isset($query['date']) ? PickupCalendar::parseDate($query['date']) : $this->services->calendar()->today()->modify('+1 day');
+
+        return Json::respond($response, $this->services->production()->day($date));
+    }
+
+    /** @param array<string, string> $args */
+    public function saveEstimates(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $date = PickupCalendar::parseDate($args['date']);
+
+        return Json::respond($response, $this->services->production()->saveEstimates($date, Json::body($request), $this->staff($request), Json::ip($request)));
+    }
+
+    // Produkty --------------------------------------------------------------
+
+    public function products(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $query = $request->getQueryParams();
+
+        return Json::respond($response, $this->services->products()->list(
+            is_string($query['category'] ?? null) ? $query['category'] : null,
+            is_string($query['q'] ?? null) ? mb_substr(trim($query['q']), 0, 100) : '',
+            ($query['deleted'] ?? '') === '1',
+        ));
+    }
+
+    /** @param array<string, string> $args */
+    public function product(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['product' => $this->services->products()->get((int) $args['id'])]);
+    }
+
+    public function createProduct(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, ['product' => $this->services->products()->create(Json::body($request), $this->staff($request), Json::ip($request))], 201);
+    }
+
+    /** @param array<string, string> $args */
+    public function updateProduct(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['product' => $this->services->products()->update((int) $args['id'], Json::body($request), $this->staff($request), Json::ip($request))]);
+    }
+
+    /** @param array<string, string> $args */
+    public function deleteProduct(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['product' => $this->services->products()->delete((int) $args['id'], $this->staff($request), Json::ip($request))]);
+    }
+
+    /** @param array<string, string> $args */
+    public function restoreProduct(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['product' => $this->services->products()->restore((int) $args['id'], $this->staff($request), Json::ip($request))]);
+    }
+
+    /** @param array<string, string> $args */
+    public function productPhoto(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $file = $request->getUploadedFiles()['photo'] ?? null;
+        if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
+            $tooBig = $file instanceof UploadedFileInterface && in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+            throw ApiError::validation(['photo' => $tooBig ? 'Fotka může mít nejvýš 10 MB.' : 'Vyberte fotku k nahrání.']);
+        }
+        $body = $request->getParsedBody();
+        $crop = null;
+        if (is_array($body) && isset($body['crop'])) {
+            $raw = is_string($body['crop']) ? json_decode($body['crop'], true) : $body['crop'];
+            $keys = ['x', 'y', 'width', 'height'];
+            if (!is_array($raw) || array_diff($keys, array_keys($raw)) !== [] || array_filter($keys, static fn(string $k): bool => !is_numeric($raw[$k])) !== []) {
+                throw ApiError::validation(['crop' => 'Neplatný výřez.']);
+            }
+            $crop = ['x' => (int) $raw['x'], 'y' => (int) $raw['y'], 'width' => (int) $raw['width'], 'height' => (int) $raw['height']];
+        }
+        $tmp = tempnam(sys_get_temp_dir(), 'photo');
+        if ($tmp === false) {
+            throw new \RuntimeException('No temp file');
+        }
+        try {
+            $file->moveTo($tmp);
+            $product = $this->services->products()->uploadPhoto((int) $args['id'], $tmp, (int) $file->getSize(), $crop, $this->staff($request), Json::ip($request));
+        } finally {
+            if (is_file($tmp)) {
+                unlink($tmp);
+            }
+        }
+
+        return Json::respond($response, ['product' => $product]);
+    }
+
+    /** @param array<string, string> $args */
+    public function productDayLimit(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $date = PickupCalendar::parseDate($args['date']);
+
+        return Json::respond($response, ['limit' => $this->services->products()->setDayLimit((int) $args['id'], $date, Json::body($request), $this->staff($request), Json::ip($request))]);
+    }
+
+    // Časy vyzvednutí ----------------------------------------------------------
+
+    public function pickupSettings(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, $this->services->pickupSettings()->get());
+    }
+
+    public function savePickupSettings(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, $this->services->pickupSettings()->put(Json::body($request), $this->staff($request), Json::ip($request)));
+    }
+
+    public function closedDays(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, ['closedDays' => $this->services->pickupSettings()->closedDays()]);
+    }
+
+    public function addClosedDay(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, ['closedDay' => $this->services->pickupSettings()->addClosedDay(Json::body($request), $this->staff($request), Json::ip($request))], 201);
+    }
+
+    /** @param array<string, string> $args */
+    public function removeClosedDay(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $this->services->pickupSettings()->removeClosedDay(PickupCalendar::parseDate($args['date']), $this->staff($request), Json::ip($request));
+
+        return $response->withStatus(204);
+    }
+
+    // ----------------------------------------------------------------------
+
+    /** @return array<string, mixed> */
+    private function detail(int $id): array
+    {
+        $repo = $this->services->reservationRepository();
+        $row = $repo->get($id);
+        $view = ReservationRepository::adminView($row, $repo->items([$id])[$id]);
+        $view['history'] = $repo->history($id);
+        $view['cancelState'] = ReservationRepository::cancelState($row, $this->services->calendar()->rules()->selfCancelEnabled, $this->services->clock);
+
+        return $view;
+    }
+
+    private function staff(ServerRequestInterface $request): StaffSession
+    {
+        $staff = $request->getAttribute('staff');
+        if (!$staff instanceof StaffSession) {
+            throw new ApiError(401, 'unauthenticated', 'Přihlaste se prosím znovu.');
+        }
+
+        return $staff;
+    }
+
+    private function reason(ServerRequestInterface $request): ?string
+    {
+        $body = $request->getParsedBody();
+        $reason = is_array($body) ? ($body['reason'] ?? null) : null;
+        if ($reason !== null && (!is_string($reason) || mb_strlen($reason) > 300)) {
+            throw ApiError::validation(['reason' => 'Důvod může mít nejvýš 300 znaků.']);
+        }
+
+        return is_string($reason) && trim($reason) !== '' ? trim($reason) : null;
+    }
+}

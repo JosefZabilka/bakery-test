@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Bakery;
 
+use Bakery\Auth\Permissions as P;
+use Bakery\Http\Action\AdminActions;
 use Bakery\Http\Action\HealthAction;
+use Bakery\Http\Action\ShopActions;
 use Bakery\Http\Action\StaffAuthActions;
 use Bakery\Http\Middleware\CsrfMiddleware;
 use Bakery\Http\Middleware\ErrorMiddleware;
+use Bakery\Http\Middleware\RequirePermission;
 use Bakery\Http\Middleware\SecurityHeadersMiddleware;
 use Bakery\Http\Middleware\StaffAuthMiddleware;
 use Psr\Http\Message\ResponseInterface;
@@ -47,7 +51,52 @@ final class AppFactory
                 $g->post('/logout', static fn($rq, $rs) => $auth()->logout($rq, $rs))->add($staffOnly);
                 $g->get('/me', static fn($rq, $rs) => $auth()->me($rq, $rs))->add($staffOnly);
             });
-            // Phase 1: admin routes go into a group with ->add(new RequirePermission(...))->add($staffOnly).
+
+            $shop = static fn(): ShopActions => new ShopActions($services);
+            $v1->group('/public', function (RouteCollectorProxy $g) use ($shop): void {
+                $g->get('/settings', static fn($rq, $rs) => $shop()->settings($rq, $rs));
+                $g->get('/days', static fn($rq, $rs) => $shop()->days($rq, $rs));
+                $g->get('/products', static fn($rq, $rs) => $shop()->products($rq, $rs));
+                $g->get('/pickup-windows', static fn($rq, $rs) => $shop()->windows($rq, $rs));
+                $g->post('/cart/validate', static fn($rq, $rs) => $shop()->validateCart($rq, $rs));
+                $g->post('/reservations', static fn($rq, $rs) => $shop()->createReservation($rq, $rs));
+                $g->get('/reservations/{number:[0-9]{1,10}}.ics', static fn($rq, $rs, $a) => $shop()->ics($rq, $rs, $a));
+                $g->get('/reservations/{number:[0-9]{1,10}}', static fn($rq, $rs, $a) => $shop()->reservation($rq, $rs, $a));
+                $g->post('/reservations/{number:[0-9]{1,10}}/cancel', static fn($rq, $rs, $a) => $shop()->cancel($rq, $rs, $a));
+            });
+
+            // Admin: every route needs a staff session (CSRF bound to it) and its permission.
+            $admin = static fn(): AdminActions => new AdminActions($services);
+            $can = static fn(string $permission): RequirePermission => new RequirePermission($permission);
+            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can): void {
+                $id = '{id:[0-9]{1,10}}';
+                $date = '{date:[0-9]{4}-[0-9]{2}-[0-9]{2}}';
+                $g->get('/reservations', static fn($rq, $rs) => $admin()->reservations($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
+                $g->get("/reservations/{$id}", static fn($rq, $rs, $a) => $admin()->reservation($rq, $rs, $a))->add($can(P::RESERVATIONS_VIEW));
+                $g->post('/reservations', static fn($rq, $rs) => $admin()->createReservation($rq, $rs))->add($can(P::RESERVATIONS_MANAGE));
+                $g->patch("/reservations/{$id}", static fn($rq, $rs, $a) => $admin()->updateReservation($rq, $rs, $a))->add($can(P::RESERVATIONS_MANAGE));
+                $g->post("/reservations/{$id}/{action:confirm|hand-over|cancel|restore|undo}", static fn($rq, $rs, $a) => $admin()->reservationAction($rq, $rs, $a))
+                    ->add($can(P::RESERVATIONS_MANAGE));
+                $g->get('/customers/lookup', static fn($rq, $rs) => $admin()->customerLookup($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
+
+                $g->get('/production', static fn($rq, $rs) => $admin()->production($rq, $rs))->add($can(P::PRODUCTION_VIEW));
+                $g->put("/production/{$date}/estimates", static fn($rq, $rs, $a) => $admin()->saveEstimates($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
+
+                $g->get('/products', static fn($rq, $rs) => $admin()->products($rq, $rs))->add($can(P::PRODUCTS_MANAGE));
+                $g->post('/products', static fn($rq, $rs) => $admin()->createProduct($rq, $rs))->add($can(P::PRODUCTS_MANAGE));
+                $g->get("/products/{$id}", static fn($rq, $rs, $a) => $admin()->product($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+                $g->patch("/products/{$id}", static fn($rq, $rs, $a) => $admin()->updateProduct($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+                $g->delete("/products/{$id}", static fn($rq, $rs, $a) => $admin()->deleteProduct($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+                $g->post("/products/{$id}/restore", static fn($rq, $rs, $a) => $admin()->restoreProduct($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+                $g->post("/products/{$id}/photo", static fn($rq, $rs, $a) => $admin()->productPhoto($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+                $g->put("/products/{$id}/limits/{$date}", static fn($rq, $rs, $a) => $admin()->productDayLimit($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+
+                $g->get('/settings/pickup', static fn($rq, $rs) => $admin()->pickupSettings($rq, $rs))->add($can(P::PICKUP_MANAGE));
+                $g->put('/settings/pickup', static fn($rq, $rs) => $admin()->savePickupSettings($rq, $rs))->add($can(P::PICKUP_MANAGE));
+                $g->get('/closed-days', static fn($rq, $rs) => $admin()->closedDays($rq, $rs))->add($can(P::PICKUP_MANAGE));
+                $g->post('/closed-days', static fn($rq, $rs) => $admin()->addClosedDay($rq, $rs))->add($can(P::PICKUP_MANAGE));
+                $g->delete("/closed-days/{$date}", static fn($rq, $rs, $a) => $admin()->removeClosedDay($rq, $rs, $a))->add($can(P::PICKUP_MANAGE));
+            })->add($staffOnly);
         });
 
         $app->addBodyParsingMiddleware();

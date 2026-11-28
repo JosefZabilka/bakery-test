@@ -13,10 +13,13 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 {
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        return $handler->handle($request)
+        $response = $handler->handle($request);
+
+        return $response
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('X-Frame-Options', 'DENY')
-            ->withHeader('Referrer-Policy', 'same-origin')
+            // Routes may be stricter (the signed guest order link sends no-referrer).
+            ->withHeader('Referrer-Policy', $response->getHeaderLine('Referrer-Policy') ?: 'same-origin')
             ->withHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     }
 }
