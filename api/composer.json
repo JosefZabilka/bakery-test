@@ -5,13 +5,14 @@
     "license": "proprietary",
     "require": {
         "php": ">=8.3",
-        "ext-pdo": "*",
         "ext-json": "*",
         "ext-mbstring": "*",
-        "slim/slim": "^4.14",
-        "slim/psr7": "^1.7",
+        "ext-pdo": "*",
+        "openspout/openspout": "^4.24",
         "phpmailer/phpmailer": "^6.9",
         "robmorgan/phinx": "^0.16",
+        "slim/psr7": "^1.7",
+        "slim/slim": "^4.14",
         "vlucas/phpdotenv": "^5.6"
     },
     "require-dev": {

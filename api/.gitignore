@@ -4,3 +4,4 @@ vendor/
 .phpstan.cache/
 .php-cs-fixer.cache
 /public/media/
+/var/

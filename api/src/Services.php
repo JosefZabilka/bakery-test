@@ -17,7 +17,16 @@ use Bakery\Catalog\Media;
 use Bakery\Catalog\PhotoProcessor;
 use Bakery\Catalog\ProductService;
 use Bakery\Catalog\Stock;
+use Bakery\Customers\CustomerAdminService;
+use Bakery\Customers\CustomerGdpr;
+use Bakery\Export\ExportJobs;
+use Bakery\Export\ExportStorage;
+use Bakery\Export\ExportWorker;
+use Bakery\Export\GdprExportWriter;
+use Bakery\Export\OrdersExportWriter;
 use Bakery\Http\Cookies;
+use Bakery\Mail\EmailLog;
+use Bakery\Mail\EmailTemplates;
 use Bakery\Mail\Mailer;
 use Bakery\Mail\MailWorker;
 use Bakery\Mail\Outbox;
@@ -34,12 +43,16 @@ use Bakery\Reservations\ReservationRepository;
 use Bakery\Reservations\ReservationService;
 use Bakery\Reservations\ReservationStatusService;
 use Bakery\Reservations\StockGuard;
+use Bakery\Stats\StatsService;
 use Bakery\Support\Clock;
 use Bakery\Support\Config;
 use Bakery\Support\Database;
 use Bakery\Support\Idempotency;
 use Bakery\Support\RateLimiter;
 use Bakery\Support\Settings;
+use Bakery\Team\SystemStatus;
+use Bakery\Team\TeamService;
+use Bakery\Team\WorkshopService;
 
 /** Tiny lazy service container: one place that wires the app (tests swap clock, PDO, mailer). */
 final class Services
@@ -265,5 +278,81 @@ final class Services
     public function production(): ProductionService
     {
         return new ProductionService($this->pdo(), $this->clock, $this->audit());
+    }
+
+    // Phase 4 -----------------------------------------------------------------
+
+    public function team(): TeamService
+    {
+        return new TeamService(
+            $this->pdo(),
+            $this->clock,
+            $this->sessions(),
+            $this->outbox(),
+            $this->settings(),
+            $this->audit(),
+            new RateLimiter($this->pdo(), $this->clock),
+            $this->config->get('ADMIN_URL', 'http://localhost:5181/admin'),
+        );
+    }
+
+    public function workshop(): WorkshopService
+    {
+        return new WorkshopService($this->pdo(), $this->clock, $this->audit());
+    }
+
+    public function emailTemplates(): EmailTemplates
+    {
+        return new EmailTemplates($this->pdo(), $this->clock, $this->settings(), $this->config, $this->audit());
+    }
+
+    public function emailLog(): EmailLog
+    {
+        return new EmailLog($this->pdo(), $this->emailTemplates());
+    }
+
+    public function systemStatus(): SystemStatus
+    {
+        return new SystemStatus($this->pdo(), $this->clock, $this->emailTemplates());
+    }
+
+    public function customerAdmin(): CustomerAdminService
+    {
+        return new CustomerAdminService($this->pdo(), $this->clock, $this->audit());
+    }
+
+    public function customerGdpr(): CustomerGdpr
+    {
+        return new CustomerGdpr($this->pdo(), $this->clock, $this->customerAdmin(), $this->exportStorage(), $this->audit());
+    }
+
+    public function stats(): StatsService
+    {
+        return new StatsService($this->pdo(), $this->clock, $this->settings(), $this->audit());
+    }
+
+    /** Export files: EXPORT_DIR, default api/var/exports (outside the web root api/public). */
+    public function exportStorage(): ExportStorage
+    {
+        $dir = $this->config->get('EXPORT_DIR', '') ?: dirname(__DIR__) . '/var/exports';
+
+        return new ExportStorage($this->pdo(), $dir);
+    }
+
+    public function exportJobs(): ExportJobs
+    {
+        return new ExportJobs($this->pdo(), $this->clock, $this->exportStorage());
+    }
+
+    public function exportWorker(): ExportWorker
+    {
+        return new ExportWorker(
+            $this->pdo(),
+            $this->clock,
+            $this->exportStorage(),
+            new GdprExportWriter($this->customerGdpr()),
+            new OrdersExportWriter($this->stats()),
+            $this->exportJobs(),
+        );
     }
 }

@@ -7,9 +7,12 @@ namespace Bakery;
 use Bakery\Auth\Permissions as P;
 use Bakery\Http\Action\AdminActions;
 use Bakery\Http\Action\CustomerActions;
+use Bakery\Http\Action\CustomerAdminActions;
 use Bakery\Http\Action\HealthAction;
 use Bakery\Http\Action\ShopActions;
 use Bakery\Http\Action\StaffAuthActions;
+use Bakery\Http\Action\StatsActions;
+use Bakery\Http\Action\TeamActions;
 use Bakery\Http\Middleware\CsrfMiddleware;
 use Bakery\Http\Middleware\CustomerAuthMiddleware;
 use Bakery\Http\Middleware\ErrorMiddleware;
@@ -32,7 +35,7 @@ final class AppFactory
         $responses = $app->getResponseFactory();
 
         // Lazy: building the app (and /health) must not fail when the DB is down.
-        $auth = static fn(): StaffAuthActions => new StaffAuthActions($services->staffAuth(), $services->sessions(), $services->cookies());
+        $auth = static fn(): StaffAuthActions => new StaffAuthActions($services->staffAuth(), $services->sessions(), $services->cookies(), $services);
         $staffOnly = new class ($services) implements \Psr\Http\Server\MiddlewareInterface {
             public function __construct(private readonly Services $services) {}
 
@@ -53,6 +56,11 @@ final class AppFactory
                 $g->post('/logout', static fn($rq, $rs) => $auth()->logout($rq, $rs))->add($staffOnly);
                 $g->get('/me', static fn($rq, $rs) => $auth()->me($rq, $rs))->add($staffOnly);
             });
+            // Staff accept-invite page (no session yet; the token is the credential).
+            $team = static fn(): TeamActions => new TeamActions($services);
+            $token = '{token:[A-Za-z0-9_-]{20,100}}';
+            $v1->get("/admin/invitations/{$token}", static fn($rq, $rs, $a) => $team()->invitation($rq, $rs, $a));
+            $v1->post("/admin/invitations/{$token}/accept", static fn($rq, $rs, $a) => $auth()->acceptInvitation($rq, $rs, $a));
 
             $shop = static fn(): ShopActions => new ShopActions($services);
             $v1->group('/public', function (RouteCollectorProxy $g) use ($shop): void {
@@ -108,7 +116,9 @@ final class AppFactory
             // Admin: every route needs a staff session (CSRF bound to it) and its permission.
             $admin = static fn(): AdminActions => new AdminActions($services);
             $can = static fn(string $permission): RequirePermission => new RequirePermission($permission);
-            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can): void {
+            $customers = static fn(): CustomerAdminActions => new CustomerAdminActions($services);
+            $stats = static fn(): StatsActions => new StatsActions($services);
+            $v1->group('/admin', function (RouteCollectorProxy $g) use ($admin, $can, $team, $customers, $stats): void {
                 $id = '{id:[0-9]{1,10}}';
                 $date = '{date:[0-9]{4}-[0-9]{2}-[0-9]{2}}';
                 $g->get('/reservations', static fn($rq, $rs) => $admin()->reservations($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
@@ -141,6 +151,46 @@ final class AppFactory
                 $g->get('/closed-days', static fn($rq, $rs) => $admin()->closedDays($rq, $rs))->add($can(P::PICKUP_MANAGE));
                 $g->post('/closed-days', static fn($rq, $rs) => $admin()->addClosedDay($rq, $rs))->add($can(P::PICKUP_MANAGE));
                 $g->delete("/closed-days/{$date}", static fn($rq, $rs, $a) => $admin()->removeClosedDay($rq, $rs, $a))->add($can(P::PICKUP_MANAGE));
+
+                // Phase 4: Uživatelé, Role, Dílna (owner: users.manage).
+                $g->get('/users', static fn($rq, $rs) => $team()->users($rq, $rs))->add($can(P::USERS_MANAGE));
+                $g->post('/users', static fn($rq, $rs) => $team()->invite($rq, $rs))->add($can(P::USERS_MANAGE));
+                $g->patch("/users/{$id}", static fn($rq, $rs, $a) => $team()->updateUser($rq, $rs, $a))->add($can(P::USERS_MANAGE));
+                $g->post("/users/{$id}/resend-invite", static fn($rq, $rs, $a) => $team()->resendInvite($rq, $rs, $a))->add($can(P::USERS_MANAGE));
+                $g->get('/roles', static fn($rq, $rs) => $team()->roles($rq, $rs))->add($can(P::USERS_MANAGE));
+                $g->get('/workshop', static fn($rq, $rs) => $team()->workshop($rq, $rs))->add($can(P::USERS_MANAGE));
+                $g->put('/workshop/pin', static fn($rq, $rs) => $team()->workshopPin($rq, $rs))->add($can(P::USERS_MANAGE));
+                $g->get('/workshop/bakers', static fn($rq, $rs) => $team()->bakers($rq, $rs))->add($can(P::USERS_MANAGE));
+                $g->put('/workshop/bakers', static fn($rq, $rs) => $team()->saveBakers($rq, $rs))->add($can(P::USERS_MANAGE));
+
+                // E-maily, Zprávy, Stav systému, large-order threshold.
+                $g->get('/email-templates', static fn($rq, $rs) => $team()->emailTemplates($rq, $rs))->add($can(P::SETTINGS_MANAGE));
+                $g->patch('/email-templates/{key:E0[1-8]}', static fn($rq, $rs, $a) => $team()->updateEmailTemplate($rq, $rs, $a))->add($can(P::SETTINGS_MANAGE));
+                $g->get('/email-log', static fn($rq, $rs) => $team()->emailLog($rq, $rs))->add($can(P::MESSAGES_VIEW));
+                $g->get('/system-status', static fn($rq, $rs) => $team()->systemStatus($rq, $rs))->add($can(P::SYSTEM_VIEW));
+                $g->get('/settings/large-orders', static fn($rq, $rs) => $team()->largeOrders($rq, $rs))->add($can(P::SETTINGS_MANAGE));
+                $g->put('/settings/large-orders', static fn($rq, $rs) => $team()->saveLargeOrders($rq, $rs))->add($can(P::SETTINGS_MANAGE));
+
+                // Zákazníci.
+                $g->get('/customers', static fn($rq, $rs) => $customers()->list($rq, $rs))->add($can(P::CUSTOMERS_VIEW));
+                $g->get("/customers/{$id}", static fn($rq, $rs, $a) => $customers()->detail($rq, $rs, $a))->add($can(P::CUSTOMERS_VIEW));
+                $g->get("/customers/{$id}/orders", static fn($rq, $rs, $a) => $customers()->orders($rq, $rs, $a))->add($can(P::CUSTOMERS_VIEW));
+                $g->patch("/customers/{$id}", static fn($rq, $rs, $a) => $customers()->update($rq, $rs, $a))->add($can(P::CUSTOMERS_MANAGE));
+                $g->post("/customers/{$id}/{action:block|unblock}", static fn($rq, $rs, $a) => $customers()->block($rq, $rs, $a))->add($can(P::CUSTOMERS_MANAGE));
+                $g->post("/customers/{$id}/export", static fn($rq, $rs, $a) => $customers()->export($rq, $rs, $a))->add($can(P::CUSTOMERS_GDPR));
+                $g->post("/customers/{$id}/anonymise", static fn($rq, $rs, $a) => $customers()->anonymise($rq, $rs, $a))->add($can(P::CUSTOMERS_GDPR));
+                $g->delete("/customers/{$id}", static fn($rq, $rs, $a) => $customers()->delete($rq, $rs, $a))->add($can(P::CUSTOMERS_GDPR));
+                // Export jobs: the job's type decides the permission (customers.gdpr / stats.export), checked in ExportJobs.
+                $g->get("/exports/{$id}", static fn($rq, $rs, $a) => $customers()->job($rq, $rs, $a));
+                $g->get("/exports/{$id}/download", static fn($rq, $rs, $a) => $customers()->download($rq, $rs, $a));
+
+                // Statistiky objednávek.
+                $g->get('/stats/summary', static fn($rq, $rs) => $stats()->summary($rq, $rs))->add($can(P::STATS_VIEW));
+                $g->get('/stats/series', static fn($rq, $rs) => $stats()->series($rq, $rs))->add($can(P::STATS_VIEW));
+                $g->get('/stats/top-products', static fn($rq, $rs) => $stats()->topProducts($rq, $rs))->add($can(P::STATS_VIEW));
+                $g->get('/stats/heatmap', static fn($rq, $rs) => $stats()->heatmap($rq, $rs))->add($can(P::STATS_VIEW));
+                $g->get('/stats/large-orders', static fn($rq, $rs) => $stats()->largeOrders($rq, $rs))->add($can(P::STATS_VIEW));
+                $g->post('/stats/export', static fn($rq, $rs) => $stats()->export($rq, $rs))->add($can(P::STATS_EXPORT));
             })->add($staffOnly);
         });
 

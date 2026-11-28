@@ -20,6 +20,7 @@ final class StaffAuthActions
         private readonly StaffAuthService $auth,
         private readonly SessionStore $sessions,
         private readonly Cookies $cookies,
+        private readonly ?\Bakery\Services $services = null,
     ) {}
 
     public function csrf(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -43,6 +44,20 @@ final class StaffAuthActions
         );
 
         return $this->signedIn($response, $result['token'], $csrf, $remember, $result['expiresAt']);
+    }
+
+    /**
+     * POST /admin/invitations/{token}/accept {name, password}: sets the account up and signs in.
+     *
+     * @param array<string, string> $args
+     */
+    public function acceptInvitation(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        \assert($this->services !== null);
+        $csrf = Tokens::random();
+        $result = $this->services->team()->acceptInvitation($args['token'], Json::body($request), $csrf, Json::ip($request), $request->getHeaderLine('User-Agent'));
+
+        return $this->signedIn($response, $result['token'], $csrf, false, $result['expiresAt']);
     }
 
     private function signedIn(ResponseInterface $response, string $token, string $csrf, bool $remember, \DateTimeImmutable $expiresAt): ResponseInterface
