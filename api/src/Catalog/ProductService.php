@@ -76,10 +76,11 @@ final class ProductService
         return Database::transaction($this->pdo, function () use ($data, $staff, $ip): array {
             $now = $this->clock->nowDb();
             $sort = (int) Database::run($this->pdo, 'SELECT COALESCE(MAX(sort), 0) + 1 FROM products WHERE category_id = ?', [$data['category_id']])->fetchColumn();
-            Database::run($this->pdo, 'INSERT INTO products (category_id, name, slug, description, weight_g, price_czk, default_daily_limit, visible_on_web, sort, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-                $data['category_id'], $data['name'], $this->uniqueSlug((string) $data['name'], null), $data['description'], $data['weight_g'],
-                $data['price_czk'], $data['default_daily_limit'], $data['visible_on_web'] ?? true ? 1 : 0, $sort, $now,
+            Database::run($this->pdo, 'INSERT INTO products (category_id, name, slug, description, allergens, weight_g, price_czk, default_daily_limit, visible_on_web, featured, sort, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+                $data['category_id'], $data['name'], $this->uniqueSlug((string) $data['name'], null), $data['description'],
+                isset($data['allergens']) ? json_encode($data['allergens'], JSON_THROW_ON_ERROR) : null, $data['weight_g'],
+                $data['price_czk'], $data['default_daily_limit'], $data['visible_on_web'] ?? true ? 1 : 0, ($data['featured'] ?? false) ? 1 : 0, $sort, $now,
             ]);
             $id = (int) $this->pdo->lastInsertId();
             $this->setBakingDays($id, $data['baking_days'] ?? [2, 3, 4, 5, 6]);
@@ -108,10 +109,14 @@ final class ProductService
             }
             $sets = [];
             $params = [];
-            foreach (['category_id', 'name', 'description', 'weight_g', 'price_czk', 'default_daily_limit', 'visible_on_web'] as $column) {
+            foreach (['category_id', 'name', 'description', 'allergens', 'weight_g', 'price_czk', 'default_daily_limit', 'visible_on_web', 'featured'] as $column) {
                 if (array_key_exists($column, $data)) {
                     $sets[] = "`{$column}` = ?";
-                    $params[] = is_bool($data[$column]) ? (int) $data[$column] : $data[$column];
+                    $params[] = match (true) {
+                        is_bool($data[$column]) => (int) $data[$column],
+                        is_array($data[$column]) => json_encode($data[$column], JSON_THROW_ON_ERROR),
+                        default => $data[$column],
+                    };
                 }
             }
             if (isset($data['name']) && $data['name'] !== $row['name']) {
@@ -217,16 +222,37 @@ final class ProductService
      */
     public function offer(\DateTimeImmutable $date, ?string $category): array
     {
-        $sql = 'SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p JOIN product_categories c ON c.id = p.category_id
-            WHERE p.deleted_at IS NULL AND p.visible_on_web = 1';
-        $params = [];
         if ($category !== null && $category !== '') {
-            $sql .= ' AND c.slug = ?';
-            $params[] = $category;
+            return $this->offerWhere($date, 'c.slug = ?', [$category]);
         }
-        $rows = Database::all($this->pdo, $sql . ' ORDER BY c.sort, p.sort, p.name', $params);
-        $stock = $this->stock->forDay($date, array_map(static fn(array $r): int => (int) $r['id'], $rows));
-        $days = $this->bakingDays(array_map(static fn(array $r): int => (int) $r['id'], $rows));
+
+        return $this->offerWhere($date);
+    }
+
+    /**
+     * Visible products matching an extra SQL condition (aliases p = products, c = product_categories),
+     * as offer cards with the stock of $date. Ordered by category, then product order.
+     *
+     * @param list<scalar> $params
+     * @return list<array<string, mixed>>
+     */
+    public function offerWhere(\DateTimeImmutable $date, string $where = '1 = 1', array $params = [], string $order = 'c.sort, p.sort, p.name', ?int $limit = null): array
+    {
+        $sql = 'SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p JOIN product_categories c ON c.id = p.category_id
+            WHERE p.deleted_at IS NULL AND p.visible_on_web = 1 AND (' . $where . ') ORDER BY ' . $order . ($limit === null ? '' : ' LIMIT ' . max(1, $limit));
+
+        return $this->offerCards(Database::all($this->pdo, $sql, $params), $date);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows products joined with category_slug / category_name
+     * @return list<array<string, mixed>>
+     */
+    public function offerCards(array $rows, \DateTimeImmutable $date): array
+    {
+        $ids = array_map(static fn(array $r): int => (int) $r['id'], $rows);
+        $stock = $this->stock->forDay($date, $ids);
+        $days = $this->bakingDays($ids);
         $out = [];
         foreach ($rows as $r) {
             $id = (int) $r['id'];
@@ -241,18 +267,25 @@ final class ProductService
                 'priceCzk' => (int) $r['price_czk'],
                 'photo' => $this->media->photo(is_string($r['photo_path']) ? $r['photo_path'] : null, is_string($r['photo_variants']) ? $r['photo_variants'] : null),
                 'bakingDays' => $days[$id] ?? [],
+                'featured' => (bool) ($r['featured'] ?? false),
                 'remaining' => $s['remaining'],
-                'availability' => match (true) {
-                    !$s['baked'] => 'not_baked',
-                    $s['remaining'] === null => 'available',
-                    $s['remaining'] === 0 => 'sold_out',
-                    $s['remaining'] <= 5 => 'last',
-                    default => 'available',
-                },
+                'availability' => self::availability($s),
             ];
         }
 
         return $out;
+    }
+
+    /** @param array{baked: bool, remaining: int|null} $stock one product's Stock::forDay entry */
+    public static function availability(array $stock): string
+    {
+        return match (true) {
+            !$stock['baked'] => 'not_baked',
+            $stock['remaining'] === null => 'available',
+            $stock['remaining'] === 0 => 'sold_out',
+            $stock['remaining'] <= 5 => 'last',
+            default => 'available',
+        };
     }
 
     /**
@@ -317,6 +350,19 @@ final class ProductService
                 $fields['visibleOnWeb'] = 'Neplatná hodnota.';
             }
             $data['visible_on_web'] = (bool) $body['visibleOnWeb'];
+        }
+        if (array_key_exists('featured', $body)) {
+            if (!is_bool($body['featured'])) {
+                $fields['featured'] = 'Neplatná hodnota.';
+            }
+            $data['featured'] = (bool) $body['featured'];
+        }
+        if (array_key_exists('allergens', $body)) {
+            $allergens = Allergens::parse($body['allergens']);
+            if ($allergens === false) {
+                $fields['allergens'] = 'Alergeny vyberte ze seznamu 1 až 14, nebo nechte prázdné.';
+            }
+            $data['allergens'] = $allergens === false ? null : $allergens;
         }
         if (array_key_exists('bakingDays', $body)) {
             $days = $body['bakingDays'];
@@ -413,6 +459,8 @@ final class ProductService
             'priceCzk' => (int) $r['price_czk'],
             'dailyLimit' => $r['default_daily_limit'] === null ? null : (int) $r['default_daily_limit'],
             'visibleOnWeb' => (bool) $r['visible_on_web'],
+            'featured' => (bool) ($r['featured'] ?? false),
+            'allergens' => Allergens::codes($r['allergens'] ?? null),
             'bakingDays' => $days[(int) $r['id']] ?? [],
             'bakesToday' => in_array($today, $days[(int) $r['id']] ?? [], true),
             'photo' => $this->media->photo(is_string($r['photo_path']) ? $r['photo_path'] : null, is_string($r['photo_variants']) ? $r['photo_variants'] : null),
