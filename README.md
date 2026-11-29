@@ -51,9 +51,17 @@ make package  # dist/bakery-install.zip (+ the same unpacked in dist/www/): webs
 ```
 
 The host needs only Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8: no shell, Composer,
-Node or cron. Steps for the bakery (Czech, 5 steps): `docs/install-ftp.md`. In short: upload `www/`,
-open `/install/` (server check, database and owner account; it writes `api/.env`, creates the
-tables, seeds and locks itself), delete `install/`. E-mails and exports run after API requests
+Node or cron. Five steps (detailed Czech guide for the bakery: `docs/install-ftp.md`):
+
+1. Create a MySQL 8 database (`utf8mb4`) in the hosting panel and note its credentials.
+2. Unzip `bakery-install.zip` and upload the **contents** of `www/` (incl. `.htaccess` files)
+   to the domain root over FTP.
+3. Open `https://your-domain/install/`: it checks the server, asks for the database and the
+   owner account, writes `api/.env`, creates the tables, seeds and locks itself.
+4. Delete the `install/` folder over FTP.
+5. Sign in at `/admin/` as the owner, fill in the bakery details and SMTP, make a test booking.
+
+E-mails and exports run after API requests
 (`WORKER_AUTO=1`, at most once a minute); `/api/cron.php?token=<CRON_TOKEN>` is an optional URL
 cron. Templates for `.htaccess` and the installer: `deploy/ftp/`; logic in `api/src/Install/`.
 
