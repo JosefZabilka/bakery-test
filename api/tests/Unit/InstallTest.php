@@ -122,6 +122,37 @@ final class InstallTest extends TestCase
         self::assertSame('http://127.0.0.1:8787', Dotenv::parse(Installer::envFile(self::input(['webUrl' => 'http://127.0.0.1:8787']), $secrets))['ALLOWED_ORIGINS']);
     }
 
+    public function testSystemOnASubdomainServesTheWebsiteFromAnotherHost(): void
+    {
+        $env = Dotenv::parse(Installer::envFile(self::input([
+            'systemUrl' => 'https://system.pekarna.example/',
+            'webUrl' => 'https://pekarna.example',
+        ]), Installer::newSecrets()));
+
+        self::assertSame('https://pekarna.example', $env['WEB_URL'], 'order links in e-mails go to the website');
+        self::assertSame('https://system.pekarna.example/admin', $env['ADMIN_URL']);
+        self::assertSame('https://pekarna.example,https://www.pekarna.example,https://system.pekarna.example', $env['ALLOWED_ORIGINS']);
+        self::assertSame('https://system.pekarna.example/media', $env['MEDIA_URL'], 'the website has no /media of its own');
+        self::assertSame('1', $env['COOKIE_SECURE']);
+
+        $same = Dotenv::parse(Installer::envFile(self::input(['systemUrl' => 'https://pekarna.example']), Installer::newSecrets()));
+        self::assertSame('/media', $same['MEDIA_URL']);
+        self::assertSame('https://pekarna.example,https://www.pekarna.example', $same['ALLOWED_ORIGINS']);
+        self::assertSame($same['ADMIN_URL'], Dotenv::parse(Installer::envFile(self::input(), Installer::newSecrets()))['ADMIN_URL'], 'no systemUrl = system on the website');
+    }
+
+    public function testWebsiteAndSystemMustShareTheSiteAndTheScheme(): void
+    {
+        self::assertSame([], Installer::validate(self::input(['systemUrl' => 'https://system.pekarna.example'])));
+        self::assertSame([], Installer::validate(self::input(['systemUrl' => 'https://pekarna.example', 'webUrl' => 'https://www.pekarna.example'])));
+        self::assertSame([], Installer::validate(self::input(['systemUrl' => 'http://127.0.0.1:8792', 'webUrl' => 'http://127.0.0.1:8791'])));
+        self::assertArrayHasKey('webUrl', Installer::validate(self::input(['systemUrl' => 'https://system.jina-domena.example'])), 'cookies would not reach the system');
+        self::assertArrayHasKey('webUrl', Installer::validate(self::input(['systemUrl' => 'http://system.pekarna.example'])));
+        self::assertArrayHasKey('systemUrl', Installer::validate(self::input(['systemUrl' => 'https://system.pekarna.example/api'])));
+        self::assertTrue(Installer::sameSite('http://pekarna.localhost:8791', 'http://system.pekarna.localhost:8791'));
+        self::assertFalse(Installer::sameSite('http://127.0.0.1', 'http://127.0.0.2'));
+    }
+
     public function testNewSecretsAreUsable(): void
     {
         $secrets = Installer::newSecrets();

@@ -127,8 +127,9 @@ if (!Installer::allOk($checks)) {
     return;
 }
 
-$fields = ['webUrl', 'dbHost', 'dbPort', 'dbName', 'dbUser', 'dbPass', 'ownerName', 'ownerEmail', 'ownerPassword', 'ownerPassword2'];
+$fields = ['systemUrl', 'webUrl', 'dbHost', 'dbPort', 'dbName', 'dbUser', 'dbPass', 'ownerName', 'ownerEmail', 'ownerPassword', 'ownerPassword2'];
 $in = array_fill_keys($fields, '');
+$in['systemUrl'] = $here;
 $in['webUrl'] = $here;
 $in['dbHost'] = 'localhost';
 $in['dbPort'] = '3306';
@@ -149,11 +150,16 @@ if ($method === 'POST' && ($_POST['action'] ?? '') === 'install') {
     if ($errors === []) {
         $result = $installer->install($in);
         if ($result->ok) {
+            $system = (string) Installer::normalizeUrl(Installer::systemInput($in));
             $web = (string) Installer::normalizeUrl($in['webUrl']);
             $page('Hotovo', '<h1>Hotovo, pekárna je nainstalovaná</h1>'
                 . '<p class="ok">Databáze je připravená, účet majitele <strong>' . $e(strtolower(trim($in['ownerEmail']))) . '</strong> je založený a instalátor se zamkl.</p>'
                 . $deleteNote
-                . '<h2>Co dál</h2><ol><li>Přihlaste se do <a href="' . $e($web) . '/admin/">administrace</a>.</li>'
+                . '<h2>Co dál</h2><ol>'
+                . ($web === $system
+                    ? '<li>Nahrajte web pro zákazníky (obsah složky <code>www/</code> z <code>bakery-website.zip</code>) do stejné složky.</li>'
+                    : '<li>Nahrajte web pro zákazníky (obsah složky <code>www/</code> z <code>bakery-website.zip</code>) na <code>' . $e($web) . '</code> a v jeho souboru <code>config.js</code> vyplňte <code>apiUrl: \'' . $e($system) . '\'</code>.</li>')
+                . '<li>Přihlaste se do <a href="' . $e($system) . '/admin/">administrace</a>.</li>'
                 . '<li>V Nastavení vyplňte údaje pekárny a u e-mailů server SMTP (údaje dává hosting k e-mailové schránce).</li>'
                 . '<li>Ukázkovou nabídku v Produktech upravte nebo smažte.</li></ol>'
                 . '<p class="hint">E-maily a exporty se odesílají samy při používání webu, cron není potřeba.</p>');
@@ -182,7 +188,10 @@ $page('Instalace', '<h1>Instalace pekárny</h1>'
     . ($alert !== '' ? '<p class="alert" role="alert">' . $alert . '</p>' : '')
     . '<details' . ($method === 'POST' ? '' : ' open') . '><summary>Kontrola serveru: vše v pořádku</summary>' . $checksHtml . '</details>'
     . '<form method="post" novalidate><input type="hidden" name="action" value="install">'
-    . '<fieldset><legend>Web</legend>' . $field('webUrl', 'Adresa webu', 'url', 'url', 'Doména, na které web poběží, s https://.') . '</fieldset>'
+    . '<fieldset><legend>Adresy</legend>'
+    . $field('systemUrl', 'Adresa systému', 'url', 'url', 'Doména, na kterou nahráváte tento balíček (administrace a API), s https://.')
+    . $field('webUrl', 'Adresa webu pro zákazníky', 'url', 'url', 'Kde poběží web z bakery-website.zip. Na stejné doméně jako systém nechte stejnou adresu, jinak třeba https://pekarna.cz pro systém na https://system.pekarna.cz.')
+    . '</fieldset>'
     . '<fieldset><legend>Databáze MySQL</legend><p class="hint">Údaje k databázi, kterou jste založili v administraci hostingu.</p>'
     . '<div class="row"><div>' . $field('dbHost', 'Server', 'text', 'off') . '</div><div class="port">' . $field('dbPort', 'Port', 'text', 'off') . '</div></div>'
     . $field('dbName', 'Název databáze', 'text', 'off') . $field('dbUser', 'Uživatel', 'text', 'off') . $field('dbPass', 'Heslo k databázi', 'password', 'off')

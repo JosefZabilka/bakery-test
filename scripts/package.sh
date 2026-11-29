@@ -1,28 +1,41 @@
 #!/usr/bin/env bash
-# Builds dist/ for shared hosting: dist/www/ (upload its contents into the web root by FTP) and
-# dist/bakery-install.zip (the same + the guide), then docs/install-ftp.md (copied as
-# dist/NAVOD-INSTALACE.md): the host needs no shell, the browser installer /install/ does the rest.
-# Nothing is uploaded from here.
+# Builds two packages for shared hosting (docs/install-ftp.md), nothing is uploaded from here:
+#   dist/bakery-website.zip  the customer website as plain static files (HTML/CSS/JS + .htaccess):
+#                            upload www/ into a web root, no install step. config.js in it says
+#                            where the system is ('' = the same domain).
+#   dist/bakery-system.zip   API, /admin/, /dilna/, media/ and the browser installer /install/:
+#                            upload www/, open /install/, fill in the database and the owner.
+# Both unpacked in dist/website/www and dist/system/www; each zip = NAVOD-INSTALACE.md, BUILD.txt, www/.
 #
-#   make package                                  website as a single-page app (works with any catalogue)
-#   make package PRERENDER_API=https://domena.cz  website with prerendered pages from that API (SEO),
-#                                                 SITE_URL overrides the canonical origin
+#   make package                                    website as a single-page shell (any catalogue)
+#   make package SYSTEM_URL=https://system.pekarna.cz
+#                                                   website prerendered from that system's API (SEO) and
+#                                                   config.js pointing at it (system on a subdomain)
+#   make package PRERENDER_API=https://pekarna.cz   prerendered, system on the website's own domain
+#   SITE_URL overrides the canonical origin of the prerendered pages (default: the shop's web URL).
 #
-# The package never contains .env, uploaded photos, exports, tests or dev dependencies.
+# The packages never contain .env, uploaded photos, exports, tests or dev dependencies.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="${DIST:-$ROOT/dist}"
-WWW="$DIST/www"
+WEB_OUT="$DIST/website/www"
+SYS_OUT="$DIST/system/www"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
-PRERENDER_API="${PRERENDER_API:-}"
+SYSTEM_URL="${SYSTEM_URL:-}"
+SYSTEM_URL="${SYSTEM_URL%/}"
+PRERENDER_API="${PRERENDER_API:-$SYSTEM_URL}"
 # An empty SITE_URL would win over the shop's web URL in the prerender.
 [ -n "${SITE_URL:-}" ] || unset SITE_URL
 cd "$ROOT"
 
+if [ -n "$SYSTEM_URL" ] && ! [[ "$SYSTEM_URL" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+  echo "SYSTEM_URL must be an origin like https://system.pekarna.cz (no path): $SYSTEM_URL" >&2
+  exit 1
+fi
 # Node dependencies: installed here, so `make package` works on a fresh clone. npm ci runs when
 # node_modules is missing or older than package-lock.json (npm writes node_modules/.package-lock.json
-# on every install). PHP dependencies are installed into the package itself further down.
+# on every install). PHP dependencies are installed into the system package itself further down.
 if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
   echo "› npm ci (node_modules missing or older than package-lock.json)"
   npm ci --no-audit --no-fund
@@ -38,8 +51,9 @@ case "$DIST" in
 esac
 
 rm -rf "$DIST"
-mkdir -p "$WWW"
+mkdir -p "$WEB_OUT" "$SYS_OUT"
 
+# ── bakery-website.zip ────────────────────────────────────────────────────────────────────────
 echo "› website"
 if [ -n "$PRERENDER_API" ]; then
   API_URL="$PRERENDER_API" npm run build:static -w web
@@ -48,33 +62,42 @@ else
   npm run build -w web
   web_mode="single-page app"
 fi
-cp -R web/dist/. "$WWW/"
+cp -R web/dist/. "$WEB_OUT/"
 if [ -z "$PRERENDER_API" ]; then
-  cp deploy/ftp/web-spa.htaccess "$WWW/.htaccess"
+  cp deploy/ftp/web-spa.htaccess "$WEB_OUT/.htaccess"
 else
   # Shared hosts often refuse `Options` in .htaccess (AllowOverride without Options): the whole site
   # then answers 500. The rewrite rules map the prerendered pages themselves, so MultiViews can stay
   # as the host has it.
-  sed -i.bak 's/^Options -MultiViews$/# Options -MultiViews (left out of the FTP package, see scripts\/package.sh)/' "$WWW/.htaccess"
-  rm -f "$WWW/.htaccess.bak"
-  if grep -q '^Options' "$WWW/.htaccess"; then echo "web .htaccess still sets Options" >&2; exit 1; fi
+  sed -i.bak 's/^Options -MultiViews$/# Options -MultiViews (left out of the FTP package, see scripts\/package.sh)/' "$WEB_OUT/.htaccess"
+  rm -f "$WEB_OUT/.htaccess.bak"
+  if grep -q '^Options' "$WEB_OUT/.htaccess"; then echo "web .htaccess still sets Options" >&2; exit 1; fi
+fi
+if [ -n "$SYSTEM_URL" ]; then
+  sed -i.bak "s#apiUrl: ''#apiUrl: '$SYSTEM_URL'#" "$WEB_OUT/config.js"
+  rm -f "$WEB_OUT/config.js.bak"
+  grep -q "apiUrl: '$SYSTEM_URL'" "$WEB_OUT/config.js" || { echo "config.js: apiUrl not set" >&2; exit 1; }
+  web_api="$SYSTEM_URL"
+else
+  web_api="same domain"
 fi
 
+# ── bakery-system.zip ─────────────────────────────────────────────────────────────────────────
 echo "› admin"
 npm run build -w admin
-mkdir -p "$WWW/admin"
-cp -R admin/dist/. "$WWW/admin/"
-cp deploy/ftp/admin.htaccess "$WWW/admin/.htaccess"
+mkdir -p "$SYS_OUT/admin"
+cp -R admin/dist/. "$SYS_OUT/admin/"
+cp deploy/ftp/admin.htaccess "$SYS_OUT/admin/.htaccess"
 
 echo "› workshop app"
 npm run build -w workshop
-mkdir -p "$WWW/dilna"
-cp -R workshop/dist/. "$WWW/dilna/"
-cp deploy/ftp/dilna.htaccess "$WWW/dilna/.htaccess"
+mkdir -p "$SYS_OUT/dilna"
+cp -R workshop/dist/. "$SYS_OUT/dilna/"
+cp deploy/ftp/dilna.htaccess "$SYS_OUT/dilna/.htaccess"
 
 # Source maps and Vite's build manifest only help debugging/the prerender and make the upload larger.
-find "$WWW" -name '*.map' -type f -delete
-find "$WWW" -name '.vite' -type d -prune -exec rm -rf {} +
+find "$DIST" -name '*.map' -type f -delete
+find "$DIST" -name '.vite' -type d -prune -exec rm -rf {} +
 
 echo "› api (composer --no-dev)"
 # '/.*' = every dotfile of the api root: .env*, tool caches (.phpstan.cache, .phpunit.cache), configs.
@@ -83,39 +106,58 @@ rsync -a \
   --exclude '/docs/' --exclude '/public/media/' --exclude '/phpstan*' \
   --exclude '/phpunit*' --exclude '/db/docker-init/' \
   --exclude '.DS_Store' \
-  api/ "$WWW/api/"
-$COMPOSER_BIN install -d "$WWW/api" --no-dev --optimize-autoloader --no-interaction --no-progress --quiet
-cp deploy/ftp/api.htaccess "$WWW/api/.htaccess"
-mkdir -p "$WWW/api/var/exports" "$WWW/media"
-cp deploy/ftp/media.htaccess "$WWW/media/.htaccess"
+  api/ "$SYS_OUT/api/"
+$COMPOSER_BIN install -d "$SYS_OUT/api" --no-dev --optimize-autoloader --no-interaction --no-progress --quiet
+cp deploy/ftp/api.htaccess "$SYS_OUT/api/.htaccess"
+mkdir -p "$SYS_OUT/api/var/exports" "$SYS_OUT/media"
+cp deploy/ftp/media.htaccess "$SYS_OUT/media/.htaccess"
+cp deploy/ftp/system-index.php "$SYS_OUT/index.php"
 
 echo "› browser installer (/install/)"
-mkdir -p "$WWW/install"
-cp deploy/ftp/install/index.php deploy/ftp/install/app.php deploy/ftp/install/.htaccess "$WWW/install/"
+mkdir -p "$SYS_OUT/install"
+cp deploy/ftp/install/index.php deploy/ftp/install/app.php deploy/ftp/install/.htaccess "$SYS_OUT/install/"
 
-cp docs/install-ftp.md "$DIST/NAVOD-INSTALACE.md"
+# ── guide, build info, guards, zips ───────────────────────────────────────────────────────────
 commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 dirty="$(git status --porcelain 2>/dev/null | head -1)"
-{
-  echo "commit: $commit${dirty:+ (+ uncommitted changes)}"
-  echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "website: $web_mode"
-} > "$DIST/BUILD.txt"
+built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+for part in website system; do
+  cp docs/install-ftp.md "$DIST/$part/NAVOD-INSTALACE.md"
+  {
+    echo "package: bakery-$part.zip"
+    echo "commit: $commit${dirty:+ (+ uncommitted changes)}"
+    echo "built: $built"
+    if [ "$part" = website ]; then
+      echo "website: $web_mode"
+      echo "system (config.js apiUrl): $web_api"
+    fi
+  } > "$DIST/$part/BUILD.txt"
+done
 
-# Guard: no secrets, state or dev-only files in the package.
+# No secrets, state or dev-only files; and each part only has its own folders (the website must
+# not overwrite the system's, or the other way round, when both go into one web root).
 leaks="$(find "$DIST" \( -name '.env' -o -name '.env.*' -o -name '*.map' -o -name 'install.lock' -o -name 'auto-worker.stamp' \
   -o -path '*/vendor/phpunit' -o -path '*/api/tests' -o -path '*/media/mock' -o -path '*/api/.*cache' \) -print)"
+for d in api admin dilna media install; do
+  [ ! -e "$WEB_OUT/$d" ] || leaks="$leaks"$'\n'"$WEB_OUT/$d (belongs to the system)"
+done
+for f in index.html .htaccess config.js assets; do
+  [ ! -e "$SYS_OUT/$f" ] || leaks="$leaks"$'\n'"$SYS_OUT/$f (belongs to the website)"
+done
+leaks="$(printf '%s' "$leaks" | sed '/^$/d')"
 if [ -n "$leaks" ]; then
   echo "Package contains files that must not be uploaded:" >&2
   echo "$leaks" >&2
   exit 1
 fi
 
-# One file to hand over: the guide, BUILD.txt and www/ (dotfiles like .htaccess included).
-(cd "$DIST" && zip -qrX bakery-install.zip NAVOD-INSTALACE.md BUILD.txt www -x '*.DS_Store')
-if unzip -Z1 "$DIST/bakery-install.zip" | grep -E '(^|/)\.env($|\.)|install\.lock$' >&2; then
-  echo "bakery-install.zip contains files that must not be uploaded" >&2
-  exit 1
-fi
+for part in website system; do
+  (cd "$DIST/$part" && zip -qrX "$DIST/bakery-$part.zip" NAVOD-INSTALACE.md BUILD.txt www -x '*.DS_Store')
+  if unzip -Z1 "$DIST/bakery-$part.zip" | grep -E '(^|/)\.env($|\.)|install\.lock$' >&2; then
+    echo "bakery-$part.zip contains files that must not be uploaded" >&2
+    exit 1
+  fi
+done
 
-echo "✓ $DIST ($(du -sh "$WWW" | cut -f1), zip $(du -h "$DIST/bakery-install.zip" | cut -f1), website: $web_mode)"
+echo "✓ $DIST/bakery-website.zip ($(du -h "$DIST/bakery-website.zip" | cut -f1), $web_mode, system: $web_api)"
+echo "✓ $DIST/bakery-system.zip ($(du -h "$DIST/bakery-system.zip" | cut -f1))"

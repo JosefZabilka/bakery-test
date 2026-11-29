@@ -53,8 +53,8 @@ admin: ## Admin (Vite) on http://localhost:$(ADMIN_PORT)/admin/
 workshop: ## Workshop app for the bakers' tablet/phone (Vite) on http://localhost:$(WORKSHOP_PORT)/dilna/
 	npm run dev -w workshop -- --port $(WORKSHOP_PORT) --strictPort --host
 
-package: ## Build dist/www + dist/bakery-install.zip for FTP upload and the browser installer (docs/install-ftp.md); PRERENDER_API=<url> prerenders the website
-	COMPOSER_BIN="$(COMPOSER_BIN)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" ./scripts/package.sh
+package: ## Build dist/bakery-website.zip (static website) + dist/bakery-system.zip (API, admin, installer) for FTP (docs/install-ftp.md); SYSTEM_URL=<url> prerenders the website from that system and points config.js at it
+	COMPOSER_BIN="$(COMPOSER_BIN)" SYSTEM_URL="$(SYSTEM_URL)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" ./scripts/package.sh
 
 migrate: ## Run DB migrations
 	cd api && vendor/bin/phinx migrate

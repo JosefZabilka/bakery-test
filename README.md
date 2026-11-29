@@ -45,25 +45,32 @@ make check    # = scripts/ci.sh: php-cs-fixer, PHPStan, PHPUnit, ESLint, tsc, Vi
 ## Install on shared hosting (FTP)
 
 ```bash
-make package  # dist/bakery-install.zip (+ the same unpacked in dist/www/): website, /admin/, /dilna/,
-              # the API with vendor/ (composer --no-dev) and the browser installer /install/
-              # works on a fresh clone: runs npm ci itself when node_modules is missing or stale; needs Composer
+make package  # dist/bakery-website.zip: the customer website as static files (HTML/CSS/JS + .htaccess, config.js)
+              # dist/bakery-system.zip:  API (vendor/ via composer --no-dev), /admin/, /dilna/, media/, installer /install/
+              # SYSTEM_URL=https://system.example.cz prerenders the website from that system and points config.js at it
+              # (PRERENDER_API=<url> when the system shares the website's domain); runs npm ci itself; needs Composer
 ```
 
-The host needs only Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8: no shell, Composer,
-Node or cron. Five steps (detailed Czech guide for the bakery: `docs/install-ftp.md`):
+The system needs Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8; the website only Apache.
+No shell, Composer, Node or cron on the host. Both go into one web root, or the system onto a
+subdomain of the website (cookies need the same site). Five steps (Czech guide for the bakery:
+`docs/install-ftp.md`):
 
 1. Create a MySQL 8 database (`utf8mb4`) in the hosting panel and note its credentials.
-2. Unzip `bakery-install.zip` and upload the **contents** of `www/` (incl. `.htaccess` files)
-   to the domain root over FTP.
-3. Open `https://your-domain/install/`: it checks the server, asks for the database and the
-   owner account, writes `api/.env`, creates the tables, seeds and locks itself.
-4. Delete the `install/` folder over FTP.
+2. Upload the **contents** of `www/` from `bakery-system.zip` (incl. `.htaccess` files) to the
+   system's (sub)domain root.
+3. Open `https://system-domain/install/`: it checks the server, asks for the website address,
+   the database and the owner account, writes `api/.env`, creates the tables, seeds and locks
+   itself. Delete `install/` over FTP.
+4. Upload the contents of `www/` from `bakery-website.zip` to the website's root (the same folder
+   when it shares the domain). System on a subdomain: set `apiUrl` in `config.js` to its address.
 5. Sign in at `/admin/` as the owner, fill in the bakery details and SMTP, make a test booking.
 
-E-mails and exports run after API requests
-(`WORKER_AUTO=1`, at most once a minute); `/api/cron.php?token=<CRON_TOKEN>` is an optional URL
-cron. Templates for `.htaccess` and the installer: `deploy/ftp/`; logic in `api/src/Install/`.
+The website calls `<apiUrl>/api/v1` with credentials; the installer puts the website's origin
+into `ALLOWED_ORIGINS` and makes `MEDIA_URL` absolute when the website is on another host.
+E-mails and exports run after API requests (`WORKER_AUTO=1`, at most once a minute);
+`/api/cron.php?token=<CRON_TOKEN>` is an optional URL cron. Templates for `.htaccess` and the
+installer: `deploy/ftp/`; logic in `api/src/Install/`.
 
 ## Connect an existing bakery website
 

@@ -185,7 +185,7 @@ export function OfferPage() {
           </div>
         ) : allSoldOut && day ? (
           <div className={styles.empty}>
-            <img className={styles.emptyPhoto} src="/media/mock/bread-bag.jpg" alt="" width={358} height={220} />
+            <img className={styles.emptyPhoto} src="/img/bread-bag-716.jpg" alt="" width={358} height={220} />
             <h2 className={styles.h2}>{`Na ${dayAcc(day.date)} už je vyprodáno`}</h2>
             <p className={styles.muted}>
               {`Všechno pečivo na ${dayAcc(day.date, false)} je zarezervované.`}

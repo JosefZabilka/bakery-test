@@ -1,52 +1,68 @@
 # Instalace na webhosting přes FTP
 
 Návod pro běžný sdílený hosting bez příkazové řádky. Stačí FTP klient a prohlížeč: na hostingu
-se nic nespouští ručně a cron není potřeba. Balíček `bakery-install.zip` obsahuje web pro
-zákazníky (`/`), administraci (`/admin/`), aplikaci pro dílnu (`/dilna/`), API (`/api/`)
-a instalátor (`/install/`). Všechno běží v kořeni jedné domény (nebo subdomény).
+se nic nespouští ručně a cron není potřeba. Pekárna má dva balíčky:
 
-**Hosting musí mít:** PHP 8.3 nebo novější, MySQL 8 (ne MariaDB), Apache s `mod_rewrite`
-a soubory `.htaccess`, HTTPS pro doménu. Chybějící rozšíření PHP vypíše instalátor.
+- **`bakery-system.zip`**: systém, tedy administrace (`/admin/`), aplikace pro dílnu (`/dilna/`),
+  API (`/api/`), fotky (`media/`) a instalátor (`/install/`). Instaluje se v prohlížeči.
+- **`bakery-website.zip`**: web pro zákazníky, jen statické soubory (HTML, CSS, JS). Nahraje se
+  jako každý jiný web, nic se neinstaluje.
+
+Oba balíčky můžou být na **stejné doméně** (nahrají se do jedné složky), nebo systém na
+**subdoméně** (např. web na `pekarna.cz`, systém na `system.pekarna.cz`). Jiná doména než
+subdoména webu nejde: zákaznické účty by pak nefungovaly.
+
+**Hosting pro systém musí mít:** PHP 8.3 nebo novější, MySQL 8 (ne MariaDB), Apache s `mod_rewrite`
+a soubory `.htaccess`, HTTPS. Chybějící rozšíření PHP vypíše instalátor. Web pro zákazníky
+potřebuje jen Apache s `.htaccess`.
 
 ## Postup (5 kroků)
 
 1. **Založte databázi** v administraci hostingu: MySQL 8, kódování `utf8mb4` (porovnávání
    `utf8mb4_czech_ci`, jde-li vybrat). Poznamenejte si server, port, název databáze,
    uživatele a heslo.
-2. **Nahrajte soubory**: rozbalte `bakery-install.zip` u sebe v počítači a celý **obsah**
-   složky `www/` (ne složku samotnou) nahrajte přes FTP do kořenové složky domény. Ve FTP
-   klientovi zapněte zobrazení skrytých souborů, ať se nahrají i soubory `.htaccess`.
-3. **Spusťte instalaci**: otevřete `https://vase-domena.cz/install/`. Instalátor zkontroluje
-   PHP, jeho rozšíření a zápis do složek (co chybí, vypíše i s radou). Pak vyplníte údaje
-   k databázi z kroku 1 a e-mail a heslo majitele. Po odeslání (asi půl minuty) zapíše
-   nastavení, vytvoří tabulky, ukázkovou nabídku a účet majitele a **sám se zamkne**.
-4. **Smažte složku `install/`** přes FTP. Zamčený instalátor už nic neudělá, ale na webu
-   nemá co dělat.
-5. **Přihlaste se** do `https://vase-domena.cz/admin/` jako majitel. V Nastavení vyplňte údaje
+2. **Nahrajte systém**: rozbalte `bakery-system.zip` u sebe v počítači a **obsah** složky `www/`
+   (ne složku samotnou) nahrajte přes FTP do kořenové složky domény, kde má systém běžet
+   (stejná doména jako web, nebo jeho subdoména). Ve FTP klientovi zapněte zobrazení skrytých
+   souborů, ať se nahrají i soubory `.htaccess`.
+3. **Spusťte instalaci**: otevřete `https://adresa-systemu/install/`. Instalátor zkontroluje
+   PHP a zápis do složek (co chybí, vypíše i s radou). Pak vyplníte adresu webu pro zákazníky
+   (na stejné doméně nechte předvyplněnou), údaje k databázi z kroku 1 a e-mail a heslo
+   majitele. Po odeslání zapíše nastavení, vytvoří tabulky, ukázkovou nabídku a účet majitele
+   a **sám se zamkne**. Pak složku `install/` přes FTP smažte.
+4. **Nahrajte web**: rozbalte `bakery-website.zip` a obsah jeho složky `www/` (i s `.htaccess`)
+   nahrajte do kořenové složky domény webu. Je-li systém na stejné doméně, je to tatáž složka
+   jako v kroku 2 a nic dalšího se nenastavuje. Je-li na subdoméně, otevřete v nahraném webu
+   soubor `config.js` a doplňte adresu systému: `apiUrl: 'https://system.pekarna.cz'`.
+5. **Přihlaste se** do `https://adresa-systemu/admin/` jako majitel. V Nastavení vyplňte údaje
    pekárny a u e-mailů server SMTP (údaje dává hosting k e-mailové schránce), ukázkovou
    nabídku v Produktech upravte nebo smažte. Nakonec udělejte zkušební rezervaci na webu na
    svůj e-mail.
 
 E-maily a exporty se odesílají samy, když web nebo administraci někdo používá (nejvýš jednou
 za minutu). Kdo chce e-maily přesně na čas i v noci, může v hostingu nastavit volání adresy
-každou minutu: `https://vase-domena.cz/api/cron.php?token=<CRON_TOKEN>` (hodnotu najdete
+každou minutu: `https://adresa-systemu/api/cron.php?token=<CRON_TOKEN>` (hodnotu najdete
 v souboru `api/.env`). Není to nutné.
 
 ## Aktualizace na novou verzi
 
-1. Nahrajte obsah složky `www/` z nového balíčku přes stávající soubory. Soubor `api/.env`
-   a složky `media/` a `api/var/` v balíčku nejsou, takže se nic nepřepíše.
-2. Otevřete `https://vase-domena.cz/install/`. Pokud nová verze mění databázi, přihlaste se
-   e-mailem a heslem majitele a potvrďte aktualizaci (data ani nastavení se nemění).
-3. Složku `install/` zase smažte.
+1. **Systém**: nahrajte obsah složky `www/` z nového `bakery-system.zip` přes stávající soubory.
+   Soubor `api/.env` a nahrané fotky v balíčku nejsou, takže se nic nepřepíše. Otevřete
+   `https://adresa-systemu/install/`; pokud nová verze mění databázi, přihlaste se e-mailem
+   a heslem majitele a potvrďte aktualizaci. Složku `install/` zase smažte.
+2. **Web**: nahrajte obsah složky `www/` z nového `bakery-website.zip`. Na subdoméně si předem
+   schovejte svůj `config.js` (nebo v novém znovu doplňte `apiUrl`).
 
-## Pro vývojáře: sestavení balíčku
+## Pro vývojáře: sestavení balíčků
 
 `make package` (Node 22 a Composer na vývojovém počítači; závislosti si doinstaluje sám)
-vytvoří `dist/bakery-install.zip` a totéž rozbalené v `dist/www/`. Balíček neobsahuje `.env`
-ani žádná hesla: `api/.env` s novými tajnými klíči zapisuje až instalátor na hostingu.
+vytvoří `dist/bakery-website.zip` a `dist/bakery-system.zip` (rozbalené v `dist/website/www/`
+a `dist/system/www/`). Balíčky neobsahují `.env` ani žádná hesla: `api/.env` s novými tajnými
+klíči zapisuje až instalátor na hostingu.
 
-S předgenerovanými stránkami pro vyhledávače: když už web na hostingu běží,
-`make package PRERENDER_API=https://vase-domena.cz` a nahrajte znovu jen web (soubory v kořeni
-`www/` mimo složky `admin/`, `dilna/`, `api/`, `media/`, `install/`). Po větší změně nabídky
-balíček sestavte a nahrajte znovu.
+Web s předgenerovanými stránkami pro vyhledávače (doporučeno, jakmile systém běží):
+`make package SYSTEM_URL=https://system.pekarna.cz` stránky vygeneruje z nabídky toho systému
+a rovnou do `config.js` zapíše jeho adresu. Je-li systém na stejné doméně jako web,
+`make package PRERENDER_API=https://pekarna.cz` (`config.js` zůstane prázdný). Bez toho je web
+jedna stránka, která si nabídku načte až v prohlížeči. Po větší změně nabídky web sestavte
+a nahrajte znovu.
