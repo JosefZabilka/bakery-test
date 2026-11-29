@@ -1,0 +1,19 @@
+.step { display: flex; gap: 16px; }
+.number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--brand-default);
+  color: var(--brand-on);
+}
+.text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.body { color: var(--text-secondary); }
+.vertical { flex-direction: column; }
+.horizontal { flex-direction: row; }
+@media (min-width: 1200px) {
+  .responsive { flex-direction: column; }
+}

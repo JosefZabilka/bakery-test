@@ -8,6 +8,7 @@ staff see the reservations and the bake list.
 | `web/` | Customer website (Czech): offer, cart, pickup or delivery, order page, customer accounts |
 | `admin/` | Staff admin at `/admin` (Czech): reservations, production, products, customers, stats, messages, delivery, e-mails, users |
 | `workshop/` | PIN app for the bakery floor at `/dilna/` (works offline) |
+| `site/` | **Preloaf** presentation website of the system (Czech, static + PHP contact form); the U Lípy website above is its live demo |
 | `api/` | PHP 8.3 + Slim 4 REST JSON API `/api/v1/…`, the mail worker and the export worker |
 
 ## Run it locally
@@ -45,25 +46,32 @@ make check    # = scripts/ci.sh: php-cs-fixer, PHPStan, PHPUnit, ESLint, tsc, Vi
 ## Install on shared hosting (FTP)
 
 ```bash
-make package  # dist/bakery-install.zip (+ the same unpacked in dist/www/): website, /admin/, /dilna/,
-              # the API with vendor/ (composer --no-dev) and the browser installer /install/
-              # works on a fresh clone: runs npm ci itself when node_modules is missing or stale; needs Composer
+make package  # dist/bakery-website.zip: the customer website as static files (HTML/CSS/JS + .htaccess, config.js)
+              # dist/bakery-system.zip:  API (vendor/ via composer --no-dev), /admin/, /dilna/, media/, installer /install/
+              # SYSTEM_URL=https://system.example.cz prerenders the website from that system and points config.js at it
+              # (PRERENDER_API=<url> when the system shares the website's domain); runs npm ci itself; needs Composer
 ```
 
-The host needs only Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8: no shell, Composer,
-Node or cron. Five steps (detailed Czech guide for the bakery: `docs/install-ftp.md`):
+The system needs Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8; the website only Apache.
+No shell, Composer, Node or cron on the host. Both go into one web root, or the system onto a
+subdomain of the website (cookies need the same site). Five steps (Czech guide for the bakery:
+`docs/install-ftp.md`):
 
 1. Create a MySQL 8 database (`utf8mb4`) in the hosting panel and note its credentials.
-2. Unzip `bakery-install.zip` and upload the **contents** of `www/` (incl. `.htaccess` files)
-   to the domain root over FTP.
-3. Open `https://your-domain/install/`: it checks the server, asks for the database and the
-   owner account, writes `api/.env`, creates the tables, seeds and locks itself.
-4. Delete the `install/` folder over FTP.
+2. Upload the **contents** of `www/` from `bakery-system.zip` (incl. `.htaccess` files) to the
+   system's (sub)domain root.
+3. Open `https://system-domain/install/`: it checks the server, asks for the website address,
+   the database and the owner account, writes `api/.env`, creates the tables, seeds and locks
+   itself. Delete `install/` over FTP.
+4. Upload the contents of `www/` from `bakery-website.zip` to the website's root (the same folder
+   when it shares the domain). System on a subdomain: set `apiUrl` in `config.js` to its address.
 5. Sign in at `/admin/` as the owner, fill in the bakery details and SMTP, make a test booking.
 
-E-mails and exports run after API requests
-(`WORKER_AUTO=1`, at most once a minute); `/api/cron.php?token=<CRON_TOKEN>` is an optional URL
-cron. Templates for `.htaccess` and the installer: `deploy/ftp/`; logic in `api/src/Install/`.
+The website calls `<apiUrl>/api/v1` with credentials; the installer puts the website's origin
+into `ALLOWED_ORIGINS` and makes `MEDIA_URL` absolute when the website is on another host.
+E-mails and exports run after API requests (`WORKER_AUTO=1`, at most once a minute);
+`/api/cron.php?token=<CRON_TOKEN>` is an optional URL cron. Templates for `.htaccess` and the
+installer: `deploy/ftp/`; logic in `api/src/Install/`.
 
 ## Connect an existing bakery website
 
@@ -77,6 +85,23 @@ The API is plain JSON over HTTP. Endpoint docs: `api/docs/phase1-api.md` to `pha
 
 Other domains (partner sites) and site keys (`X-Site-Key`) are supported by the API (`settings-api.md`), but the
 admin has no screen for them yet. There is no embed widget.
+
+## Preloaf presentation website (`site/`)
+
+Five prerendered pages (Domů, Funkce, Ukázka, Instalace, Kontakt) + 404, sitemap.xml and robots.txt,
+built from the Figma page «Preloaf – web». `make site` runs it in Vite (`make site-api` for the contact
+form), `make site-preview` serves the build like Apache does, `make check-site` runs its checks.
+`make package` adds `dist/preloaf-site.zip` (upload `www/` to any Apache + PHP host). Settings when building:
+
+| Variable | Empty (default) | Set |
+|---|---|---|
+| `PRELOAF_SITE_URL` | `https://preloaf.cz` | canonical origin, sitemap |
+| `PRELOAF_DEMO_URL` | «Vyzkoušet ukázku» → `/ukazka` (screenshots) | opens the live demo website in a new tab |
+| `PRELOAF_DOWNLOAD_URL` | Instalace shows «Napište nám» | «Stáhnout Preloaf» button |
+| `PRELOAF_CONTACT_EMAIL` | no direct e-mail on Kontakt | «Radši e-mail? Napište na …» |
+| `PRELOAF_CONTACT_TO` | messages are only stored in `api/var/` | contact form also mails them there (`api/config.php`) |
+
+Screenshots in `site/public/img/screens` are real screens of the demo bakery (light mode only).
 
 ## More
 

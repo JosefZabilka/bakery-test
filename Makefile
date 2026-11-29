@@ -7,9 +7,11 @@ API_PORT ?= 8180
 WEB_PORT ?= 5180
 ADMIN_PORT ?= 5181
 WORKSHOP_PORT ?= 5182
+SITE_PORT ?= 5190
+SITE_API_PORT ?= 8190
 DB_PORT ?= 3316
 
-.PHONY: help install db mailpit api worker export-worker web web-static admin workshop migrate seed reset-db check check-api check-web check-admin check-workshop package
+.PHONY: help install db mailpit api worker export-worker web web-static admin workshop migrate seed reset-db check check-api check-web check-admin check-workshop package site site-api site-preview check-site
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -53,8 +55,17 @@ admin: ## Admin (Vite) on http://localhost:$(ADMIN_PORT)/admin/
 workshop: ## Workshop app for the bakers' tablet/phone (Vite) on http://localhost:$(WORKSHOP_PORT)/dilna/
 	npm run dev -w workshop -- --port $(WORKSHOP_PORT) --strictPort --host
 
-package: ## Build dist/www + dist/bakery-install.zip for FTP upload and the browser installer (docs/install-ftp.md); PRERENDER_API=<url> prerenders the website
-	COMPOSER_BIN="$(COMPOSER_BIN)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" ./scripts/package.sh
+site: ## Preloaf presentation website (Vite) on http://localhost:$(SITE_PORT); run `make site-api` for the contact form
+	SITE_API_URL=http://127.0.0.1:$(SITE_API_PORT) npm run dev -w site -- --port $(SITE_PORT) --strictPort
+
+site-api: ## Contact form endpoint of the presentation site (php -S on :$(SITE_API_PORT), messages in site/public/api/var)
+	cd site/public && $(PHP) -S 127.0.0.1:$(SITE_API_PORT)
+
+site-preview: ## Build the presentation site and serve dist/ like Apache (clean URLs, 404, contact form) on :$(SITE_API_PORT)
+	npm run build -w site && cd site && $(PHP) -S 127.0.0.1:$(SITE_API_PORT) -t dist scripts/php-router.php
+
+package: ## Build dist/bakery-website.zip (static website) + dist/bakery-system.zip (API, admin, installer) + dist/preloaf-site.zip (Preloaf presentation site, PRELOAF_* settings) for FTP (docs/install-ftp.md); SYSTEM_URL=<url> prerenders the website from that system and points config.js at it
+	COMPOSER_BIN="$(COMPOSER_BIN)" SYSTEM_URL="$(SYSTEM_URL)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" PRELOAF_SITE_URL="$(PRELOAF_SITE_URL)" PRELOAF_DEMO_URL="$(PRELOAF_DEMO_URL)" PRELOAF_DOWNLOAD_URL="$(PRELOAF_DOWNLOAD_URL)" PRELOAF_CONTACT_EMAIL="$(PRELOAF_CONTACT_EMAIL)" PRELOAF_CONTACT_TO="$(PRELOAF_CONTACT_TO)" ./scripts/package.sh
 
 migrate: ## Run DB migrations
 	cd api && vendor/bin/phinx migrate
@@ -76,6 +87,9 @@ check-web: ## lint, typecheck, test, build of web/
 
 check-admin: ## lint, typecheck, test, build of admin/
 	npm run lint -w admin && npm run typecheck -w admin && npm run test -w admin && npm run build -w admin
+
+check-site: ## lint, typecheck, test (Vitest + PHP contact form), build + prerender of site/
+	npm run lint -w site && npm run typecheck -w site && npm run test -w site && npm run build -w site
 
 check-workshop: ## lint, typecheck, test, build of workshop/
 	npm run lint -w workshop && npm run typecheck -w workshop && npm run test -w workshop && npm run build -w workshop

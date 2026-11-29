@@ -13,7 +13,7 @@ RewriteRule ^ index.html [L]
   <If "%{REQUEST_URI} =~ m#^/assets/#">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </If>
-  <ElseIf "%{REQUEST_URI} =~ m#\.html$# || %{REQUEST_URI} =~ m#^/[^.]*$#">
+  <ElseIf "%{REQUEST_URI} =~ m#\.html$# || %{REQUEST_URI} =~ m#^/[^.]*$# || %{REQUEST_URI} == '/config.js'">
     Header set Cache-Control "no-cache"
   </ElseIf>
   # Guest order links carry a secret token: no referrer, no caching, no indexing.

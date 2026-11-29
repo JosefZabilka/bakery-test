@@ -1,0 +1,24 @@
+/* DS Footer 169:226: desktop p64/120/40 g40, mobile p48/20/32 g32; bottom row with a top line. */
+.footer { background: var(--bg-subtle); }
+.inner { display: flex; flex-direction: column; gap: 32px; max-width: calc(var(--content) + 2 * var(--gutter)); margin: 0 auto; padding: 48px var(--gutter) 32px; }
+.top { display: flex; flex-direction: column; gap: 32px; }
+.brand { display: flex; flex-direction: column; gap: 16px; max-width: 350px; }
+.tagline { color: var(--text-secondary); }
+.columns { display: flex; flex-wrap: wrap; gap: 32px; }
+.column { display: flex; flex-direction: column; gap: 12px; }
+.colTitle { margin: 0; color: var(--text-primary); }
+.links { display: flex; flex-direction: column; gap: 12px; }
+.link { display: inline-block; color: var(--text-secondary); text-decoration: none; border-radius: 4px; }
+.link:hover { color: var(--text-primary); text-decoration: underline; }
+.plain { min-height: 24px; color: var(--text-secondary); line-height: 24px; }
+.bottom { display: flex; flex-direction: column-reverse; gap: 8px; padding-top: 20px; border-top: 1px solid var(--line-default); color: var(--text-muted); }
+/* Footer links sit close together: make each a 24 px target at least. */
+.links a { min-height: 24px; line-height: 24px; }
+
+@media (min-width: 1200px) {
+  .inner { gap: 40px; padding: 64px var(--gutter) 40px; }
+  .top { flex-direction: row; gap: 64px; }
+  .brand { width: 320px; }
+  .columns { margin-left: auto; gap: 64px; flex-wrap: nowrap; }
+  .bottom { flex-direction: row; justify-content: space-between; gap: 16px; padding-top: 24px; }
+}

@@ -1,0 +1,41 @@
+/* DS Button 165:165 (outputs/t1107 §2). Radius 12, M 48 high / S 40. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+.sizeM { min-height: 48px; padding: 0 24px; font-size: 16px; line-height: 24px; }
+.sizeS { min-height: 40px; padding: 0 16px; font-size: 14px; line-height: 20px; }
+.full { width: 100%; }
+@media (max-width: 1199.98px) { .fullMobile { width: 100%; } }
+
+.primary { background: var(--brand-default); color: var(--brand-on); }
+.primary:hover { background: var(--brand-hover); }
+.primary:active { background: var(--brand-pressed); }
+.primary:disabled { background: var(--bg-subtle); color: var(--text-disabled); }
+
+.secondary { background: var(--bg-surface); color: var(--text-primary); box-shadow: inset 0 0 0 1.5px var(--line-input); }
+.secondary:hover { background: var(--bg-subtle); }
+.secondary:active { background: var(--line-default); }
+.secondary:disabled { background: var(--bg-surface); color: var(--text-disabled); box-shadow: inset 0 0 0 1.5px var(--line-default); }
+
+.ghost { background: transparent; color: var(--text-link); }
+.ghost:hover { background: var(--brand-subtle); color: var(--brand-pressed); }
+.ghost:active { background: var(--bg-brand-subtle); color: var(--brand-pressed); }
+.ghost:disabled { background: transparent; color: var(--text-disabled); }
+
+.button:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 0; }
+/* Secondary: the focus ring replaces the 1.5 px border. */
+.secondary:focus-visible { box-shadow: none; }
+.button:disabled { cursor: not-allowed; }
+.loading, .loading:hover, .loading:active { cursor: progress; }
+.primary.loading { background: var(--brand-default); }

@@ -1,0 +1,22 @@
+.item { border-bottom: 1px solid var(--line-default); }
+.heading { margin: 0; font: inherit; }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 66px;
+  padding: 20px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover { background: var(--bg-subtle); }
+.row:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: -3px; border-radius: var(--radius-sm); }
+.question { flex: 1; }
+.chevron { transition: transform 200ms ease-out; }
+.open { transform: rotate(180deg); }
+.answer { padding: 0 16px 20px; margin-top: -12px; color: var(--text-secondary); }

@@ -1,0 +1,7 @@
+.box { position: relative; width: 100%; aspect-ratio: var(--m-ratio); }
+.panel { overflow: hidden; border-radius: var(--radius-lg); background: var(--bg-subtle); }
+.item { position: absolute; left: var(--mx); top: var(--my); width: var(--mw); }
+@media (min-width: 1200px) {
+  .box { aspect-ratio: var(--d-ratio); }
+  .item { left: var(--dx); top: var(--dy); width: var(--dw); }
+}

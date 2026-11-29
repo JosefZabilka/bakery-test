@@ -1,0 +1,37 @@
+/* Ukázka – P-D03 / P-M03. */
+.soft { color: var(--text-secondary); }
+.caption { color: var(--text-muted); }
+
+.head { display: flex; flex-direction: column; gap: 32px; }
+.headText { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+.figure { display: flex; flex-direction: column; gap: 8px; }
+
+.views { display: flex; flex-direction: column; gap: 32px; }
+.columns { display: flex; flex-direction: column; gap: 32px; }
+.column { display: flex; flex-direction: column; gap: 16px; }
+/* Visual 350x300 (mobile) / 384x340: phone and tablet sit on the bottom edge (cropped), the browser is centred. */
+.visual { display: flex; justify-content: center; overflow: hidden; aspect-ratio: 350 / 300; border-radius: var(--radius-md); background: var(--bg-subtle); }
+.phone, .tablet { align-items: flex-start; padding-top: 32px; }
+.browser { align-items: center; padding: 0 12px; }
+.phone .device { width: 40%; }
+.tablet .device { width: 57.14%; }
+.browser .device { width: 92.02%; }
+
+.note { display: flex; gap: 16px; padding: 24px; border: 1px solid var(--line-default); border-radius: var(--radius-md); background: var(--bg-page); }
+.noteIcon { color: var(--info-fg); }
+.noteText { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+@media (max-width: 1199.98px) {
+  .noteText h2 { font: 600 24px/30px var(--font-serif); letter-spacing: 0; }
+}
+
+@media (min-width: 1200px) {
+  .head { display: grid; grid-template-columns: 480fr 656fr; align-items: center; gap: 64px; }
+  .views { gap: 48px; }
+  .columns { display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; gap: 24px; }
+  .visual { aspect-ratio: 384 / 340; }
+  .phone .device { width: 39.06%; }
+  .tablet .device { width: 57.29%; }
+  .browser .device { width: 94.44%; }
+  .note { padding: 40px; }
+}

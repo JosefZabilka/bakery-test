@@ -15,8 +15,10 @@ use Phinx\Wrapper\TextWrapper;
  * migrations and seeders, creates the owner and locks itself (var/install.lock). On a locked site
  * with a newer upload it only runs the new migrations, after the owner signs in.
  *
- * Form input = array<string, string> with webUrl, dbHost, dbPort, dbName, dbUser, dbPass, ownerName,
- * ownerEmail, ownerPassword, ownerPassword2.
+ * Form input = array<string, string> with systemUrl (where this package runs: API, admin, /install/),
+ * webUrl (the customer website from bakery-website.zip; the same origin or another subdomain), dbHost,
+ * dbPort, dbName, dbUser, dbPass, ownerName, ownerEmail, ownerPassword, ownerPassword2. Without
+ * systemUrl the system runs on webUrl.
  *
  * @phpstan-type Check array{label: string, ok: bool, detail: string}
  */
@@ -97,9 +99,21 @@ final class Installer
                 $errors[$key] = 'Hodnota nesmí obsahovat zalomení řádku ani řídicí znaky.';
             }
         }
-        $url = self::normalizeUrl($in['webUrl']);
-        if ($url === null) {
+        $web = self::normalizeUrl($in['webUrl']);
+        if ($web === null) {
             $errors['webUrl'] ??= 'Zadejte adresu webu ve tvaru https://vase-domena.cz (bez cesty).';
+        }
+        $system = self::normalizeUrl(self::systemInput($in));
+        if (trim($in['systemUrl'] ?? '') === '') {
+            $system = $web;
+        } elseif ($system === null) {
+            $errors['systemUrl'] ??= 'Zadejte adresu systému ve tvaru https://system.vase-domena.cz (bez cesty).';
+        } elseif ($web !== null && !self::sameSite($web, $system)) {
+            // Customer accounts and the CSRF pair are cookies of the system: a browser only sends
+            // them to the website's API calls when both share the domain.
+            $errors['webUrl'] ??= 'Web a systém musí běžet na stejné doméně nebo na jejích subdoménách (např. pekarna.cz a system.pekarna.cz).';
+        } elseif ($web !== null && parse_url($web, PHP_URL_SCHEME) !== parse_url($system, PHP_URL_SCHEME)) {
+            $errors['webUrl'] ??= 'Web i systém musí mít stejný protokol (oba https://).';
         }
         foreach (['dbHost' => 'server', 'dbName' => 'název databáze', 'dbUser' => 'uživatele'] as $key => $what) {
             if (trim($in[$key]) === '') {
@@ -136,6 +150,36 @@ final class Installer
         }
 
         return strtolower($parts['scheme']) . '://' . strtolower($parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    }
+
+    /**
+     * The system's own address: the form field, or the website's when the form has none.
+     *
+     * @param array<string, string> $in
+     */
+    public static function systemInput(array $in): string
+    {
+        $system = trim($in['systemUrl'] ?? '');
+
+        return $system !== '' ? $system : $in['webUrl'];
+    }
+
+    /**
+     * Same site for cookies (SameSite=Lax/Strict): the same host, or hosts sharing the last two
+     * labels (pekarna.cz, www.pekarna.cz, system.pekarna.cz). IP addresses only match themselves.
+     */
+    public static function sameSite(string $a, string $b): bool
+    {
+        $site = static function (string $url): string {
+            $host = (string) parse_url($url, PHP_URL_HOST);
+            if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+                return $host;
+            }
+
+            return implode('.', array_slice(explode('.', $host), -2));
+        };
+
+        return $site($a) === $site($b);
     }
 
     /**
@@ -179,20 +223,26 @@ final class Installer
     public static function envFile(array $in, array $secrets): string
     {
         $web = (string) self::normalizeUrl($in['webUrl']);
+        $system = (string) self::normalizeUrl(self::systemInput($in));
         $host = (string) parse_url($web, PHP_URL_HOST);
         $origins = [$web];
         $twin = str_starts_with($host, 'www.') ? substr($host, 4) : 'www.' . $host;
         if (filter_var($host, FILTER_VALIDATE_IP) === false && str_contains($twin, '.')) {
             $origins[] = str_replace('://' . $host, '://' . $twin, $web);
         }
+        // The admin and the workshop app call the API from the system's own origin.
+        $origins[] = $system;
+        // Same origin: photos load from /media of the website's own host (www twin included).
+        // Website on another subdomain: absolute, the website has no /media of its own.
+        $mediaUrl = $system === $web ? '/media' : $system . '/media';
         $values = [
             '# Written by the browser installer (install/) on ' . gmdate('Y-m-d H:i') . ' UTC. Never upload it anywhere else.' => null,
             'APP_ENV' => 'prod',
             'APP_TZ' => 'Europe/Prague',
             'WEB_URL' => $web,
-            'ADMIN_URL' => $web . '/admin',
-            'ALLOWED_ORIGINS' => implode(',', $origins),
-            'COOKIE_SECURE' => str_starts_with($web, 'https://') ? '1' : '0',
+            'ADMIN_URL' => $system . '/admin',
+            'ALLOWED_ORIGINS' => implode(',', array_values(array_unique($origins))),
+            'COOKIE_SECURE' => str_starts_with($system, 'https://') ? '1' : '0',
             'APP_KEY' => $secrets['APP_KEY'],
             'DB_HOST' => trim($in['dbHost']),
             'DB_PORT' => trim($in['dbPort']),
@@ -205,11 +255,11 @@ final class Installer
             'ORDER_LINK_SECRET' => $secrets['ORDER_LINK_SECRET'],
             'ORDER_LINK_KEY_ID' => 'k1',
             'MEDIA_DIR' => '../media',
-            'MEDIA_URL' => '/media',
+            'MEDIA_URL' => $mediaUrl,
             'EXPORT_DIR' => '',
             '# E-mails and exports run after API requests (at most once a minute), no cron needed.' => null,
             'WORKER_AUTO' => '1',
-            '# Optional cron by URL: https://<web>/api/cron.php?token=<CRON_TOKEN>' => null,
+            '# Optional cron by URL: ' . $system . '/api/cron.php?token=<CRON_TOKEN>' => null,
             'CRON_TOKEN' => $secrets['CRON_TOKEN'],
         ];
         $lines = [];

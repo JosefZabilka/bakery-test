@@ -1,0 +1,69 @@
+/* Preloaf design tokens (Figma: collections «Preloaf color» – one mode, Light – and «Preloaf size»). Light only. */
+:root {
+  color-scheme: light only;
+
+  --bg-page: #fbf7f1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4ece1;
+  --bg-brand-subtle: #fbe9df;
+  --bg-inverse: #2a211b;
+  --line-default: #e6dccf;
+  --line-strong: #cdbfae;
+  --line-input: #857563;
+  --text-primary: #2a211b;
+  --text-secondary: #5e5146;
+  --text-muted: #75685c;
+  --text-disabled: #a89c90;
+  --text-inverse: #ffffff;
+  --text-link: #a33c17;
+  --brand-default: #c2491d;
+  --brand-hover: #a33c17;
+  --brand-pressed: #85310f;
+  --brand-subtle: #fbe9df;
+  --brand-on: #ffffff;
+  --accent-wheat: #e8b547;
+  --accent-wheat-subtle: #fbf0d2;
+  --success-fg: #2f6b3f;
+  --success-bg: #e5f0e6;
+  --warning-fg: #8a5a00;
+  --warning-bg: #fdf1d6;
+  --danger-fg: #b42318;
+  --danger-bg: #fde8e6;
+  --info-fg: #2d5b8c;
+  --info-bg: #e6eef7;
+  --focus-ring-color: #2d5b8c;
+  --overlay-scrim: rgb(42 33 27 / 50%);
+
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+
+  /* Focus: 3 px ring outside (buttons, links, checkbox), 2 px inside for inputs. */
+  --focus-ring: 0 0 0 3px var(--focus-ring-color);
+  --shadow-screenshot: 0 4px 12px rgb(42 33 27 / 8%), 0 24px 48px -8px rgb(42 33 27 / 12%);
+
+  /* Layout: content 1200 (desktop margin 120 at 1440), tablet margin 32, mobile margin 20. */
+  --content: 1200px;
+  --gutter: 20px;
+  --section-pad: 48px;
+}
+@media (min-width: 768px) {
+  :root { --gutter: 32px; }
+}
+@media (min-width: 1200px) {
+  :root { --section-pad: 96px; }
+}

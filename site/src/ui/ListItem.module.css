@@ -1,0 +1,6 @@
+.list { display: flex; flex-direction: column; gap: 4px; }
+.item { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; color: var(--text-primary); }
+.title { font-weight: 600; }
+.yes .icon { color: var(--success-fg); }
+.no .icon { color: var(--text-muted); }
+.requirement .icon { color: var(--brand-default); }

@@ -1,0 +1,53 @@
+/* Funkce – P-D02 / P-M02. */
+.soft { color: var(--text-secondary); }
+.caption { color: var(--text-muted); }
+.right { text-align: right; }
+
+.head { display: flex; flex-direction: column; gap: 24px; }
+.narrow { max-width: 792px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font: 500 14px/20px var(--font-sans);
+  text-decoration: none;
+}
+.chip:hover { background: var(--bg-subtle); color: var(--text-primary); }
+
+.stack { display: flex; flex-direction: column; gap: 32px; }
+.row { display: flex; flex-direction: column; gap: 24px; }
+.visual, .visualCol { display: flex; flex-direction: column; gap: 8px; }
+
+/* Cards on desktop, list on mobile. */
+.grid { display: none; }
+.list { display: flex; }
+
+.workshop { display: flex; flex-direction: column; gap: 32px; }
+.workshopText { display: flex; flex-direction: column; gap: 24px; }
+.panel { max-width: 560px; }
+
+.pair { display: flex; flex-direction: column; gap: 24px; }
+.box { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 24px; border: 1px solid var(--line-default); border-radius: var(--radius-md); background: var(--bg-page); }
+.boxSurface { background: var(--bg-surface); }
+
+@media (min-width: 1200px) {
+  .stack { gap: 48px; }
+  .row { display: grid; grid-template-columns: 516fr 620fr; align-items: center; gap: 64px; }
+  .rowLeft { grid-template-columns: 620fr 516fr; }
+  .rowLeft .visual { grid-row: 1; grid-column: 1; }
+  .grid { display: grid; gap: 24px; }
+  .cols4 { grid-template-columns: repeat(4, 1fr); }
+  .cols3 { grid-template-columns: repeat(3, 1fr); }
+  /* Beats the List component's own display. */
+  .stack .list { display: none; }
+
+  .workshop { display: grid; grid-template-columns: 544fr 560fr; align-items: center; gap: 96px; }
+  .panel { max-width: none; }
+
+  .pair { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  .box { padding: 40px; }
+}

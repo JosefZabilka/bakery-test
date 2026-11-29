@@ -1,0 +1,21 @@
+/* Kontakt – P-D05–09 / P-M05–09: text 384 + form card 720 (p40 g24), mobile p20. */
+.band { padding-bottom: 48px; }
+.soft { color: var(--text-secondary); }
+.layout { display: flex; flex-direction: column; gap: 32px; }
+.text { display: flex; flex-direction: column; gap: 16px; }
+.card { display: flex; flex-direction: column; gap: 24px; padding: 20px; border: 1px solid var(--line-default); border-radius: var(--radius-md); background: var(--bg-surface); }
+.sent { align-items: flex-start; gap: 16px; }
+.sentTitle:focus { outline: none; }
+.ok { color: var(--success-fg); }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+@media (max-width: 1199.98px) {
+  .sentTitle { font: 600 24px/30px var(--font-serif); letter-spacing: 0; }
+}
+
+@media (min-width: 1200px) {
+  .band { padding-bottom: 96px; }
+  .layout { display: grid; grid-template-columns: 384fr 720fr; align-items: start; gap: 96px; }
+  .card { padding: 40px; }
+  .sent { gap: 16px; }
+}
