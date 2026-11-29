@@ -58,6 +58,7 @@ use Bakery\Settings\SettingsService;
 use Bakery\Settings\SiteKeys;
 use Bakery\Settings\WebTraffic;
 use Bakery\Stats\StatsService;
+use Bakery\StoreSales\StoreSaleService;
 use Bakery\Support\Clock;
 use Bakery\Support\Config;
 use Bakery\Support\Database;
@@ -355,6 +356,11 @@ final class Services
     public function production(): ProductionService
     {
         return new ProductionService($this->pdo(), $this->clock, $this->audit(), $this->productionRepository(), $this->calendar()->rules());
+    }
+
+    public function storeSales(): StoreSaleService
+    {
+        return new StoreSaleService($this->pdo(), $this->clock, $this->calendar(), $this->stock(), $this->reservationRepository(), $this->audit(), new Idempotency($this->pdo(), $this->clock));
     }
 
     // Phase 5 -----------------------------------------------------------------

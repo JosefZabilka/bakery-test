@@ -1,0 +1,121 @@
+/* Prodej na prodejně (T-1104 X01–X06, XM01–XM06). Desktop: products fill + 360 px side column. */
+.page { display: flex; flex-direction: column; gap: 20px; }
+.body { display: flex; align-items: flex-start; gap: 20px; }
+.products { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.side { flex: none; width: 360px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
+.tools { display: flex; align-items: center; gap: 16px; min-height: 40px; }
+.search { position: relative; flex: none; width: 300px; }
+.search input { width: 100%; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 400 14px/20px var(--font-sans); }
+.search input::placeholder { color: var(--text-muted); }
+.search input:focus-visible { border: 2px solid var(--accent-default); padding-left: 35px; }
+.searchIcon { position: absolute; left: 10px; top: 8px; color: var(--text-muted); pointer-events: none; }
+.tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Tabs without the bottom border (X01). */
+.tabs [role='tablist'] { border-bottom: 0; }
+.panel { display: flex; flex-direction: column; gap: 20px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.groupLabel { margin: 0; font: 500 12px/16px var(--font-sans); color: var(--text-secondary); }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.productCell { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* Tile 116 high; the whole tile is the button (tap = +1 ks). */
+.tile { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 116px; padding: 12px; border-radius: 8px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--border-default); }
+.tileHit { position: absolute; inset: 0; z-index: 1; width: 100%; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.tileHit:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-subtle) 50%, transparent); }
+.tileHit:disabled { cursor: progress; }
+.tileName { padding-right: 44px; font: 500 14px/20px var(--font-sans); color: var(--text-primary); overflow-wrap: anywhere; }
+.tilePrice { font: 400 14px/20px var(--font-sans); color: var(--text-secondary); }
+.tileBadge { margin-top: auto; }
+.counter { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 10px; background: var(--accent-default); color: var(--text-inverse); font: 500 12px/16px var(--font-sans); }
+.inSale { background: var(--accent-subtle); box-shadow: inset 0 0 0 2px var(--accent-default); }
+.soldOut { background: var(--bg-subtle); }
+.soldOut .tileName, .soldOut .tilePrice { color: var(--text-disabled); }
+.skeletonTile { box-shadow: inset 0 0 0 1px var(--border-default); }
+.rowControl { display: none; }
+.mobileOnly, .mobileOnlyInline { display: none; }
+.textDanger { color: var(--danger-fg); }
+.textWarning { color: var(--warning-fg); }
+
+/* Quantity control: [ − | qty | + ], 36 high (44 on phone). */
+.qty { display: inline-flex; align-items: center; flex: none; height: 36px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); }
+.qty button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 100%; border: 0; background: transparent; color: var(--text-primary); cursor: pointer; border-radius: 6px; }
+.qty button:hover:not(:disabled) { background: var(--bg-subtle); }
+.qtyValue { min-width: 28px; text-align: center; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+.plusDim, .qty .plusDim { color: var(--text-disabled); }
+.plusBox { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; }
+.plusBox.plusDim { background: var(--bg-subtle); }
+
+/* Cards on the right. */
+.card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; min-width: 0; }
+.cardHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 12px 16px; border-bottom: 1px solid var(--border-default); }
+.cardHeader h2 { margin: 0; }
+.cartEmpty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 24px 16px; text-align: center; }
+.cartEmpty p { margin: 0; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 8px; border-radius: 50%; background: var(--bg-subtle); color: var(--text-muted); }
+.lines { margin: 0; padding: 0; list-style: none; }
+.line { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border-default); }
+.lineName { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.lineTotal { flex: none; width: 60px; text-align: right; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cartWarning { padding: 12px 16px 0; }
+.limitBox { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--warning-fg); border-radius: 8px; background: var(--warning-bg); }
+.limitBox p { margin: 0; }
+.limitTitle { display: flex; align-items: flex-start; gap: 8px; font: 500 14px/20px var(--font-sans); color: var(--warning-fg); }
+.cartFooter { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.cartFooter p { margin: 0; }
+.totalRow { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.totalCzk { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* DS has no disabled Button variant: the empty state shows it at 40 % (Bragi T-1104). */
+.dimmed:disabled { opacity: 0.4; }
+.todayHead { display: flex; flex-direction: column; gap: 2px; }
+.recent { margin: 0; padding: 4px 0; list-style: none; }
+.recentRow { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 16px; transition: background-color 400ms; }
+.recentTime { flex: none; width: 32px; }
+.recentItems { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 14px/20px var(--font-sans); }
+.flash { background: var(--success-bg); }
+.todayFooter { padding: 8px 16px 12px; border-top: 1px solid var(--border-default); }
+.textLink { display: inline-flex; align-items: center; height: 36px; padding: 0 4px; border-radius: 6px; color: var(--accent-text); font: 500 14px/20px var(--font-sans); text-decoration: none; }
+.textLink:hover { background: var(--bg-subtle); }
+.errorRow { display: flex; align-items: flex-start; gap: 12px; }
+.errorRow > div { flex: 1; }
+.emptyBox { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
+.bottomBar { display: none; }
+
+/* Tablet (shop PC 1024): two product columns. */
+@media (max-width: 1199px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .side { width: 320px; }
+}
+
+/* Phone (XM01–XM06, ≤ 767): product rows with a 44 px «+» or quantity control, sticky bottom bar. */
+@media (max-width: 767px) {
+  .page { gap: 12px; padding-bottom: 150px; }
+  .page > header p { display: none; }
+  .body { flex-direction: column; }
+  .side { position: static; width: 100%; }
+  .desktopOnly { display: none !important; }
+  .mobileOnly { display: block; }
+  .mobileOnlyInline { display: inline; }
+  .tools { flex-direction: column; align-items: stretch; gap: 12px; }
+  .search { width: 100%; }
+  .search input { height: 44px; }
+  .searchIcon { top: 12px; }
+  .group { padding: 4px 14px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
+  .groupLabel { padding-top: 8px; }
+  .grid { display: flex; flex-direction: column; gap: 0; }
+  .productCell { gap: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border-default); }
+  .productCell:last-child { border-bottom: 0; }
+  .tile { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'name control' 'price control'; align-items: center; column-gap: 12px; row-gap: 0; min-height: 0; padding: 8px 0; background: none; box-shadow: none; }
+  .inSale, .soldOut { background: none; box-shadow: none; }
+  .soldOut .tileName { color: var(--text-primary); }
+  .tileHit, .tileBadge, .counter { display: none; }
+  .tileName { grid-area: name; padding-right: 0; }
+  .tilePrice { grid-area: price; font: 400 12px/16px var(--font-sans); color: var(--text-muted); }
+  .soldOut .tilePrice { color: var(--text-muted); }
+  .rowControl { grid-area: control; display: inline-flex; }
+  .qty { height: 44px; }
+  .qty button { width: 44px; }
+  .bottomBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 28px; background: var(--bg-surface); border-top: 1px solid var(--border-default); }
+  .bottomBar p { margin: 0; }
+  /* Toast 12 px above the bottom bar. */
+  :global(body):has(.bottomBar) { --toast-bottom: 156px; }
+}

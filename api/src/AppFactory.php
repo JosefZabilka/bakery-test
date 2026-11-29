@@ -161,6 +161,12 @@ final class AppFactory
                 $g->patch("/reservations/{$id}", static fn($rq, $rs, $a) => $admin()->updateReservation($rq, $rs, $a))->add($can(P::RESERVATIONS_MANAGE));
                 $g->post("/reservations/{$id}/{action:confirm|hand-over|cancel|restore|undo|ready|no-show}", static fn($rq, $rs, $a) => $admin()->reservationAction($rq, $rs, $a))
                     ->add($can(P::RESERVATIONS_MANAGE));
+                // Prodej na prodejně (T-1104): walk-in sales, same right as writing reservations.
+                $g->get('/store-sales', static fn($rq, $rs) => $admin()->storeSales($rq, $rs))->add($can(P::RESERVATIONS_MANAGE));
+                $g->post('/store-sales', static fn($rq, $rs) => $admin()->createStoreSale($rq, $rs))->add($can(P::RESERVATIONS_MANAGE));
+                $g->get("/store-sales/{$id}", static fn($rq, $rs, $a) => $admin()->storeSale($rq, $rs, $a))->add($can(P::RESERVATIONS_MANAGE));
+                $g->put("/store-sales/{$id}", static fn($rq, $rs, $a) => $admin()->updateStoreSale($rq, $rs, $a))->add($can(P::RESERVATIONS_MANAGE));
+                $g->post("/store-sales/{$id}/void", static fn($rq, $rs, $a) => $admin()->voidStoreSale($rq, $rs, $a))->add($can(P::RESERVATIONS_MANAGE));
                 // Phase 6: delivery requests (D06) and «Doručení» settings (D11–D19).
                 $g->get('/delivery-requests', static fn($rq, $rs) => $delivery()->requests($rq, $rs))->add($can(P::RESERVATIONS_VIEW));
                 $g->post("/reservations/{$id}/delivery/{action:accept|decline|dispatch|delivered}", static fn($rq, $rs, $a) => $delivery()->step($rq, $rs, $a))

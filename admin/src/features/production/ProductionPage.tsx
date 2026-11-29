@@ -18,7 +18,22 @@ import { Tabs } from '../../ui/Tabs';
 import { useToast } from '../../ui/Toast';
 import { useProducts } from '../products/api';
 import { sendTick, useLargeOrders, useProduction, useRefreshProduction, useTickSync } from './api';
-import { bakedPieces, GROUP_LABEL, GROUP_TONE, nextDue, partDueTimes, rowStage, subRows, WEEKDAY_GENITIVE_PLURAL, withItemStages, type SubRow } from './model';
+import {
+  bakedPieces,
+  GROUP_LABEL,
+  GROUP_TONE,
+  limitStatus,
+  nextDue,
+  partDueTimes,
+  rowStage,
+  salesAverage,
+  salesSource,
+  subRows,
+  WEEKDAY_ACCUSATIVE,
+  WEEKDAY_GENITIVE_PLURAL,
+  withItemStages,
+  type SubRow,
+} from './model';
 import styles from './ProductionPage.module.css';
 
 const without = <T,>(o: Record<number, T>, key: number): Record<number, T> => Object.fromEntries(Object.entries(o).filter(([k]) => Number(k) !== key));
@@ -29,8 +44,15 @@ const COLS = 9;
 
 /** «pátek 27. 11.» */
 export const dayLabel = (d: string) => `${WEEKDAYS_LONG[isoWeekday(d) - 1]} ${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.`;
+/** «sobotu 28. 11.» (Co upéct na …). */
+export const dayLabelAccusative = (d: string) => `${WEEKDAY_ACCUSATIVE[isoWeekday(d) - 1]} ${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.`;
+const hm = new Intl.DateTimeFormat('cs-CZ', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Prague' });
 
-/** P01, P03–P05: what to bake = reservations + large orders + shop estimate; ticks per product / order part; A4 print. */
+/**
+ * P01, P03–P05, X09: what to bake = web + phone reservations + the shop estimate (from real walk-in
+ * sales, T-1104); ticks per product / order part; A4 print. A coming day (the evening view) shows
+ * the daily limit and «Stav limitu» instead of the baking progress.
+ */
 export function ProductionPage() {
   const [params, setParams] = useSearchParams();
   const today = pragueToday();
@@ -77,7 +99,28 @@ export function ProductionPage() {
     const have = new Set(list.map((r) => r.productId));
     for (const p of baked.data?.products ?? []) {
       if (p.stock?.baked && !have.has(p.id))
-        list.push({ productId: p.id, name: p.name, category: p.category, reserved: 0, large: 0, regular: 0, estimate: 0, estimateSource: 'none', average: null, estimateBaked: false, total: 0, baked: 0, packed: 0, orders: [] });
+        list.push({
+          productId: p.id,
+          name: p.name,
+          category: p.category,
+          reserved: 0,
+          web: 0,
+          phone: 0,
+          large: 0,
+          regular: 0,
+          estimate: 0,
+          estimateSource: 'none',
+          average: null,
+          storeHistory: [],
+          storeSold: 0,
+          estimateBaked: false,
+          total: 0,
+          limit: p.stock?.limit ?? null,
+          limitFree: p.stock?.limit ?? null,
+          baked: 0,
+          packed: 0,
+          orders: [],
+        });
     }
     const order = new Map((baked.data?.products ?? []).map((p, i) => [p.id, i]));
     return list.sort((a, b) => (order.get(a.productId) ?? 999) - (order.get(b.productId) ?? 999));
@@ -193,6 +236,8 @@ export function ProductionPage() {
   const largeNote = !lo || lo.counts.total === 0 ? 'žádné' : lo.counts.ready === lo.counts.total ? 'všechny připravené' : lo.counts.split === 0 ? '0 rozdělených' : `${inProduction} ve výrobě, ${lo.counts.ready} ${plural(lo.counts.ready, 'připravená', 'připravené', 'připravených')}`;
   const weekdayPlural = WEEKDAY_GENITIVE_PLURAL[isoWeekday(date) - 1] ?? 'týdnů';
   const tab = date === today ? 'dnes' : date === tomorrow ? 'zitra' : 'jiny';
+  // X09: a coming day is the evening view (limits); today and past days track the baking.
+  const coming = date > today;
   const tabs = [
     { id: 'dnes', label: 'Dnes' },
     { id: 'zitra', label: 'Zítra' },
@@ -211,7 +256,7 @@ export function ProductionPage() {
     <div className={styles.page}>
       <PageHeader
         title="Výroba"
-        lead={`Co upéct na ${dayLabel(date)} Rezervace, velké objednávky a odhad pro prodejnu dohromady.`}
+        lead={`Co upéct na ${dayLabelAccusative(date)} Rezervace z webu a telefonu plus odhad pro prodejnu z jejích skutečných prodejů.`}
         actions={
           <>
             <label className={styles.dateField}>
@@ -273,6 +318,14 @@ export function ProductionPage() {
           </>
         ) : (
           <>
+            {coming ? (
+              <div className={styles.metrics}>
+                <Metric label="Celkem upéct" value={`${total} ks`} note={`na ${dayLabelAccusative(date)}`} />
+                <Metric label="Rezervace" value={`${reserved} ks`} note={`web ${data.totals.web} · telefon ${data.totals.phone}`} />
+                <Metric label="Prodejna – odhad" value={`${estimate} ks`} note={`průměr prodejů posledních ${data.averageWeeks} ${weekdayPlural}`} />
+                <Metric label="Rezervace přijímáme" value={ordersOpen && deadline ? `do ${hm.format(new Date(deadline))}` : 'uzavřeno'} note={ordersOpen ? 'pak se list už nezmění' : 'list se už nezmění'} />
+              </div>
+            ) : (
             <div className={styles.metrics}>
               <Metric label="Celkem upéct" value={`${total} ks`} note={nothingToBake ? undefined : `z toho ${reserved} ks na objednávky`} />
               <Metric label="Upečeno" value={`${done} ks`} note={nothingToBake ? undefined : `${total ? Math.floor((done * 100) / total) : 0} %`} />
@@ -283,6 +336,7 @@ export function ProductionPage() {
                 {nothingToBake ? null : <span className="t-small t-secondary">{largeNote}</span>}
               </Link>
             </div>
+            )}
             <Card title="Výrobní list" flush>
               {nothingBaked ? (
                 <EmptyState icon="bakery_dining" title="Na tento den nic nepečete">
@@ -315,23 +369,36 @@ export function ProductionPage() {
                           </th>
                           <th scope="col">Produkt</th>
                           <th scope="col" className={styles.num}>
-                            Rezervace
+                            Web
                           </th>
                           <th scope="col" className={styles.num}>
-                            Velké obj.
+                            Telefon
                           </th>
-                          <th scope="col" className={styles.num}>
-                            Do prodejny
+                          <th scope="col" className={`${styles.num} ${styles.storeCol}`}>
+                            Prodejna (odhad)
                           </th>
                           <th scope="col" className={styles.num}>
                             Celkem upéct
                           </th>
-                          <th scope="col" className={styles.progressCol}>
-                            Upečeno
-                          </th>
-                          <th scope="col" className={styles.stageCol}>
-                            Stav
-                          </th>
+                          {coming ? (
+                            <>
+                              <th scope="col" className={styles.num}>
+                                Denní limit
+                              </th>
+                              <th scope="col" className={styles.limitCol}>
+                                Stav limitu
+                              </th>
+                            </>
+                          ) : (
+                            <>
+                              <th scope="col" className={styles.progressCol}>
+                                Upečeno
+                              </th>
+                              <th scope="col" className={styles.stageCol}>
+                                Stav
+                              </th>
+                            </>
+                          )}
                           <th scope="col" className={styles.chevronCol}>
                             <span className="visually-hidden">Rozbalit</span>
                           </th>
@@ -357,6 +424,7 @@ export function ProductionPage() {
                             const bakedNow = bakedPieces(r);
                             const stage = rowStage({ ...r, estimate: est, total: rowTotal });
                             const subs = subRows({ ...r, estimate: est }, dueOf);
+                            const limitBadge = limitStatus(r.limit === null ? null : r.limit - rowTotal);
                             return (
                               <Fragment key={r.productId}>
                                 <tr className={expanded ? styles.expandedRow : undefined}>
@@ -372,16 +440,30 @@ export function ProductionPage() {
                                   <th scope="row" className={styles.productCell}>
                                     {r.name}
                                   </th>
-                                  <td className={styles.num}>{r.regular}</td>
-                                  <td className={styles.num}>{r.large || '—'}</td>
-                                  <td className={styles.num}>{est}</td>
+                                  <td className={styles.num}>{r.web}</td>
+                                  <td className={styles.num}>{r.phone}</td>
+                                  <td className={`${styles.num} ${styles.storeCol}`}>
+                                    <span className={styles.storeCell}>
+                                      <span>{est}</span>
+                                      {!coming && r.storeSold > 0 ? <span className="t-small t-muted">prodáno {r.storeSold}</span> : null}
+                                    </span>
+                                  </td>
                                   <td className={`${styles.num} ${styles.total}`}>{rowTotal}&nbsp;ks</td>
-                                  <td className={styles.progressCol}>
-                                    <Bar done={bakedNow} total={rowTotal} />
-                                  </td>
-                                  <td className={styles.stageCol}>
-                                    <Badge tone={stage === 'baked' ? 'success' : stage === 'partial' ? 'info' : 'neutral'}>{stage === 'baked' ? 'Upečeno' : stage === 'partial' ? 'Částečně' : 'K upečení'}</Badge>
-                                  </td>
+                                  {coming ? (
+                                    <>
+                                      <td className={styles.num}>{r.limit === null ? '—' : `${r.limit}\u00a0ks`}</td>
+                                      <td className={styles.limitCol}>{limitBadge ? <Badge tone={limitBadge.tone}>{limitBadge.label}</Badge> : null}</td>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <td className={styles.progressCol}>
+                                        <Bar done={bakedNow} total={rowTotal} />
+                                      </td>
+                                      <td className={styles.stageCol}>
+                                        <Badge tone={stage === 'baked' ? 'success' : stage === 'partial' ? 'info' : 'neutral'}>{stage === 'baked' ? 'Upečeno' : stage === 'partial' ? 'Částečně' : 'K upečení'}</Badge>
+                                      </td>
+                                    </>
+                                  )}
                                   <td className={styles.chevronCol}>
                                     <button
                                       type="button"
@@ -409,6 +491,7 @@ export function ProductionPage() {
                                         saving={savingEstimate === r.productId}
                                         weekdayPlural={weekdayPlural}
                                         averageWeeks={data.averageWeeks}
+                                        coming={coming}
                                         canTick={canTick && busy === null}
                                         onTick={() => tickSub(r, sub)}
                                         onDraft={(v) => {
@@ -436,10 +519,8 @@ export function ProductionPage() {
                                       <td className={`${styles.num} ${styles.due}`}>{sub.due}</td>
                                       <td />
                                       <td className={styles.num}>{sub.qty}&nbsp;ks</td>
-                                      <td className={styles.progressCol} />
-                                      <td className={styles.stageCol}>
-                                        <Badge tone={GROUP_TONE[sub.stage]}>{GROUP_LABEL[sub.stage]}</Badge>
-                                      </td>
+                                      <td className={coming ? styles.num : styles.progressCol} />
+                                      <td className={coming ? styles.limitCol : styles.stageCol}>{coming ? null : <Badge tone={GROUP_TONE[sub.stage]}>{GROUP_LABEL[sub.stage]}</Badge>}</td>
                                       <td className={styles.chevronCol} />
                                       <td className={styles.printOnly}>☐</td>
                                     </tr>
@@ -454,14 +535,23 @@ export function ProductionPage() {
                         <tr>
                           <td className={styles.checkCol} />
                           <th scope="row">Celkem</th>
-                          <td className={styles.num}>{data.totals.reserved - data.totals.large}</td>
-                          <td className={styles.num}>{data.totals.large || '—'}</td>
-                          <td className={styles.num}>{estimate}</td>
+                          <td className={styles.num}>{data.totals.web}</td>
+                          <td className={styles.num}>{data.totals.phone}</td>
+                          <td className={`${styles.num} ${styles.storeCol}`}>{estimate}</td>
                           <td className={`${styles.num} ${styles.total}`}>{total}&nbsp;ks</td>
-                          <td className={styles.progressCol}>
-                            <Bar done={done} total={total} />
-                          </td>
-                          <td className={styles.stageCol} />
+                          {coming ? (
+                            <>
+                              <td className={styles.num} />
+                              <td className={styles.limitCol} />
+                            </>
+                          ) : (
+                            <>
+                              <td className={styles.progressCol}>
+                                <Bar done={done} total={total} />
+                              </td>
+                              <td className={styles.stageCol} />
+                            </>
+                          )}
                           <td className={styles.chevronCol} />
                           <td className={styles.printOnly} />
                         </tr>
@@ -472,7 +562,8 @@ export function ProductionPage() {
               )}
             </Card>
             <p className="t-small t-muted">
-              Rezervace = objednávky z webu a telefonu, Velké obj. = velké objednávky (rozpis po částech v řádku). Do prodejny = odhad, průměr {data.averageWeeks} {weekdayPlural}, nebo co zadáte na dnešek. Zaškrtnutím označíte upečené kusy.
+              Odhad prodejny = průměr skutečně prodaných kusů na prodejně za poslední {data.averageWeeks} stejné dny (zápisy z Prodeje na prodejně). Denní limit hlídá rezervace i prodeje na prodejně dohromady; když odhad s rezervacemi limit přesáhne, upravte limit u produktu nebo upečte méně.
+              {coming ? null : ' Zaškrtnutím označíte upečené kusy.'}
             </p>
           </>
         )}
@@ -490,6 +581,7 @@ function EstimateRow(props: {
   saving: boolean;
   weekdayPlural: string;
   averageWeeks: number;
+  coming: boolean;
   canTick: boolean;
   onTick: () => void;
   onDraft: (v: string) => void;
@@ -497,9 +589,24 @@ function EstimateRow(props: {
   onReset: () => void;
 }) {
   const { row, sub, draft, error, saving } = props;
+  const fromSales = salesAverage(row.storeHistory);
+  const average = fromSales ?? row.average;
   const source =
-    row.estimateSource === 'manual' ? 'Prodejna (upraveno na dnes)' : row.estimateSource === 'average' ? `Prodejna (odhad podle ${props.averageWeeks} ${props.weekdayPlural})` : 'Prodejna (odhad)';
-  const hint = row.average !== null ? `průměr ${props.averageWeeks} ${props.weekdayPlural}: ${row.average} ks` : 'Zatím není z čeho počítat průměr';
+    row.estimateSource === 'manual'
+      ? 'Prodejna (upraveno na dnes)'
+      : row.estimateSource === 'sales'
+        ? salesSource(row.storeHistory, props.weekdayPlural)
+        : row.estimateSource === 'average'
+          ? `Prodejna (odhad podle ${props.averageWeeks} ${props.weekdayPlural})`
+          : 'Prodejna (odhad)';
+  const hint =
+    row.estimateSource === 'manual' && fromSales !== null
+      ? salesSource(row.storeHistory, props.weekdayPlural).replace('Prodejna: ', '')
+      : row.estimateSource === 'sales'
+        ? `zapsáno v Prodeji na prodejně${!props.coming && row.storeSold > 0 ? ` · dnes prodáno ${row.storeSold} ks` : ''}`
+        : average !== null
+          ? `průměr ${props.averageWeeks} ${props.weekdayPlural}: ${average} ks`
+          : 'Zatím není z čeho počítat průměr';
   const inputId = `est-${row.productId}`;
   return (
     <tr id={props.id} className={`${styles.subRow} ${styles.screenOnlyRow}`}>
@@ -531,7 +638,7 @@ function EstimateRow(props: {
               id={inputId}
               className={styles.estimate}
               inputMode="numeric"
-              placeholder={String(row.average ?? 0)}
+              placeholder={String(average ?? 0)}
               value={draft ?? (row.estimateSource === 'manual' ? String(row.estimate) : '')}
               aria-invalid={error ? true : undefined}
               aria-describedby={`${inputId}-hint`}
@@ -545,10 +652,8 @@ function EstimateRow(props: {
           </span>
         </span>
       </td>
-      <td className={styles.progressCol} />
-      <td className={styles.stageCol}>
-        <Badge tone={GROUP_TONE[sub.stage]}>{GROUP_LABEL[sub.stage]}</Badge>
-      </td>
+      <td className={props.coming ? styles.num : styles.progressCol} />
+      <td className={props.coming ? styles.limitCol : styles.stageCol}>{props.coming ? null : <Badge tone={GROUP_TONE[sub.stage]}>{GROUP_LABEL[sub.stage]}</Badge>}</td>
       <td className={styles.chevronCol}>
         {row.estimateSource === 'manual' ? (
           <Button variant="text" icon="undo" onClick={props.onReset} aria-label={`Vrátit průměr: ${row.name}`}>

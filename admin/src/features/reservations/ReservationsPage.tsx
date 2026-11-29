@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMe } from '../../auth/auth';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import type { DisplayStatus, Reservation } from '../../api/types';
+import type { Channel, DisplayStatus, Reservation } from '../../api/types';
 import { addDays, czk, longDate, phone, plural, pragueToday, shortDate, WEEKDAYS_LONG, isoWeekday } from '../../lib/format';
 import { Alert } from '../../ui/Alert';
 import { Badge } from '../../ui/Badge';
 import { Button, ButtonLink } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icon';
 import { Menu, type MenuItem } from '../../ui/Menu';
@@ -16,7 +17,9 @@ import { Tabs } from '../../ui/Tabs';
 import { useToast } from '../../ui/Toast';
 import { useLargeOrders } from '../production/api';
 import { timeRange } from '../delivery/model';
-import { isMuted, OPEN_STATUSES, STATUS_LABEL, STATUS_TONE, useReservations, useStatusAction, type StatusAction } from './api';
+import { useVoidSale } from '../store-sale/api';
+import { createdByLabel, summaryLabel } from '../store-sale/model';
+import { CHANNEL_ICON, CHANNEL_LABEL, isMuted, OPEN_STATUSES, STATUS_LABEL, STATUS_TONE, useReservations, useStatusAction, type StatusAction } from './api';
 import styles from './ReservationsPage.module.css';
 
 type View = 'dnes' | 'zitra' | 'tyden' | 'velke';
@@ -31,6 +34,14 @@ const FILTERS: { id: DisplayStatus | 'all'; label: string }[] = [
   { id: 'cancelled', label: 'Zrušené' },
   { id: 'no_show', label: 'Nevyzvednuté' },
 ];
+/** «Zdroj» filter (X08) in the URL: ?zdroj=web|telefon|prodejna. */
+const SOURCES: { id: Channel; param: string }[] = [
+  { id: 'web', param: 'web' },
+  { id: 'phone', param: 'telefon' },
+  { id: 'store', param: 'prodejna' },
+];
+/** Walk-in sales in the filtered list come in pages («Načíst dalších N»). */
+export const STORE_PAGE = 20;
 /** Toast copy (no frame; pattern of E20/N02, Bragi T-974; t1062 03 §2–3). */
 export const DONE_MESSAGE: Partial<Record<StatusAction, string>> = {
   confirm: 'je potvrzená',
@@ -67,6 +78,7 @@ export function ReservationsPage() {
   // ?stav=new&zpusob=doruceni: «Otevřít žádosti» from Nastavení › Doručení (T-1069 01 §3).
   const [filter, setFilter] = useState<DisplayStatus | 'all'>(() => FILTERS.find((f) => f.id === params.get('stav'))?.id ?? 'all');
   const deliveryOnly = params.get('zpusob') === 'doruceni';
+  const source: Channel | null = SOURCES.find((s) => s.param === params.get('zdroj'))?.id ?? null;
   const today = pragueToday();
   const date = view === 'zitra' ? addDays(today, 1) : today;
   const large = view === 'velke' && !customerId;
@@ -98,6 +110,13 @@ export function ReservationsPage() {
     else next.set('den', id);
     setParams(next, { replace: true });
   };
+  const setSource = (id: Channel | null) => {
+    const next = new URLSearchParams(params);
+    const param = SOURCES.find((s) => s.id === id)?.param;
+    if (param) next.set('zdroj', param);
+    else next.delete('zdroj');
+    setParams(next, { replace: true });
+  };
   const setDeliveryOnly = (on: boolean) => {
     const next = new URLSearchParams(params);
     if (on) next.set('zpusob', 'doruceni');
@@ -113,11 +132,41 @@ export function ReservationsPage() {
 
   const data = list.data;
   const rows = useMemo(
-    () => (data?.reservations ?? []).filter((r) => (!large || r.large) && (filter === 'all' || r.displayStatus === filter) && (!deliveryOnly || r.fulfilment === 'delivery')),
-    [data, filter, large, deliveryOnly],
+    () =>
+      (data?.reservations ?? []).filter(
+        (r) =>
+          (!large || r.large) &&
+          (filter === 'all' || r.displayStatus === filter) &&
+          (!deliveryOnly || r.fulfilment === 'delivery') &&
+          (source === null || r.channel === source) &&
+          // The week is a pickup list: walk-in sales only with the Prodejna filter.
+          (range === 'day' || source === 'store' || r.channel !== 'store'),
+      ),
+    [data, filter, large, deliveryOnly, source, range],
   );
   const deliveryCount = (data?.reservations ?? []).filter((r) => (!large || r.large) && r.fulfilment === 'delivery').length;
   const largeCount = large ? (data?.reservations ?? []).filter((r) => r.large).length : 0;
+
+  const voidSale = useVoidSale();
+  const [voidAsk, setVoidAsk] = useState<Reservation | null>(null);
+  // «Stornovat prodej»: today at once; a sale of a closed day asks first (T-1104 §6).
+  const stornoSale = (r: Reservation, confirmed = false) => {
+    if (r.pickupDate < today && !confirmed) {
+      setVoidAsk(r);
+      return;
+    }
+    setActionError(null);
+    setPendingId(r.id);
+    voidSale.mutate(r.id, {
+      onSuccess: () => {
+        setVoidAsk(null);
+        toast.show({ message: `Prodej ${r.number} je stornovaný.` });
+      },
+      onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Změnu se nepodařilo uložit.'),
+      onSettled: () => setPendingId(null),
+    });
+  };
+  const storeActions = canManage ? { storno: (r: Reservation) => stornoSale(r), editable: (r: Reservation) => r.pickupDate === today } : null;
 
   const run = (r: Reservation, action: StatusAction) => {
     setActionError(null);
@@ -138,7 +187,12 @@ export function ReservationsPage() {
 
   const dayName = (d: string) => `${WEEKDAYS_LONG[isoWeekday(d) - 1]} ${shortDate(d).split(' ').slice(1).join(' ')}`;
   const waiting = data ? data.counts.new + data.counts.confirmed + (data.counts.in_production ?? 0) + (data.counts.ready ?? 0) : 0;
-  const summary = data ? ` · ${data.counts.total} ${plural(data.counts.total, 'rezervace', 'rezervace', 'rezervací')}, ${waiting} čeká na vyzvednutí` : '';
+  const storeAll = data?.sources?.store ?? 0;
+  const sold = data?.counts.sold ?? 0;
+  const reservationCount = data ? data.counts.total - storeAll : 0;
+  const summary = data
+    ? ` · ${reservationCount} ${plural(reservationCount, 'rezervace', 'rezervace', 'rezervací')}, ${waiting} čeká na vyzvednutí${sold > 0 ? ` · ${sold} ${plural(sold, 'prodej', 'prodeje', 'prodejů')} na prodejně` : ''}`
+    : '';
   const customerName = customerId ? data?.reservations[0]?.customer.name : undefined;
   const lead = customerId
     ? `Všechny objednávky zákazníka${customerName ? ` ${customerName}` : ''}${data ? ` · ${data.counts.total} ${plural(data.counts.total, 'objednávka', 'objednávky', 'objednávek')}` : ''}`
@@ -146,6 +200,10 @@ export function ReservationsPage() {
     : view === 'tyden' ? `Týden ${shortDate(today)} – ${shortDate(addDays(today, 6))}${summary}` : `${view === 'dnes' ? 'Dnes' : 'Zítra'} ${dayName(date)}${summary}`;
   const updatedAt = list.dataUpdatedAt ? timeFmt.format(new Date(list.dataUpdatedAt)) : '';
   const stale = list.isError && Boolean(data);
+  const [storeShown, setStoreShown] = useState(STORE_PAGE);
+  const storeOnly = source === 'store';
+  const shownCount = storeOnly ? Math.min(rows.length, storeShown) : rows.filter((r) => r.channel !== 'store' || range === 'day').length;
+  const sourceLabel = source ? CHANNEL_LABEL[source] : 'všechny';
 
   return (
     <div className={styles.page}>
@@ -157,6 +215,11 @@ export function ReservationsPage() {
             <Button variant="secondary" icon="print" onClick={() => window.print()} disabled={!data || rows.length === 0}>
               Tisk
             </Button>
+            {canManage ? (
+              <ButtonLink to="/prodej" variant="secondary" icon="shopping_cart">
+                Prodej na prodejně
+              </ButtonLink>
+            ) : null}
             {canManage ? (
               <ButtonLink to="/rezervace/nova" icon="add">
                 Nová rezervace
@@ -182,6 +245,27 @@ export function ReservationsPage() {
           </select>
           <Icon name="keyboard_arrow_down" className={styles.chevron} />
         </label>
+        <label className={`${styles.selectWrap} ${styles.sourceWrap}`}>
+          <span className={styles.selectFace} aria-hidden="true">
+            Zdroj: {sourceLabel}
+          </span>
+          <span className="visually-hidden">Zdroj</span>
+          <select value={source ?? 'all'} onChange={(e) => setSource(e.target.value === 'all' ? null : (e.target.value as Channel))} className={`${styles.select} ${styles.overlaySelect}`}>
+            <option value="all">Všechny zdroje</option>
+            {SOURCES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {CHANNEL_LABEL[s.id]}
+                {data?.sources ? ` · ${data.sources[s.id]}` : ''}
+              </option>
+            ))}
+          </select>
+          <Icon name="keyboard_arrow_down" className={styles.chevron} />
+        </label>
+        {source ? (
+          <Button variant="text" icon="close" onClick={() => setSource(null)}>
+            Zrušit filtr
+          </Button>
+        ) : null}
         <button type="button" className={styles.chip} aria-pressed={deliveryOnly} onClick={() => setDeliveryOnly(!deliveryOnly)}>
           <Icon name="local_shipping" size={16} />
           Doručení
@@ -203,7 +287,7 @@ export function ReservationsPage() {
           </span>
         ) : null}
         <span className={styles.counter} aria-live="polite">
-          {data && !list.isPending && !stale ? `Zobrazeno ${rows.length} z ${large ? largeCount : data.counts.total}` : ''}
+          {data && !list.isPending && !stale ? `Zobrazeno ${shownCount} z ${large ? largeCount : source ? (data.sources?.[source] ?? rows.length) : data.counts.total}` : ''}
         </span>
       </div>
 
@@ -282,6 +366,7 @@ export function ReservationsPage() {
                   onClick={() => {
                     setFilter('all');
                     setDeliveryOnly(false);
+                    setSource(null);
                   }}
                 >
                   {deliveryOnly ? 'Zobrazit všechny rezervace' : 'Všechny stavy'}
@@ -290,16 +375,43 @@ export function ReservationsPage() {
             />
           </div>
         ) : range === 'week' ? (
-          <WeekList rows={rows} onAction={canManage ? run : null} pendingId={pendingId} label={large ? 'objednávka' : undefined} />
+          <WeekList rows={rows} onAction={canManage ? run : null} pendingId={pendingId} label={large ? 'objednávka' : undefined} store={storeActions} />
         ) : (
-          <DayTable rows={rows} onAction={canManage ? run : null} pendingId={pendingId} />
+          <DayTable
+            rows={rows}
+            onAction={canManage ? run : null}
+            pendingId={pendingId}
+            store={storeActions}
+            storeOnly={storeOnly}
+            storeShown={storeShown}
+            onShowAllStore={() => setSource('store')}
+            onMoreStore={() => setStoreShown((n) => n + STORE_PAGE)}
+          />
         )}
       </div>
+      <Dialog
+        open={voidAsk !== null}
+        onClose={() => setVoidAsk(null)}
+        title={voidAsk ? `Stornovat prodej ${voidAsk.number}?` : ''}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setVoidAsk(null)}>
+              Zpět
+            </Button>
+            <Button variant="danger" loading={voidSale.isPending} onClick={() => voidAsk && stornoSale(voidAsk, true)}>
+              Stornovat prodej
+            </Button>
+          </>
+        }
+      >
+        <p className="t-body">Prodej je z uzavřeného dne. Zmizí z tržeb toho dne ve Statistikách.</p>
+      </Dialog>
     </div>
   );
 }
 
-type RowProps = { rows: Reservation[]; onAction: ((r: Reservation, a: StatusAction) => void) | null; pendingId: number | null };
+type StoreActions = { storno: (r: Reservation) => void; editable: (r: Reservation) => boolean } | null;
+type RowProps = { rows: Reservation[]; onAction: ((r: Reservation, a: StatusAction) => void) | null; pendingId: number | null; store: StoreActions };
 
 function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   const map = new Map<string, T[]>();
@@ -310,8 +422,24 @@ function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   return [...map.entries()];
 }
 
-function DayTable({ rows, onAction, pendingId }: RowProps) {
-  const groups = groupBy(rows, (r) => r.window.start + r.window.end).sort(([a], [b]) => a.localeCompare(b));
+function DayTable({
+  rows,
+  onAction,
+  pendingId,
+  store,
+  storeOnly,
+  storeShown,
+  onShowAllStore,
+  onMoreStore,
+}: RowProps & { storeOnly: boolean; storeShown: number; onShowAllStore: () => void; onMoreStore: () => void }) {
+  const groups = groupBy(
+    rows.filter((r) => r.channel !== 'store'),
+    (r) => r.window.start + r.window.end,
+  ).sort(([a], [b]) => a.localeCompare(b));
+  // Walk-in sales: one group at the end of the day, newest first (X07); the last 3 unless filtered.
+  const sales = rows.filter((r) => r.channel === 'store').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const soldOnly = sales.filter((r) => r.displayStatus === 'sold');
+  const visible = storeOnly ? sales.slice(0, storeShown) : sales.slice(0, 3);
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table}>
@@ -320,7 +448,7 @@ function DayTable({ rows, onAction, pendingId }: RowProps) {
         {groups.map(([key, group]) => (
           <tbody key={key}>
             <tr className={styles.groupRow}>
-              <th scope="rowgroup" colSpan={7}>
+              <th scope="rowgroup" colSpan={8}>
                 <span className={styles.groupTitle}>{group[0] ? windowLabel(group[0].window) : ''}</span>
                 <span className={styles.groupMeta}>
                   {group.length} {plural(group.length, 'rezervace', 'rezervace', 'rezervací')}
@@ -332,12 +460,49 @@ function DayTable({ rows, onAction, pendingId }: RowProps) {
             ))}
           </tbody>
         ))}
+        {sales.length > 0 ? (
+          <tbody className={styles.storeGroup}>
+            <tr className={styles.groupRow}>
+              <th scope="rowgroup" colSpan={8}>
+                <span className={styles.storeTitle}>
+                  <Icon name="shopping_cart" size={16} />
+                  <span className={styles.groupTitle}>Prodáno na prodejně</span>
+                </span>
+                <span className={styles.groupMeta}>
+                  {summaryLabel(soldOnly.length, soldOnly.reduce((s, r) => s + r.totalCzk, 0))} · bez rezervace, rovnou vydáno
+                </span>
+              </th>
+            </tr>
+            {visible.map((r) => (
+              <StoreRow key={r.id} r={r} store={store} pending={pendingId === r.id} />
+            ))}
+            {!storeOnly && sales.length > 3 ? (
+              <tr>
+                <td colSpan={8} className={styles.moreCell}>
+                  <Button variant="text" onClick={onShowAllStore}>
+                    {/* «všech» takes the genitive plural for every count shown here (> 3). */}
+                    {`Zobrazit všech ${sales.length} prodejů`}
+                  </Button>
+                </td>
+              </tr>
+            ) : null}
+            {storeOnly && sales.length > visible.length ? (
+              <tr>
+                <td colSpan={8} className={styles.moreCell}>
+                  <Button variant="text" onClick={onMoreStore}>
+                    {`Načíst dalších ${Math.min(STORE_PAGE, sales.length - visible.length)}`}
+                  </Button>
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        ) : null}
       </table>
     </div>
   );
 }
 
-function WeekList({ rows, onAction, pendingId, label }: RowProps & { label?: 'objednávka' }) {
+function WeekList({ rows, onAction, pendingId, label, store }: RowProps & { label?: 'objednávka' }) {
   const days = groupBy(rows, (r) => r.pickupDate).sort(([a], [b]) => a.localeCompare(b));
   return (
     <div className={styles.week}>
@@ -356,9 +521,13 @@ function WeekList({ rows, onAction, pendingId, label }: RowProps & { label?: 'ob
               <tbody>
                 {[...group]
                   .sort((a, b) => a.window.start.localeCompare(b.window.start))
-                  .map((r) => (
-                    <ReservationRow key={r.id} r={r} onAction={onAction} pending={pendingId === r.id} withTime />
-                  ))}
+                  .map((r) =>
+                    r.channel === 'store' ? (
+                      <StoreRow key={r.id} r={r} store={store} pending={pendingId === r.id} withTime />
+                    ) : (
+                      <ReservationRow key={r.id} r={r} onAction={onAction} pending={pendingId === r.id} withTime />
+                    ),
+                  )}
               </tbody>
             </table>
           </div>
@@ -394,6 +563,9 @@ function TableHead({ withTime = false }: { withTime?: boolean }) {
             Způsob
           </th>
         )}
+        <th scope="col" className={styles.colSource}>
+          Zdroj
+        </th>
         <th scope="col" className={styles.colStatus}>
           Stav
         </th>
@@ -478,9 +650,9 @@ function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reserva
             <Icon name={isDelivery ? 'local_shipping' : 'storefront'} size={16} />
             {isDelivery ? 'Doručení' : 'Osobně'}
           </span>
-          <span className="t-small t-muted">{r.channel === 'web' ? 'z webu' : 'z telefonu'}</span>
         </td>
       )}
+      <SourceCell channel={r.channel} />
       <td className={styles.colStatus}>
         <span className={styles.badges}>
           <Badge tone={isDelivery && status === 'picked_up' ? 'success' : STATUS_TONE[status]}>{isDelivery && status === 'picked_up' ? 'Doručená' : STATUS_LABEL[status]}</Badge>
@@ -509,6 +681,60 @@ function ReservationRow({ r, onAction, pending, withTime = false }: { r: Reserva
   );
 }
 
+function SourceCell({ channel }: { channel: Channel }) {
+  return (
+    <td className={styles.colSource}>
+      <span className={styles.way}>
+        <Icon name={CHANNEL_ICON[channel]} size={16} />
+        {CHANNEL_LABEL[channel]}
+      </span>
+    </td>
+  );
+}
+
+/** Walk-in sale row (X07): «Prodej na prodejně» + who wrote it, Prodáno, only the ⋮ menu. */
+function StoreRow({ r, store, pending, withTime = false }: { r: Reservation; store: StoreActions; pending: boolean; withTime?: boolean }) {
+  const navigate = useNavigate();
+  const status = r.displayStatus;
+  const items = r.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
+  const time = r.window.start.replace(/^0/, '');
+  const menu: MenuItem[] = [];
+  if (store && status === 'sold') {
+    if (store.editable(r)) menu.push({ label: 'Upravit prodej', icon: 'edit', onSelect: () => navigate(`/prodej?upravit=${r.id}`) });
+    menu.push({ label: 'Stornovat prodej', icon: 'close', danger: true, onSelect: () => store.storno(r) });
+  }
+  const by = createdByLabel(r.createdBy);
+  return (
+    <tr className={`${styles.storeRow} ${styles.muted}`}>
+      <td className={`${styles.colNumber} ${styles.dim}`}>{r.number}</td>
+      {withTime ? <td className={`${styles.nowrap} ${styles.dim}`}>{time}</td> : null}
+      <td className={styles.colCustomer}>
+        <span className={styles.customer}>
+          <span className={`${styles.name} ${styles.storeName}`}>Prodej na prodejně</span>
+          <span className="t-small t-muted">{[withTime ? null : time, by || null].filter(Boolean).join(' · ')}</span>
+        </span>
+      </td>
+      <td className={styles.colItems}>
+        <span className={`${styles.items} ${styles.dim}`} title={items}>
+          {items}
+        </span>
+      </td>
+      <td className={`${styles.num} ${styles.price}`}>{czk(r.totalCzk)}</td>
+      {withTime ? null : <td className={styles.colWay} />}
+      <SourceCell channel={r.channel} />
+      <td className={styles.colStatus}>
+        <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
+      </td>
+      <td className={styles.colAction}>
+        <span className={styles.actions}>
+          {menu.length ? <Menu label={`Další akce: prodej ${r.number}`} items={menu} width={220} /> : null}
+          {pending ? <Icon name="progress_activity" size={16} spin /> : null}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
 function TableSkeleton() {
   return (
     <div className={styles.tableWrap} role="status" aria-busy="true">
@@ -528,6 +754,7 @@ function TableSkeleton() {
               <td className={styles.colItems}><Skeleton width={200} height={12} /></td>
               <td><Skeleton width={60} height={12} /></td>
               <td><Skeleton width={80} height={12} /></td>
+              <td><Skeleton width={72} height={12} /></td>
               <td><Skeleton width={84} height={20} /></td>
               <td><Skeleton width={84} height={12} /></td>
             </tr>

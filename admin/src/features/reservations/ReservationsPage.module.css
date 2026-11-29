@@ -27,6 +27,7 @@
 .colCustomer { width: 240px; }
 .colPrice { width: 100px; }
 .colWay { width: 120px; }
+.colSource { width: 130px; }
 .colStatus { width: 120px; }
 .colAction { width: 160px; text-align: right !important; }
 .actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
@@ -53,6 +54,15 @@
 .printTitle { display: none; }
 /* Tablet 1024 (shop PC): the detail shows the items and the source; the list drops those columns. */
 @media (max-width: 1199px) { .colItems, .colWay { display: none; } }
+/* «Zdroj: Prodejna» face over a native select (X08): the select keeps keyboard and screen-reader use. */
+.sourceWrap { position: relative; }
+.selectFace { display: flex; align-items: center; width: 100%; height: 36px; padding: 0 36px 0 12px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 400 14px/20px var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.overlaySelect { position: absolute; inset: 0; opacity: 0; }
+.sourceWrap:focus-within .selectFace { border: 2px solid var(--accent-default); padding-left: 11px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 25%, transparent); }
+.storeTitle { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; color: var(--text-secondary); vertical-align: middle; }
+.storeTitle .groupTitle { margin-right: 0; }
+.storeName { color: var(--text-secondary); }
+.moreCell { height: 44px !important; }
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
   [role='tablist'], .filters, .colAction, .errorRow { display: none !important; }

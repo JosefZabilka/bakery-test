@@ -60,6 +60,7 @@ export const list = (rows: ReservationDetail[]): ReservationList => ({
     picked_up: rows.filter((r) => r.displayStatus === 'picked_up').length,
     cancelled: rows.filter((r) => r.displayStatus === 'cancelled').length,
     no_show: rows.filter((r) => r.displayStatus === 'no_show').length,
+    sold: rows.filter((r) => r.displayStatus === 'sold').length,
     total: rows.length,
   },
   windows: [{ id: 1, start: '07:00', end: '09:00', capacity: 15, used: rows.length, free: 15 - rows.length }],

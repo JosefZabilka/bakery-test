@@ -11,13 +11,16 @@ export const STATUS_LABEL: Record<DisplayStatus, string> = {
   picked_up: 'Vyzvednutá',
   cancelled: 'Zrušená',
   no_show: 'Nevyzvednutá',
+  sold: 'Prodáno',
 };
 // R01 / t1062 03 §1: Vyzvednutá is Neutral on a muted row; Nevyzvednutá Danger, muted like Zrušená.
-export const STATUS_TONE: Record<DisplayStatus, Tone> = { new: 'warning', confirmed: 'neutral', in_production: 'info', ready: 'success', picked_up: 'neutral', cancelled: 'danger', no_show: 'danger' };
+export const STATUS_TONE: Record<DisplayStatus, Tone> = { new: 'warning', confirmed: 'neutral', in_production: 'info', ready: 'success', picked_up: 'neutral', cancelled: 'danger', no_show: 'danger', sold: 'neutral' };
 /** Statuses the order can still be handed over / edited from (phase 5 adds Ve výrobě and Připravená). */
 export const OPEN_STATUSES: DisplayStatus[] = ['new', 'confirmed', 'in_production', 'ready'];
-export const isMuted = (s: DisplayStatus) => s === 'cancelled' || s === 'picked_up' || s === 'no_show';
-export const CHANNEL_LABEL = { web: 'Web', phone: 'Telefon' } as const;
+export const isMuted = (s: DisplayStatus) => s === 'cancelled' || s === 'picked_up' || s === 'no_show' || s === 'sold';
+export const CHANNEL_LABEL = { web: 'Web', phone: 'Telefon', store: 'Prodejna' } as const;
+/** «Zdroj» column (X07): icon per source. */
+export const CHANNEL_ICON = { web: 'language', phone: 'call', store: 'shopping_cart' } as const;
 
 export type ListParams = { date: string; range: 'day' | 'week'; q: string; customerId?: number | null };
 

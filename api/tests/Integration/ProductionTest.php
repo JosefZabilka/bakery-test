@@ -38,7 +38,7 @@ final class ProductionTest extends ShopTestCase
         self::assertSame(4, $rows[$this->vanocka]['reserved']);
         self::assertSame(5, $rows[$this->hidden]['total']);
         self::assertCount(2, $rows[$this->roll]['orders']);
-        self::assertSame(['reserved' => 22, 'large' => 0, 'estimate' => 45, 'total' => 67, 'baked' => 0, 'packed' => 0, 'estimateBaked' => 0, 'orders' => 3], $list['totals']);
+        self::assertSame(['reserved' => 22, 'web' => 18, 'phone' => 4, 'large' => 0, 'estimate' => 45, 'total' => 67, 'baked' => 0, 'packed' => 0, 'estimateBaked' => 0, 'storeSold' => 0, 'orders' => 3], $list['totals']);
 
         // Cross-check against the reservations themselves.
         $fromReservations = (int) Database::run($this->pdo, "SELECT SUM(ri.qty) FROM reservation_items ri JOIN reservations r ON r.id = ri.reservation_id

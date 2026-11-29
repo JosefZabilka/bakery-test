@@ -158,8 +158,9 @@ final class ReservationRepository
             'pickupDate' => $row['pickup_date'],
             // A delivery has no pickup window (id null): start/end are its delivery slot.
             'window' => ['id' => $row['window_id'] === null ? null : (int) $row['window_id'], 'start' => substr((string) $row['window_start'], 0, 5), 'end' => substr((string) $row['window_end'], 0, 5)],
+            // A walk-in sale (channel store) has no customer: id null, name «Prodej na prodejně».
             'customer' => [
-                'id' => (int) $row['customer_id'],
+                'id' => $row['customer_id'] === null ? null : (int) $row['customer_id'],
                 'name' => $row['customer_name'],
                 'email' => $row['customer_email'],
                 'phone' => $row['customer_phone'],
@@ -172,6 +173,7 @@ final class ReservationRepository
             'cancelledAt' => self::iso($row['cancelled_at'] === null ? null : (string) $row['cancelled_at']),
             'cancelSource' => $row['cancel_source'],
             'cancelReason' => $row['cancel_reason'],
+            'createdById' => $row['created_by'] === null ? null : (int) $row['created_by'],
             'createdAt' => self::iso((string) $row['created_at']),
             'updatedAt' => self::iso($row['updated_at'] === null ? null : (string) $row['updated_at']),
         ];
@@ -180,18 +182,23 @@ final class ReservationRepository
     /**
      * Status for badges and filters: Nevyzvednutá (no_show) is stored as cancelled with
      * cancel_source no_show (Statistiky count it as a cancellation), shown on its own.
+     * A walk-in sale is stored as picked_up and shown as «Prodáno» (sold).
      *
      * @param Row $row
      */
     public static function displayStatus(array $row): string
     {
-        return $row['status'] === 'cancelled' && $row['cancel_source'] === 'no_show' ? 'no_show' : (string) $row['status'];
+        return match (true) {
+            $row['status'] === 'cancelled' && $row['cancel_source'] === 'no_show' => 'no_show',
+            $row['status'] === 'picked_up' && ($row['channel'] ?? null) === 'store' => 'sold',
+            default => (string) $row['status'],
+        };
     }
 
     /** @return array<string, int> */
     public static function emptyCounts(): array
     {
-        return ['new' => 0, 'confirmed' => 0, 'in_production' => 0, 'ready' => 0, 'picked_up' => 0, 'cancelled' => 0, 'no_show' => 0];
+        return ['new' => 0, 'confirmed' => 0, 'in_production' => 0, 'ready' => 0, 'picked_up' => 0, 'cancelled' => 0, 'no_show' => 0, 'sold' => 0];
     }
 
     /**
@@ -213,11 +220,17 @@ final class ReservationRepository
             }
         }
         $counts = self::emptyCounts();
-        foreach (Database::all($this->pdo, "SELECT status, COALESCE(cancel_source = 'no_show', 0) AS no_show, COUNT(*) AS n FROM reservations
-                WHERE {$where} GROUP BY status, no_show", $params) as $c) {
-            $counts[$c['status'] === 'cancelled' && (int) $c['no_show'] === 1 ? 'no_show' : (string) $c['status']] += (int) $c['n'];
+        $sources = ['web' => 0, 'phone' => 0, 'store' => 0];
+        foreach (Database::all($this->pdo, "SELECT status, channel, cancel_source, COUNT(*) AS n FROM reservations
+                WHERE {$where} GROUP BY status, channel, cancel_source", $params) as $c) {
+            $counts[self::displayStatus($c)] += (int) $c['n'];
+            $sources[(string) $c['channel']] += (int) $c['n'];
         }
-        if ($status === 'no_show') {
+        if ($status === 'sold') {
+            $where .= " AND status = 'picked_up' AND channel = 'store'";
+        } elseif ($status === 'picked_up') {
+            $where .= " AND status = 'picked_up' AND channel <> 'store'";
+        } elseif ($status === 'no_show') {
             $where .= " AND status = 'cancelled' AND cancel_source = 'no_show'";
         } elseif ($status === 'cancelled') {
             $where .= " AND status = 'cancelled' AND (cancel_source IS NULL OR cancel_source <> 'no_show')";
@@ -233,6 +246,8 @@ final class ReservationRepository
             'to' => $to->format('Y-m-d'),
             'reservations' => array_map(static fn(array $r): array => self::adminView($r, $items[(int) $r['id']] ?? []), $rows),
             'counts' => $counts + ['total' => array_sum($counts)],
+            // «Zdroj» filter (X08): Web · Telefon · Prodejna, every status.
+            'sources' => $sources,
         ];
     }
 

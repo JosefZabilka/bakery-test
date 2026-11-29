@@ -1,8 +1,12 @@
 // Response shapes of the Phase 1 admin API (api/docs/phase1-api.md).
 
 export type ReservationStatus = 'new' | 'confirmed' | 'in_production' | 'ready' | 'picked_up' | 'cancelled';
-/** Admin views: Nevyzvednutá is stored as cancelled + cancel_source no_show (phase5-api.md). */
-export type DisplayStatus = ReservationStatus | 'no_show';
+/** Admin views: Nevyzvednutá is stored as cancelled + cancel_source no_show (phase5-api.md); a walk-in sale (picked_up, channel store) is «Prodáno». */
+export type DisplayStatus = ReservationStatus | 'no_show' | 'sold';
+/** Zdroj: web, phone (admin) or store (Prodej na prodejně, T-1104). */
+export type Channel = 'web' | 'phone' | 'store';
+/** «zapsala Marie D.»: short name + whether the verb is feminine. */
+export type StaffLabel = { name: string; female: boolean };
 export type ItemStage = 'to_bake' | 'baked' | 'packed';
 export type Progress = { items: { done: number; baked: number; total: number }; pieces: { packed: number; baked: number; total: number }; percent: number; done: boolean };
 export type OrderItem = { id: number; productId: number; name: string; qty: number; partId: number | null; status: ItemStage; version: number; doneBy: { id: number | null; name: string } | null; doneAt: string | null };
@@ -20,10 +24,13 @@ export type Reservation = {
   id: number;
   number: number;
   status: ReservationStatus;
-  channel: 'web' | 'phone';
+  channel: Channel;
   pickupDate: string;
   window: Window;
-  customer: { id: number; name: string; email: string | null; phone: string | null };
+  /** A walk-in sale has no customer: id null, name «Prodej na prodejně». */
+  customer: { id: number | null; name: string; email: string | null; phone: string | null };
+  /** Walk-in sales: who recorded it. */
+  createdBy?: StaffLabel | null;
   items: ReservationItem[];
   pieces: number;
   totalCzk: number;
@@ -71,6 +78,8 @@ export type ReservationList = {
   to: string;
   reservations: Reservation[];
   counts: Record<DisplayStatus, number> & { total: number };
+  /** «Zdroj» filter counts (every status); missing on the customer list. */
+  sources?: Record<Channel, number>;
   windows: DayWindow[] | null;
 };
 
@@ -117,7 +126,7 @@ export type ProductionOrder = {
   number: number;
   customerName: string;
   status: ReservationStatus;
-  channel: 'web' | 'phone';
+  channel: Channel;
   window: { start: string; end: string };
   large: boolean;
   qty: number;
@@ -131,13 +140,24 @@ export type ProductionRow = {
   category: Category;
   /** All active orders = large + regular. */
   reserved: number;
+  /** Reservations by source (web + phone = reserved). */
+  web: number;
+  phone: number;
   large: number;
   regular: number;
   estimate: number;
-  estimateSource: 'manual' | 'average' | 'none';
+  /** sales = average of real walk-in sales of the last same weekdays (T-1104). */
+  estimateSource: 'manual' | 'sales' | 'average' | 'none';
   average: number | null;
+  /** Walk-in pieces sold on each of `storeDays` (newest first). */
+  storeHistory: { date: string; qty: number }[];
+  /** Walk-in pieces sold on this day so far (not part of `reserved`). */
+  storeSold: number;
   estimateBaked: boolean;
   total: number;
+  /** Daily limit (null = no limit) and limit − total. */
+  limit: number | null;
+  limitFree: number | null;
   /** Order pieces Upečeno or Zabaleno / Zabaleno (the estimate is not in these). */
   baked: number;
   packed: number;
@@ -146,9 +166,29 @@ export type ProductionRow = {
 export type Production = {
   date: string;
   products: ProductionRow[];
-  totals: { reserved: number; large: number; estimate: number; total: number; baked: number; packed: number; estimateBaked: number; orders: number };
+  totals: { reserved: number; web: number; phone: number; large: number; estimate: number; total: number; baked: number; packed: number; estimateBaked: number; storeSold: number; orders: number };
   averageWeeks: number;
+  /** Same weekdays with walk-in sales the store estimate averages over, newest first. */
+  storeDays: string[];
 };
+
+/** Prodej na prodejně (GET /admin/store-sales). */
+export type StoreProduct = { id: number; name: string; priceCzk: number; category: Category; limit: number | null; used: number; remaining: number | null };
+export type StoreSale = {
+  id: number;
+  number: number;
+  date: string;
+  time: string;
+  status: 'sold' | 'cancelled';
+  items: ReservationItem[];
+  pieces: number;
+  totalCzk: number;
+  /** product id → pieces «Prodat nad limit» added to the day's limit. */
+  limitRaised: Record<string, number>;
+  createdBy: StaffLabel | null;
+};
+export type StoreDaySummary = { count: number; totalCzk: number; recent: StoreSale[] };
+export type StoreOverview = { date: string; products: StoreProduct[]; categories: Category[]; today: StoreDaySummary; serverTime: string };
 
 export type LargeOrder = OrderProduction & {
   id: number;
