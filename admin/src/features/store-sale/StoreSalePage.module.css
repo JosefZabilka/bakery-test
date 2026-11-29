@@ -9,7 +9,7 @@
 .search input::placeholder { color: var(--text-muted); }
 .search input:focus-visible { border: 2px solid var(--accent-default); padding-left: 35px; }
 .searchIcon { position: absolute; left: 10px; top: 8px; color: var(--text-muted); pointer-events: none; }
-.tabs { min-width: 0; overflow-x: auto; }
+.tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 /* Tabs without the bottom border (X01). */
 .tabs [role='tablist'] { border-bottom: 0; }
 .panel { display: flex; flex-direction: column; gap: 20px; }

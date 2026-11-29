@@ -1,4 +1,4 @@
-.region { position: fixed; left: 50%; bottom: var(--toast-bottom, 24px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 100; pointer-events: none; }
+.region { position: fixed; left: 50%; bottom: var(--toast-bottom, 24px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 100; pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px 0 16px; border-radius: 8px; background: var(--bg-inverse); color: var(--text-inverse); box-shadow: 0 4px 12px rgb(0 0 0 / 0.12); pointer-events: auto; }
 .toast:not(:has(.action)) { padding-right: 16px; }
 .message { font: 400 14px/20px var(--font-sans); }
