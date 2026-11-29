@@ -11,6 +11,7 @@ use Bakery\Pickup\PickupCalendar;
 use Bakery\Reservations\Customers;
 use Bakery\Reservations\ReservationRepository;
 use Bakery\Services;
+use Bakery\StoreSales\StoreSaleService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -18,7 +19,7 @@ use Psr\Http\Message\UploadedFileInterface;
 /** Admin endpoints of phase 1 (/api/v1/admin/…). Permission checks sit on the route groups. */
 final class AdminActions
 {
-    private const STATUSES = ['new', 'confirmed', 'in_production', 'ready', 'picked_up', 'cancelled', 'no_show'];
+    private const STATUSES = ['new', 'confirmed', 'in_production', 'ready', 'picked_up', 'cancelled', 'no_show', 'sold'];
 
     public function __construct(private readonly Services $services) {}
 
@@ -69,6 +70,7 @@ final class AdminActions
     /** @param array<string, string> $args */
     public function updateReservation(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
+        $this->assertNotStoreSale((int) $args['id']);
         $this->services->reservations()->update((int) $args['id'], Json::body($request), $this->staff($request), Json::ip($request));
 
         return Json::respond($response, ['reservation' => $this->detail((int) $args['id'])]);
@@ -78,6 +80,7 @@ final class AdminActions
     public function reservationAction(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
         $id = (int) $args['id'];
+        $this->assertNotStoreSale($id);
         $staff = $this->staff($request);
         $ip = Json::ip($request);
         $status = $this->services->reservationStatus();
@@ -102,6 +105,39 @@ final class AdminActions
         $phone = is_string($query['phone'] ?? null) && trim($query['phone']) !== '' ? Customers::normalizePhone($query['phone']) : null;
 
         return Json::respond($response, ['customers' => $this->services->customers()->lookup($email, $phone)]);
+    }
+
+    // Prodej na prodejně ------------------------------------------------------
+
+    public function storeSales(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, $this->services->storeSales()->overview());
+    }
+
+    /** @param array<string, string> $args */
+    public function storeSale(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['sale' => $this->services->storeSales()->get((int) $args['id'])]);
+    }
+
+    public function createStoreSale(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $key = $request->getHeaderLine('Idempotency-Key');
+        $result = $this->services->storeSales()->create(Json::body($request), $this->staff($request), Json::ip($request), $key === '' ? null : $key);
+
+        return Json::respond($response, $result['body'], $result['status']);
+    }
+
+    /** @param array<string, string> $args */
+    public function updateStoreSale(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, $this->services->storeSales()->update((int) $args['id'], Json::body($request), $this->staff($request), Json::ip($request)));
+    }
+
+    /** @param array<string, string> $args */
+    public function voidStoreSale(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, $this->services->storeSales()->void((int) $args['id'], $this->staff($request), Json::ip($request)));
     }
 
     // Výroba ----------------------------------------------------------------
@@ -320,8 +356,17 @@ final class AdminActions
         $view['large'] = $view['production']['large'];
         // D06 Žádost o doručení (also kept after «jen osobně», with status declined).
         $view['delivery'] = $this->services->delivery()->adminBlock($row);
+        $view['createdBy'] = $row['created_by'] === null ? null : (StoreSaleService::staffNames($this->services->pdo(), [(int) $row['created_by']])[(int) $row['created_by']] ?? null);
 
         return $view;
+    }
+
+    /** A walk-in sale has its own edit and void (/admin/store-sales); reservation steps don't apply. */
+    private function assertNotStoreSale(int $id): void
+    {
+        if ($this->services->reservationRepository()->get($id)['channel'] === 'store') {
+            throw new ApiError(409, 'store_sale', 'Prodej na prodejně upravíte nebo stornujete v jeho menu.');
+        }
     }
 
     /**
@@ -337,8 +382,11 @@ final class AdminActions
         $progress = $this->services->productionRepository()->progressFor($ids);
         $parts = $this->services->productionRepository()->partsSummary($ids);
         $delivery = $this->services->delivery()->tags($ids);
+        // «zapsala Marie D.» on walk-in sales (X07).
+        $staff = StoreSaleService::staffNames($this->services->pdo(), array_map(static fn(array $r): ?int => $r['channel'] === 'store' ? $r['createdById'] : null, $result['reservations']));
         $result['reservations'] = array_map(static fn(array $r): array => $r + [
-            'large' => $rules->isLarge($r['pieces'], $r['totalCzk']),
+            'createdBy' => $r['channel'] === 'store' && $r['createdById'] !== null ? ($staff[$r['createdById']] ?? null) : null,
+            'large' => $r['channel'] !== 'store' && $rules->isLarge($r['pieces'], $r['totalCzk']),
             'progress' => $progress[$r['id']],
             // «části 1/3» in the list; null = not split into parts.
             'parts' => $parts[$r['id']] ?? null,

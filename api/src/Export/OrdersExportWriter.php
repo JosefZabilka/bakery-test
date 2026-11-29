@@ -22,7 +22,7 @@ final class OrdersExportWriter
     private const FILES = ['orders' => 'objednavky.csv', 'items' => 'polozky-objednavek.csv', 'daily' => 'souhrn-po-dnech.csv'];
     private const STATUS = ['new' => 'Nová', 'confirmed' => 'Potvrzená', 'in_production' => 'Ve výrobě', 'ready' => 'Připravená', 'picked_up' => 'Vydaná', 'cancelled' => 'Zrušená'];
     private const FULFILMENT = ['pickup' => 'Vyzvednutí', 'delivery' => 'Doručení'];
-    private const CHANNEL = ['web' => 'Web', 'phone' => 'Telefon'];
+    private const CHANNEL = ['web' => 'Web', 'phone' => 'Telefon', 'store' => 'Prodejna'];
     private const SOURCE = ['customer' => 'Zákazník na webu', 'staff' => 'Prodejna', 'no_show' => 'Nevyzvednuto'];
 
     public function __construct(private readonly StatsService $stats) {}

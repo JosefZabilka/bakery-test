@@ -102,7 +102,7 @@ final class PickupSettingsService
     /** @return list<array{date: string, note: string|null, reservations: int}> */
     public function closedDays(): array
     {
-        $rows = Database::all($this->pdo, 'SELECT d.date, d.note, (SELECT COUNT(*) FROM reservations r WHERE r.pickup_date = d.date
+        $rows = Database::all($this->pdo, 'SELECT d.date, d.note, (SELECT COUNT(*) FROM reservations r WHERE r.pickup_date = d.date AND r.channel <> \'store\'
                 AND r.status IN (' . Database::placeholders(PickupCalendar::ACTIVE) . ')) AS n
             FROM closed_days d WHERE d.date >= ? ORDER BY d.date', [...PickupCalendar::ACTIVE, $this->calendar->today()->format('Y-m-d')]);
 
