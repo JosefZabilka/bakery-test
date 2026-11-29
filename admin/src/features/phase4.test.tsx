@@ -49,6 +49,7 @@ describe('role-based navigation', () => {
     renderApp('/rezervace');
     expect(await navLabels()).toEqual([
       'Rezervace',
+      'Prodej na prodejně',
       'Výroba',
       'Produkty',
       'Zákazníci',
@@ -78,7 +79,7 @@ describe('role-based navigation', () => {
   it('gives Prodavač only reservations, production and messages', async () => {
     mockApi({ ...meAs('prodavac'), ...reservations });
     renderApp('/rezervace');
-    expect(await navLabels()).toEqual(['Rezervace', 'Výroba', 'Zprávy']);
+    expect(await navLabels()).toEqual(['Rezervace', 'Prodej na prodejně', 'Výroba', 'Zprávy']);
   });
 
   it('shows NoAccess when Pekař opens Zákazníci directly, without calling the API, and no write buttons', async () => {

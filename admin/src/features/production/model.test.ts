@@ -10,6 +10,8 @@ const row = (over: Partial<ProductionRow> = {}): ProductionRow => ({
   name: 'Rohlík',
   category: { slug: 'pecivo', name: 'Pečivo' },
   reserved: 60,
+  web: 10,
+  phone: 50,
   large: 50,
   regular: 10,
   estimate: 20,
@@ -19,6 +21,10 @@ const row = (over: Partial<ProductionRow> = {}): ProductionRow => ({
   total: 80,
   baked: 0,
   packed: 0,
+  storeHistory: [],
+  storeSold: 0,
+  limit: null,
+  limitFree: null,
   orders: [
     { reservationId: 2, number: 2402, customerName: 'Škola', status: 'confirmed', channel: 'phone', window: { start: '11:00', end: '12:00' }, large: true, qty: 50, baked: 0, packed: 0,
       items: [{ id: 3, qty: 20, status: 'to_bake', version: 1, part: { id: 8, name: 'Odpoledne' } }, { id: 4, qty: 30, status: 'packed', version: 1, part: { id: 7, name: 'Ráno' } }] },
@@ -35,7 +41,7 @@ describe('Výroba model', () => {
     expect(subs.map((s) => [s.source, s.due, s.qty, s.stage])).toEqual([
       ['2402 · Škola · Ráno', 'do 6:30', 30, 'packed'],
       ['2402 · Škola · Odpoledne', 'do 11:00', 20, 'to_bake'],
-      ['2 rezervace z webu a telefonu', 'během dne', 10, 'baked'],
+      ['2 rezervace z webu', 'během dne', 10, 'baked'],
       ['Prodejna', 'do prodejny', 20, 'to_bake'],
     ]);
   });
@@ -56,7 +62,7 @@ describe('Výroba model', () => {
   });
 
   it('builds P02 work rows per part and per pickup window, open rows first', () => {
-    const rows = workRows({ date: '2026-12-01', products: [row()], totals: { reserved: 0, large: 0, estimate: 0, total: 0, baked: 0, packed: 0, estimateBaked: 0, orders: 0 }, averageWeeks: 4 }, new Map([[7, '06:30'], [8, '10:00']]));
+    const rows = workRows({ date: '2026-12-01', products: [row()], totals: { reserved: 0, web: 0, phone: 0, large: 0, estimate: 0, total: 0, baked: 0, packed: 0, estimateBaked: 0, storeSold: 0, orders: 0 }, averageWeeks: 4, storeDays: [] }, new Map([[7, '06:30'], [8, '10:00']]));
     expect(rows.map((r) => [r.source, r.due, r.stage])).toEqual([
       ['1 rezervace na 9:00 – 11:00', '09:00', 'baked'],
       ['2402 · Odpoledne · Škola', '10:00', 'to_bake'],

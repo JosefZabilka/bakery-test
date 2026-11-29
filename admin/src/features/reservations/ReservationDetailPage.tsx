@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { useMe } from '../../auth/auth';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import type { HistoryEntry, ReservationDetail } from '../../api/types';
+import type { Channel, HistoryEntry, ReservationDetail } from '../../api/types';
 import { czk, longDate, moment, phone, plural, pragueToday, shortDate, telHref } from '../../lib/format';
 import { Alert } from '../../ui/Alert';
 import { Badge } from '../../ui/Badge';
@@ -23,6 +23,7 @@ import { SplitPanel, type SplitDraft } from '../production/SplitPanel';
 import { DeliveryRequest } from '../delivery/DeliveryRequest';
 import { addressLabel, etaLabel, formatKm, STAGE_WAY, timeRange } from '../delivery/model';
 import { lookupCustomers, OPEN_STATUSES, STATUS_LABEL, STATUS_TONE, useReservation, useStatusAction, type StatusAction } from './api';
+import { createdByLabel } from '../store-sale/model';
 import { DONE_MESSAGE, windowLabel, windowOver } from './ReservationsPage';
 import styles from './ReservationDetailPage.module.css';
 
@@ -37,12 +38,14 @@ function when(iso: string): string {
 }
 
 /** R06 history line text (T-963: a customer cancel reads «Zrušil zákazník na webu»). */
-export function historyText(h: HistoryEntry, channel: 'web' | 'phone', delivery = false): string {
+export function historyText(h: HistoryEntry, channel: Channel, delivery = false): string {
   const by = h.staffName ? ` (${h.staffName})` : '';
   switch (h.action) {
     case 'create':
       if (channel === 'web' && delivery) return 'Zákazník požádal o doručení';
       return channel === 'web' ? 'Rezervace vytvořena na webu' : `Rezervace zapsána z telefonu${by}`;
+    case 'store_sale':
+      return `Prodáno na prodejně${by}`;
     case 'confirm':
       return `Potvrzena${by}`;
     case 'hand_over':
@@ -255,7 +258,9 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
         lead={
           large
             ? `${isDelivery ? 'Doručení' : 'Vyzvednutí'} ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${timeLabel} · ${r.pieces} ks, ${items} ${plural(items, 'položka', 'položky', 'položek')}`
-            : `Vytvořeno ${r.channel === 'web' ? 'z webu' : 'z telefonu'} ${when(r.createdAt)} · ${fulfilWord} ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${timeLabel}`
+            : r.channel === 'store'
+              ? `Prodáno na prodejně ${when(r.createdAt)}${r.createdBy ? ` · ${createdByLabel(r.createdBy)}` : ''}`
+              : `Vytvořeno ${r.channel === 'web' ? 'z webu' : 'z telefonu'} ${when(r.createdAt)} · ${fulfilWord} ${r.pickupDate === pragueToday() ? 'dnes' : shortDate(r.pickupDate)} ${timeLabel}`
         }
         actions={
           <>

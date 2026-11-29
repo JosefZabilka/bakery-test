@@ -8,6 +8,8 @@ export type NavEntry = { to: string; icon: IconName; label: string; permission: 
  */
 export const NAV: NavEntry[] = [
   { section: 'PROVOZ', to: '/rezervace', icon: 'receipt_long', label: 'Rezervace', permission: 'reservations.view' },
+  // Prodej na prodejně (T-1104): walk-in sales, for everyone who writes reservations.
+  { section: 'PROVOZ', to: '/prodej', icon: 'shopping_cart', label: 'Prodej na prodejně', permission: 'reservations.manage' },
   { section: 'PROVOZ', to: '/vyroba', icon: 'bakery_dining', label: 'Výroba', permission: 'production.view' },
   { section: 'PROVOZ', to: '/produkty', icon: 'inventory_2', label: 'Produkty', permission: 'products.manage' },
   { section: 'PROVOZ', to: '/zakaznici', icon: 'person', label: 'Zákazníci', permission: 'customers.view' },

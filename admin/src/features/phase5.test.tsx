@@ -31,6 +31,8 @@ const roll = (over: Partial<ProductionRow> = {}): ProductionRow => ({
   name: 'Rohlík tukový',
   category: { slug: 'pecivo', name: 'Pečivo' },
   reserved: 166,
+  web: 46,
+  phone: 120,
   large: 120,
   regular: 46,
   estimate: 200,
@@ -40,6 +42,10 @@ const roll = (over: Partial<ProductionRow> = {}): ProductionRow => ({
   total: 366,
   baked: 120,
   packed: 120,
+  storeHistory: [],
+  storeSold: 0,
+  limit: null,
+  limitFree: null,
   orders: [
     { reservationId: 74, number: 2474, customerName: 'Ateliér Brno s.r.o.', status: 'in_production', channel: 'phone', window: { start: '10:00', end: '11:00' }, large: true, qty: 120, baked: 120, packed: 120, items: [{ id: 11, qty: 120, status: 'packed', version: 1, part: { id: 1, name: 'Část 1' } }] },
     { reservationId: 5, number: 2405, customerName: 'Jana Nováková', status: 'confirmed', channel: 'web', window: { start: '07:00', end: '09:00' }, large: false, qty: 46, baked: 0, packed: 0, items: [{ id: 21, qty: 46, status: 'to_bake', version: 1, part: null }] },
@@ -51,6 +57,9 @@ const day = (rows: ProductionRow[]): Production => ({
   products: rows,
   totals: {
     reserved: rows.reduce((s, r) => s + r.reserved, 0),
+    web: rows.reduce((s, r) => s + r.web, 0),
+    phone: rows.reduce((s, r) => s + r.phone, 0),
+    storeSold: 0,
     large: rows.reduce((s, r) => s + r.large, 0),
     estimate: rows.reduce((s, r) => s + r.estimate, 0),
     total: rows.reduce((s, r) => s + r.total, 0),
@@ -60,6 +69,7 @@ const day = (rows: ProductionRow[]): Production => ({
     orders: 2,
   },
   averageWeeks: 4,
+  storeDays: [],
 });
 const largeOrders = (): LargeOrders => {
   const items: OrderItem[] = [item({ id: 11, qty: 120, partId: 1, status: 'packed' })];
@@ -87,6 +97,14 @@ const productionApi = (extra: Record<string, unknown> = {}) => ({
 const tickReply = (call: FetchCall) => ({ status: 200, body: { item: null, order: { id: 5, status: 'in_production', progress: progressOf([]) }, request: call.body } });
 
 describe('Výroba (P01, P03–P05)', () => {
+  // The baking view is the day itself (a coming day shows limits instead, X09).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${DAY}T09:00:00+01:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('shows four metrics, the large-order column and the progress, and expands into parts, reservations and the estimate', async () => {
     mockApi(productionApi());
     renderApp(`/vyroba?den=${DAY}`);
@@ -107,7 +125,7 @@ describe('Výroba (P01, P03–P05)', () => {
     const partRow = screen.getByRole('link', { name: '2474 · Ateliér Brno s.r.o. · Část 1' }).closest('tr') as HTMLElement;
     expect(screen.getByRole('link', { name: '2474 · Ateliér Brno s.r.o. · Část 1' })).toHaveAttribute('href', '/rezervace/74');
     expect(partRow).toHaveTextContent('do 8:00120 ksZabaleno');
-    expect(screen.getByText('1 rezervace z webu a telefonu').closest('tr')).toHaveTextContent('během dne46 ksK upečení');
+    expect(screen.getByText('1 rezervace z webu').closest('tr')).toHaveTextContent('během dne46 ksK upečení');
     expect(screen.getByText('Prodejna (odhad podle 4 úterků)')).toBeInTheDocument();
     expect(screen.getByText('průměr 4 úterků: 200 ks')).toBeInTheDocument();
     expect(screen.getByLabelText('Do prodejny: Rohlík tukový')).toHaveAttribute('placeholder', '200');

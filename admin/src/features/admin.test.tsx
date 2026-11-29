@@ -21,7 +21,7 @@ describe('shell', () => {
     mockApi({ ...me, 'GET /admin/reservations': { status: 200, body: list([]) } });
     renderApp('/rezervace');
     const nav = await screen.findByRole('navigation', { name: 'Administrace' });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Rezervace', 'Výroba', 'Produkty', 'Pekárna', 'Vzhled', 'Časy vyzvednutí', 'Uživatelé a role', 'Kategorie na webu']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Rezervace', 'Prodej na prodejně', 'Výroba', 'Produkty', 'Pekárna', 'Vzhled', 'Časy vyzvednutí', 'Uživatelé a role', 'Kategorie na webu']);
     expect(screen.getAllByRole('link', { name: 'Nová rezervace' }).length).toBeGreaterThan(0);
     expect(within(screen.getByRole('navigation', { name: 'Drobečková navigace' })).getByText('Rezervace').closest('li')).toHaveAttribute('aria-current', 'page');
   });

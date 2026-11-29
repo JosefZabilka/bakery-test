@@ -24,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: '/rezervace/nova', lazy: async () => ({ Component: (await import('./features/reservations/ReservationFormPage')).ReservationFormPage }) },
       { path: '/rezervace/:id', lazy: async () => ({ Component: (await import('./features/reservations/ReservationDetailPage')).ReservationDetailPage }) },
       { path: '/rezervace/:id/upravit', lazy: async () => ({ Component: (await import('./features/reservations/ReservationFormPage')).ReservationFormPage }) },
+      { path: '/prodej', lazy: guarded('reservations.manage', 'Prodej na prodejně', async () => (await import('./features/store-sale/StoreSalePage')).StoreSalePage) },
       { path: '/vyroba', lazy: async () => ({ Component: (await import('./features/production/ProductionPage')).ProductionPage }) },
       // P02: full screen over the shell (the shell keeps the sign-in check).
       { path: '/vyroba/dilna', lazy: guarded('production.manage', 'Výroba', async () => (await import('./features/production/WorkshopModePage')).WorkshopModePage) },
