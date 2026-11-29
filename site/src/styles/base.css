@@ -1,0 +1,85 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  /* In-page anchors (Funkce quick nav) land below the sticky header. */
+  scroll-padding-top: 88px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font: 400 16px/24px var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p, ul, ol, figure {
+  margin: 0;
+}
+ul, ol { padding: 0; list-style: none; }
+
+a { color: var(--text-link); }
+img { display: block; max-width: 100%; }
+
+:focus-visible {
+  outline: 3px solid var(--focus-ring-color);
+  outline-offset: 0;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -100px;
+  z-index: 100;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: 600 16px/24px var(--font-sans);
+}
+.skip-link:focus { top: 12px; }
+
+/* Text styles Preloaf/* (desktop size; the mobile step-downs live in the components). */
+.t-display-l { font: 600 48px/54px var(--font-serif); letter-spacing: -0.01em; }
+.t-display-s { font: 600 36px/42px var(--font-serif); letter-spacing: -0.005em; }
+.t-h1 { font: 600 40px/46px var(--font-serif); letter-spacing: -0.005em; }
+.t-h2 { font: 600 32px/38px var(--font-serif); letter-spacing: -0.005em; }
+.t-h3 { font: 600 24px/30px var(--font-serif); }
+.t-h4 { font: 600 18px/26px var(--font-sans); }
+.t-lead { font: 400 20px/30px var(--font-sans); }
+.t-body { font: 400 16px/24px var(--font-sans); }
+.t-body-strong { font: 600 16px/24px var(--font-sans); }
+.t-small { font: 400 14px/20px var(--font-sans); }
+.t-small-strong { font: 500 14px/20px var(--font-sans); }
+.t-label { font: 500 14px/20px var(--font-sans); }
+.t-caption { font: 400 12px/16px var(--font-sans); }
+.t-overline { font: 600 12px/16px var(--font-sans); letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Mobile layout below 1200 px (DS rule: header and stacking switch there). */
+@media (max-width: 1199.98px) {
+  .t-display-l { font: 600 36px/42px var(--font-serif); letter-spacing: -0.005em; }
+  .t-display-s { font: 600 32px/38px var(--font-serif); letter-spacing: -0.005em; }
+  .t-h1 { font: 600 32px/38px var(--font-serif); letter-spacing: -0.005em; }
+  .t-lead-m { font: 400 16px/24px var(--font-sans); }
+}

@@ -5,3 +5,5 @@ vendor/
 dist/
 .DS_Store
 dist-ssr/
+site/public/api/var/*
+!site/public/api/var/.htaccess

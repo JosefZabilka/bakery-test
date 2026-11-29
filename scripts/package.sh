@@ -5,6 +5,10 @@
 #                            where the system is ('' = the same domain).
 #   dist/bakery-system.zip   API, /admin/, /dilna/, media/ and the browser installer /install/:
 #                            upload www/, open /install/, fill in the database and the owner.
+#   dist/preloaf-site.zip    the Preloaf presentation website (prerendered static pages + the PHP
+#                            contact form api/contact.php). PRELOAF_SITE_URL, PRELOAF_DEMO_URL,
+#                            PRELOAF_DOWNLOAD_URL, PRELOAF_CONTACT_EMAIL set its links (site/src/config.ts),
+#                            PRELOAF_CONTACT_TO the address the contact form mails to.
 # Both unpacked in dist/website/www and dist/system/www; each zip = NAVOD-INSTALACE.md, BUILD.txt, www/.
 #
 #   make package                                    website as a single-page shell (any catalogue)
@@ -21,6 +25,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="${DIST:-$ROOT/dist}"
 WEB_OUT="$DIST/website/www"
 SYS_OUT="$DIST/system/www"
+SITE_OUT="$DIST/site/www"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
 SYSTEM_URL="${SYSTEM_URL:-}"
 SYSTEM_URL="${SYSTEM_URL%/}"
@@ -51,7 +56,7 @@ case "$DIST" in
 esac
 
 rm -rf "$DIST"
-mkdir -p "$WEB_OUT" "$SYS_OUT"
+mkdir -p "$WEB_OUT" "$SYS_OUT" "$SITE_OUT"
 
 # ── bakery-website.zip ────────────────────────────────────────────────────────────────────────
 echo "› website"
@@ -94,6 +99,21 @@ npm run build -w workshop
 mkdir -p "$SYS_OUT/dilna"
 cp -R workshop/dist/. "$SYS_OUT/dilna/"
 cp deploy/ftp/dilna.htaccess "$SYS_OUT/dilna/.htaccess"
+
+echo "› Preloaf presentation site"
+npm run build -w site
+cp -R site/dist/. "$SITE_OUT/"
+# Messages stored by a local `make site-api` must not ship: only the folder's .htaccess goes.
+find "$SITE_OUT/api/var" -mindepth 1 ! -name '.htaccess' -exec rm -rf {} +
+if [ -n "${PRELOAF_CONTACT_TO:-}" ]; then
+  if ! [[ "$PRELOAF_CONTACT_TO" =~ ^[^[:space:]\'@]+@[^[:space:]\'@]+\.[a-z]+$ ]]; then
+    echo "PRELOAF_CONTACT_TO is not an e-mail address: $PRELOAF_CONTACT_TO" >&2
+    exit 1
+  fi
+  sed -i.bak "s#'to' => ''#'to' => '$PRELOAF_CONTACT_TO'#" "$SITE_OUT/api/config.php"
+  rm -f "$SITE_OUT/api/config.php.bak"
+  grep -q "'to' => '$PRELOAF_CONTACT_TO'" "$SITE_OUT/api/config.php" || { echo "site api/config.php: 'to' not set" >&2; exit 1; }
+fi
 
 # Source maps and Vite's build manifest only help debugging/the prerender and make the upload larger.
 find "$DIST" -name '*.map' -type f -delete
@@ -144,6 +164,10 @@ done
 for f in index.html .htaccess config.js assets; do
   [ ! -e "$SYS_OUT/$f" ] || leaks="$leaks"$'\n'"$SYS_OUT/$f (belongs to the website)"
 done
+for d in admin dilna media install; do
+  [ ! -e "$SITE_OUT/$d" ] || leaks="$leaks"$'\n'"$SITE_OUT/$d (belongs to the system)"
+done
+leaks="$leaks"$'\n'"$(find "$SITE_OUT/api/var" -mindepth 1 ! -name '.htaccess' -print)"
 leaks="$(printf '%s' "$leaks" | sed '/^$/d')"
 if [ -n "$leaks" ]; then
   echo "Package contains files that must not be uploaded:" >&2
@@ -159,5 +183,21 @@ for part in website system; do
   fi
 done
 
+{
+  echo "package: preloaf-site.zip"
+  echo "commit: $commit${dirty:+ (+ uncommitted changes)}"
+  echo "built: $built"
+  echo "site url: ${PRELOAF_SITE_URL:-https://preloaf.cz (default)}"
+  echo "demo: ${PRELOAF_DEMO_URL:-none (Vyzkoušet ukázku → /ukazka)}"
+  echo "download: ${PRELOAF_DOWNLOAD_URL:-none (Instalace shows Napište nám)}"
+  echo "contact form mails to: ${PRELOAF_CONTACT_TO:-nobody (messages only stored in api/var)}"
+} > "$DIST/site/BUILD.txt"
+(cd "$DIST/site" && zip -qrX "$DIST/preloaf-site.zip" BUILD.txt www -x '*.DS_Store')
+if unzip -Z1 "$DIST/preloaf-site.zip" | grep -E 'messages-.*\.jsonl$|/rate/' >&2; then
+  echo "preloaf-site.zip contains stored contact messages" >&2
+  exit 1
+fi
+
 echo "✓ $DIST/bakery-website.zip ($(du -h "$DIST/bakery-website.zip" | cut -f1), $web_mode, system: $web_api)"
 echo "✓ $DIST/bakery-system.zip ($(du -h "$DIST/bakery-system.zip" | cut -f1))"
+echo "✓ $DIST/preloaf-site.zip ($(du -h "$DIST/preloaf-site.zip" | cut -f1), Preloaf presentation site)"

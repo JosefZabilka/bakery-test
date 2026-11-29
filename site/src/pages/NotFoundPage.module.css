@@ -1,0 +1,6 @@
+.inner { display: flex; flex-direction: column; gap: 32px; min-height: 40vh; }
+.narrow { max-width: 792px; }
+.buttons { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 1200px) {
+  .buttons { flex-direction: row; }
+}

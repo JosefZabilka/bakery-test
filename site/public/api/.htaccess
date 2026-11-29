@@ -1,0 +1,7 @@
+# Only contact.php is public; the library, the settings and the stored messages are not.
+<FilesMatch "^(config\.php)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-store"
+</IfModule>

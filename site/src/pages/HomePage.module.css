@@ -1,0 +1,73 @@
+/* Domů – P-D01 (desktop ≥ 1200) / P-M01 (below). Column widths are the Figma px as fractions of 1200. */
+.muted { color: var(--text-muted); }
+.softText { color: var(--text-secondary); }
+.strongText { color: var(--text-primary); }
+.caption { color: var(--text-muted); }
+.right { text-align: right; }
+.overline { color: var(--brand-default); }
+
+/* Hero: p32/20/48 g32 mobile; p64/120 g48, text 520 + visual 632 desktop. */
+.hero { padding: 32px 0 48px; }
+.heroInner { display: flex; flex-direction: column; gap: 32px; max-width: calc(720px + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
+.heroText { display: flex; flex-direction: column; gap: 24px; }
+.lead { color: var(--text-secondary); }
+.buttons { display: flex; flex-direction: column; gap: 12px; }
+.heroVisual, .demoVisual { display: flex; flex-direction: column; gap: 8px; }
+
+/* Problém: title 486 + text 618, gap 96. Mobile: H2 + Body, gap 16. */
+.split { display: flex; flex-direction: column; gap: 16px; }
+.problemText { display: flex; flex-direction: column; gap: 16px; }
+
+.how { display: flex; flex-direction: column; gap: 24px; }
+.steps { display: flex; flex-direction: column; gap: 24px; }
+
+/* Pillars: text 576 + panel 560, gap 64; mobile: text, then the 350x300 panel. */
+.pillar { display: flex; flex-direction: column; gap: 32px; }
+.pillarText { display: flex; flex-direction: column; gap: 24px; }
+.pillarVisual { max-width: 560px; }
+
+.demo { display: flex; flex-direction: column; gap: 32px; }
+.demoText { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+
+.audience { display: flex; flex-direction: column; gap: 24px; }
+.cards { display: flex; flex-direction: column; gap: 16px; }
+.card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--line-default); border-radius: var(--radius-md); background: var(--bg-page); }
+.cardSurface { background: var(--bg-surface); }
+
+.install { display: grid; grid-template-areas: 'text' 'steps' 'button'; gap: 32px; }
+.installText { grid-area: text; display: flex; flex-direction: column; gap: 24px; }
+.installSteps { grid-area: steps; display: flex; flex-direction: column; gap: 24px; }
+.installButton { grid-area: button; display: flex; }
+.needs { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--line-default); border-radius: var(--radius-md); background: var(--bg-page); }
+
+.faq { display: flex; flex-direction: column; gap: 24px; }
+
+@media (max-width: 1199.98px) {
+  .problemText .t-lead, .problemText p, .audience > p { font: 400 16px/24px var(--font-sans); }
+}
+
+@media (min-width: 1200px) {
+  .hero { padding: 64px 0; }
+  .heroInner { display: grid; grid-template-columns: 520fr 632fr; align-items: center; gap: 48px; max-width: calc(var(--content) + 2 * var(--gutter)); }
+  .buttons { flex-direction: row; }
+
+  .split { display: grid; grid-template-columns: 486fr 618fr; gap: 96px; }
+
+  .how { gap: 48px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+  .pillar { display: grid; grid-template-columns: 576fr 560fr; align-items: center; gap: 64px; }
+  .imageLeft { grid-template-columns: 560fr 576fr; }
+  .imageLeft .pillarVisual { grid-row: 1; grid-column: 1; }
+  .pillarVisual { max-width: none; }
+
+  .demo { display: grid; grid-template-columns: 480fr 656fr; align-items: center; gap: 64px; }
+
+  .audience { gap: 48px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 24px; }
+  .card { padding: 32px; }
+
+  .install { grid-template-columns: 486fr 618fr; grid-template-areas: 'text steps' 'button steps'; grid-template-rows: auto 1fr; column-gap: 96px; row-gap: 24px; }
+
+  .faq { display: grid; grid-template-columns: 384fr 720fr; gap: 96px; align-items: start; }
+}

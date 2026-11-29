@@ -1,0 +1,38 @@
+/*
+ * DS Screenshot frame 169:276 (outputs/t1107 §2): Browser 720 (bar 40, r20, screen 718x440), Phone 296
+ * (p8, r44, screen 280x606 r36), Tablet 424 (p12, r44, screen 400x576 r36). The box is a size container, so
+ * every measure is a share of its width (Figma's proportional scaling of the instances).
+ */
+.box { container-type: inline-size; }
+.frame { width: 100cqw; overflow: hidden; box-shadow: var(--shadow-screenshot); }
+.browser { border: 1px solid var(--line-default); border-radius: calc(100cqw * 20 / 720); background: var(--bg-surface); }
+.bar {
+  display: flex;
+  align-items: center;
+  gap: calc(100cqw * 8 / 720);
+  height: calc(100cqw * 40 / 720);
+  padding: 0 calc(100cqw * 16 / 720);
+  background: var(--bg-subtle);
+}
+.dot { flex: none; width: calc(100cqw * 10 / 720); height: calc(100cqw * 10 / 720); border-radius: 50%; background: var(--line-strong); }
+.url {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(100cqw * 6 / 720);
+  height: calc(100cqw * 24 / 720);
+  margin-left: calc(100cqw * 17 / 720);
+  padding: 0 calc(100cqw * 12 / 720);
+  border-radius: calc(100cqw * 6 / 720);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: 400 calc(100cqw * 12 / 720) / 1.33 var(--font-sans);
+  white-space: nowrap;
+}
+.lock { width: calc(100cqw * 14 / 720); height: calc(100cqw * 14 / 720); color: var(--text-muted); }
+.browser .screen { aspect-ratio: 718 / 440; }
+.phone { padding: calc(100cqw * 8 / 296); border-radius: calc(100cqw * 44 / 296); background: var(--text-primary); }
+.phone .screen { aspect-ratio: 280 / 606; border-radius: calc(100cqw * 36 / 296); }
+.tablet { padding: calc(100cqw * 12 / 424); border-radius: calc(100cqw * 44 / 424); background: var(--text-primary); }
+.tablet .screen { aspect-ratio: 400 / 576; border-radius: calc(100cqw * 36 / 424); }
+.screen { overflow: hidden; background: var(--bg-subtle); }
+.image { width: 100%; height: 100%; object-fit: cover; object-position: top; }

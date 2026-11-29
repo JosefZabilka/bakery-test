@@ -2,11 +2,12 @@
   "name": "pekarna-u-lipy",
   "private": true,
   "type": "module",
-  "description": "Pekárna U Lípy – web (customers), admin (staff), workshop (bakers' tablet/phone), api (PHP)",
+  "description": "Pekárna U Lípy – web (customers), admin (staff), workshop (bakers' tablet/phone), api (PHP); site = Preloaf presentation website",
   "workspaces": [
     "web",
     "admin",
-    "workshop"
+    "workshop",
+    "site"
   ],
   "engines": {
     "node": ">=22"

@@ -1,0 +1,55 @@
+/* DS Header 169:153 (outputs/t1107 §2): desktop 72 high p0/120 g24, mobile 64 high p0/8/0/20. */
+.header { position: relative; z-index: 20; background: var(--bg-page); border-bottom: 1px solid var(--line-default); }
+.bar { display: flex; align-items: center; gap: 12px; height: 63px; max-width: calc(var(--content) + 2 * var(--gutter)); margin: 0 auto; padding: 0 8px 0 var(--gutter); }
+.home { display: inline-flex; border-radius: var(--radius-sm); }
+.logo, .logoSmall { display: block; }
+.onlyDesktop { display: none; }
+.nav, .cta { display: none; }
+.navList { display: flex; gap: 8px; }
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font: 500 14px/20px var(--font-sans);
+  text-decoration: none;
+}
+.navLink:hover { background: var(--bg-subtle); color: var(--text-primary); }
+.navLink[aria-current='page'] { color: var(--text-primary); border-radius: 0; box-shadow: inset 0 -2px 0 var(--brand-default); background: none; }
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-left: auto;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.menuButton:hover { background: var(--bg-subtle); }
+
+/* Mobile menu sheet: full width under the bar, rows 56, then the two buttons. */
+.sheet { position: absolute; left: 0; right: 0; top: 100%; background: var(--bg-page); box-shadow: var(--shadow-screenshot); animation: sheet-in 200ms ease-out; }
+.sheet[hidden] { display: none; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(-8px); } }
+.sheetList { display: flex; flex-direction: column; padding: 8px var(--gutter); }
+.sheetLink { display: flex; align-items: center; gap: 8px; height: 56px; border-bottom: 1px solid var(--line-default); color: var(--text-primary); text-decoration: none; }
+.sheetLink span { flex: 1; }
+.sheetLink[aria-current='page'] { color: var(--brand-default); }
+.sheetLink:hover { color: var(--brand-hover); }
+.chevron { color: var(--text-muted); }
+.sheetCta { display: flex; flex-direction: column; gap: 12px; padding: 16px var(--gutter) 24px; }
+
+@media (min-width: 1200px) {
+  .bar { gap: 24px; height: 71px; padding: 0 var(--gutter); }
+  .onlyDesktop { display: inline; }
+  .onlyMobile { display: none; }
+  .nav { display: block; margin-left: auto; }
+  .cta { display: inline-flex; }
+  .menuButton, .sheet { display: none; }
+}

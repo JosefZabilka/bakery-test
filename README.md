@@ -8,6 +8,7 @@ staff see the reservations and the bake list.
 | `web/` | Customer website (Czech): offer, cart, pickup or delivery, order page, customer accounts |
 | `admin/` | Staff admin at `/admin` (Czech): reservations, production, products, customers, stats, messages, delivery, e-mails, users |
 | `workshop/` | PIN app for the bakery floor at `/dilna/` (works offline) |
+| `site/` | **Preloaf** presentation website of the system (Czech, static + PHP contact form); the U Lípy website above is its live demo |
 | `api/` | PHP 8.3 + Slim 4 REST JSON API `/api/v1/…`, the mail worker and the export worker |
 
 ## Run it locally
@@ -84,6 +85,23 @@ The API is plain JSON over HTTP. Endpoint docs: `api/docs/phase1-api.md` to `pha
 
 Other domains (partner sites) and site keys (`X-Site-Key`) are supported by the API (`settings-api.md`), but the
 admin has no screen for them yet. There is no embed widget.
+
+## Preloaf presentation website (`site/`)
+
+Five prerendered pages (Domů, Funkce, Ukázka, Instalace, Kontakt) + 404, sitemap.xml and robots.txt,
+built from the Figma page «Preloaf – web». `make site` runs it in Vite (`make site-api` for the contact
+form), `make site-preview` serves the build like Apache does, `make check-site` runs its checks.
+`make package` adds `dist/preloaf-site.zip` (upload `www/` to any Apache + PHP host). Settings when building:
+
+| Variable | Empty (default) | Set |
+|---|---|---|
+| `PRELOAF_SITE_URL` | `https://preloaf.cz` | canonical origin, sitemap |
+| `PRELOAF_DEMO_URL` | «Vyzkoušet ukázku» → `/ukazka` (screenshots) | opens the live demo website in a new tab |
+| `PRELOAF_DOWNLOAD_URL` | Instalace shows «Napište nám» | «Stáhnout Preloaf» button |
+| `PRELOAF_CONTACT_EMAIL` | no direct e-mail on Kontakt | «Radši e-mail? Napište na …» |
+| `PRELOAF_CONTACT_TO` | messages are only stored in `api/var/` | contact form also mails them there (`api/config.php`) |
+
+Screenshots in `site/public/img/screens` are real screens of the demo bakery (light mode only).
 
 ## More
 
