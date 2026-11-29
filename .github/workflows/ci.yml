@@ -7,19 +7,27 @@ on:
 
 jobs:
   api:
+    name: api (${{ matrix.db }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Dev and production run MySQL 8.4; customers' hosts may run any of the others
+        # (supported minimum: MySQL 5.7.8, MariaDB 10.3, see Support/DatabaseServer.php).
+        db: ['mysql:8.4', 'mysql:8.0', 'mysql:5.7', 'mariadb:10.3', 'mariadb:10.6', 'mariadb:11.4']
     services:
       mysql:
-        image: mysql:8.4
+        image: ${{ matrix.db }}
         env:
           MYSQL_RANDOM_ROOT_PASSWORD: '1'
           MYSQL_DATABASE: bakery_test
           MYSQL_USER: bakery
           MYSQL_PASSWORD: bakery_ci
         ports: ['3306:3306']
+        # mysqladmin is gone from MariaDB 11 images, mariadb-admin is missing in MySQL and MariaDB 10.3.
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -ubakery -pbakery_ci --silent"
-          --health-interval=5s --health-timeout=5s --health-retries=20
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent || mariadb-admin ping -h 127.0.0.1 --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: '3306'
@@ -38,11 +46,14 @@ jobs:
           extensions: pdo_mysql, mbstring, intl, sodium
           coverage: none
       - run: composer install --no-interaction --no-progress
-      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
-      - run: vendor/bin/phpstan analyse --memory-limit=512M --no-progress
+      - if: matrix.db == 'mysql:8.4'
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+      - if: matrix.db == 'mysql:8.4'
+        run: vendor/bin/phpstan analyse --memory-limit=512M --no-progress
       - run: vendor/bin/phinx migrate -e test
       - run: vendor/bin/phpunit
-      - run: composer audit
+      - if: matrix.db == 'mysql:8.4'
+        run: composer audit
 
   web-admin:
     runs-on: ubuntu-latest

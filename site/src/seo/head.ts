@@ -56,7 +56,7 @@ export function productJsonLd(origin: string): JsonLd[] {
       '@type': 'SoftwareApplication',
       name: SITE_NAME,
       applicationCategory: 'BusinessApplication',
-      operatingSystem: 'Web (Apache, PHP 8.3, MySQL)',
+      operatingSystem: 'Web (Apache, PHP 8.3, MySQL nebo MariaDB)',
       inLanguage: 'cs',
       url: `${origin}/`,
       description: 'Předobjednávky a plán pečení pro malé pekárny: rezervace z webu, z telefonu i z prodejny a denní list Výroba.',

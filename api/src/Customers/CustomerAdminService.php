@@ -10,6 +10,7 @@ use Bakery\Http\ApiError;
 use Bakery\Reservations\ReservationRepository;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 
 /**
  * Zákazníci (K01–K09, K15–K17, KM01/KM02): registered customers with order aggregates,
@@ -54,7 +55,8 @@ final class CustomerAdminService
             $like = '%' . addcslashes($q, '%_\\') . '%';
             $digits = preg_replace('/\D/', '', $q) ?? '';
             // Diacritics-insensitive name/e-mail ("dvorak" finds Dvořák); phone by digits only.
-            $or = ['c.name COLLATE utf8mb4_0900_ai_ci LIKE ?', 'a.email COLLATE utf8mb4_0900_ai_ci LIKE ?'];
+            $ai = DatabaseServer::SEARCH_COLLATION;
+            $or = ["c.name COLLATE {$ai} LIKE ?", "a.email COLLATE {$ai} LIKE ?"];
             array_push($params, $like, $like);
             if (strlen($digits) >= 3) {
                 $or[] = "REPLACE(c.phone, '+', '') LIKE ?";

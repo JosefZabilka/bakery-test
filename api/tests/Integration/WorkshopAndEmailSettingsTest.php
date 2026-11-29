@@ -7,6 +7,7 @@ namespace Bakery\Tests\Integration;
 use Bakery\AppFactory;
 use Bakery\Services;
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 
 /** Dílna PIN + bakers (U04), E-maily (N01–N10), Zprávy (G01/G02), Stav systému (U06/U07). */
 final class WorkshopAndEmailSettingsTest extends AdminPhase4TestCase
@@ -146,7 +147,8 @@ final class WorkshopAndEmailSettingsTest extends AdminPhase4TestCase
         $this->loginOwner();
         $status = $this->getJson('/api/v1/admin/system-status');
         self::assertSame('ok', $status['api']['state']);
-        self::assertStringStartsWith('8.', $status['database']['version']);
+        self::assertSame(DatabaseServer::of($this->pdo)->name(), $status['database']['version']);
+        self::assertMatchesRegularExpression('/^(MySQL|MariaDB) \d+\.\d+/', $status['database']['version']);
         self::assertSame('ok', $status['mail']['state']);
         self::assertNull($status['web']['lastReservation']);
 

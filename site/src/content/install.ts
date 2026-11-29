@@ -12,11 +12,11 @@ export const REQUIREMENTS = {
   items: [
     { strong: 'Apache', before: 'Webhosting s webovým serverem ', after: ' a soubory .htaccess.' },
     { strong: 'PHP 8.3', before: '', after: ' nebo novější.' },
-    { strong: 'MySQL 8', before: 'Databáze ', after: ' (MariaDB nestačí).' },
+    { strong: 'MySQL 8', before: 'Databáze ', after: ' (funguje i 5.7) nebo MariaDB 10.3 a novější.' },
     { strong: '', before: 'Přístup k nahrávání souborů (FTP nebo správce souborů u hostingu).', after: '' },
     { strong: 'SMTP', before: 'E-mailová schránka s přístupem přes ', after: ', ze které se budou odesílat potvrzení rezervací.' },
   ],
-  verified: 'Ověřeno na této sestavě (Apache, PHP 8.3, MySQL 8.4).',
+  verified: 'Ověřeno na Apache s PHP 8.3 a databázích MySQL 8.4, 8.0, 5.7 a MariaDB 10.3, 10.6, 11.4.',
 };
 
 export const PACKAGES = {
@@ -32,7 +32,7 @@ export const STEPS: { title: string; points: Point[]; tip: string } = {
   title: 'Instalace krok za krokem',
   points: [
     { title: 'Nahrajte systém.', text: 'Rozbalte bakery-system.zip u sebe v počítači a obsah jeho složky www nahrajte přes FTP do složky, odkud má systém běžet.' },
-    { title: 'Připravte databázi.', text: 'U hostingu založte prázdnou databázi MySQL a poznamenejte si server, název databáze, uživatele a heslo.' },
+    { title: 'Připravte databázi.', text: 'U hostingu založte prázdnou databázi MySQL nebo MariaDB a poznamenejte si server, název databáze, uživatele a heslo.' },
     { title: 'Otevřete instalátor.', text: 'V prohlížeči zadejte adresu vašeho webu s /install/ na konci, například www.vase-pekarna.cz/install/.' },
     {
       title: 'Vyplňte instalátor.',

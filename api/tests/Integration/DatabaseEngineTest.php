@@ -5,17 +5,42 @@ declare(strict_types=1);
 namespace Bakery\Tests\Integration;
 
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 use Bakery\Support\Settings;
 
-/** Production runs MySQL 8.4 LTS; dev and test must run the same engine without MySQL warnings. */
+/**
+ * Production runs MySQL 8 (dev and CI too); customers' hosts may run MariaDB 10.3+ or MySQL 5.7.
+ * CI runs this suite on each, so the SQL must stay in what all of them support, without warnings.
+ */
 final class DatabaseEngineTest extends DatabaseTestCase
 {
-    public function testRunsOnMysql84(): void
+    public function testRunsOnASupportedServer(): void
     {
-        $version = (string) Database::run($this->pdo, 'SELECT VERSION()')->fetchColumn();
+        $server = DatabaseServer::of($this->pdo);
 
-        self::assertStringNotContainsStringIgnoringCase('mariadb', $version);
-        self::assertTrue(version_compare($version, '8.4.0', '>='), "MySQL 8.4+ expected, got {$version}");
+        self::assertTrue($server->isSupported(), $server->name() . ' is below the supported minimum');
+        self::assertNull($server->problem());
+    }
+
+    public function testJobQueueLockMatchesTheServer(): void
+    {
+        $server = DatabaseServer::of($this->pdo);
+        $this->pdo->beginTransaction();
+        try {
+            // Fails with a syntax error when SKIP LOCKED is offered to a server without it.
+            Database::run($this->pdo, 'SELECT id FROM email_outbox ORDER BY id LIMIT 1 ' . $server->lockForClaim())->fetchAll();
+        } finally {
+            $this->pdo->rollBack();
+        }
+
+        self::assertSame($server->supportsSkipLocked(), str_ends_with($server->lockForClaim(), 'SKIP LOCKED'));
+    }
+
+    public function testAccentInsensitiveSearchCollationExists(): void
+    {
+        $match = Database::run($this->pdo, 'SELECT CONVERT(? USING utf8mb4) COLLATE ' . DatabaseServer::SEARCH_COLLATION . ' LIKE ?', ['Dvořák Čermák', '%dvorak cermak%'])->fetchColumn();
+
+        self::assertSame(1, (int) $match);
     }
 
     public function testEveryTableUsesCzechCollation(): void
@@ -52,18 +77,31 @@ final class DatabaseEngineTest extends DatabaseTestCase
         self::assertSame('Pekárna Nová', (new Settings($this->pdo))->get('shop_name'));
     }
 
-    public function testNoUpsertUsesTheDeprecatedValuesFunction(): void
+    public function testSqlAvoidsServerSpecificSyntax(): void
     {
+        $rules = [
+            '/=\s*VALUES\s*\(/i' => 'VALUES() in upserts is deprecated in MySQL 8: repeat the bound value (col = ?)',
+            '/\)\s*AS\s+new\b/i' => 'the upsert row alias needs MySQL 8.0.19 (no MariaDB): repeat the bound value (col = ?)',
+            '/utf8mb4_0900_/i' => 'utf8mb4_0900_* collations exist only on MySQL 8: use DatabaseServer::SEARCH_COLLATION',
+            '/SKIP\s+LOCKED/i' => 'SKIP LOCKED needs MySQL 8 / MariaDB 10.6: use DatabaseServer::lockForClaim()',
+        ];
         $offenders = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src'));
-        foreach ($files as $file) {
-            if ($file instanceof \SplFileInfo && $file->getExtension() === 'php'
-                && preg_match('/=\s*VALUES\s*\(/i', (string) file_get_contents($file->getPathname())) === 1) {
-                $offenders[] = $file->getFilename();
+        foreach (['src', 'db', 'bin', 'public'] as $dir) {
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/' . $dir));
+            foreach ($files as $file) {
+                if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php' || $file->getFilename() === 'DatabaseServer.php') {
+                    continue;
+                }
+                $code = (string) file_get_contents($file->getPathname());
+                foreach ($rules as $pattern => $why) {
+                    if (preg_match($pattern, $code) === 1) {
+                        $offenders[] = $file->getFilename() . ': ' . $why;
+                    }
+                }
             }
         }
 
-        self::assertSame([], $offenders, 'use INSERT … VALUES (…) AS new ON DUPLICATE KEY UPDATE col = new.col');
+        self::assertSame([], $offenders);
     }
 
     /**

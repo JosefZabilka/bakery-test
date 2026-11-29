@@ -12,13 +12,26 @@ Oba balíčky můžou být na **stejné doméně** (nahrají se do jedné složk
 **subdoméně** (např. web na `pekarna.cz`, systém na `system.pekarna.cz`). Jiná doména než
 subdoména webu nejde: zákaznické účty by pak nefungovaly.
 
-**Hosting pro systém musí mít:** PHP 8.3 nebo novější, MySQL 8 (ne MariaDB), Apache s `mod_rewrite`
-a soubory `.htaccess`, HTTPS. Chybějící rozšíření PHP vypíše instalátor. Web pro zákazníky
+**Hosting pro systém musí mít:** PHP 8.3 nebo novější, databázi MySQL 8.0/8.4 (stačí i 5.7.8+)
+nebo MariaDB 10.3 a novější, Apache s `mod_rewrite` a soubory `.htaccess`, HTTPS. Chybějící rozšíření PHP vypíše instalátor. Web pro zákazníky
 potřebuje jen Apache s `.htaccess`.
+
+### Podporované databáze
+
+| Databáze | Verze | Poznámka |
+|---|---|---|
+| MySQL | 8.0, 8.4 LTS | doporučeno, na tom běží vývoj |
+| MySQL | 5.7.8 až 5.7.44 | funguje; 5.7 už nedostává bezpečnostní opravy |
+| MariaDB | 10.3 a novější (10.6, 10.11, 11.4 …) | funguje; doporučujeme 10.6+ |
+| MySQL | 5.6 a starší | **nefunguje**: neumí sloupce typu JSON |
+
+Instalátor verzi zkontroluje sám a u nepodporované databáze napíše, kterou verzi
+si u hostingu vyžádat. Verzi zjistíte v administraci hostingu nebo v phpMyAdminu
+(„Verze serveru“).
 
 ## Postup (5 kroků)
 
-1. **Založte databázi** v administraci hostingu: MySQL 8, kódování `utf8mb4` (porovnávání
+1. **Založte databázi** v administraci hostingu: MySQL nebo MariaDB, kódování `utf8mb4` (porovnávání
    `utf8mb4_czech_ci`, jde-li vybrat). Poznamenejte si server, port, název databáze,
    uživatele a heslo.
 2. **Nahrajte systém**: rozbalte `bakery-system.zip` u sebe v počítači a **obsah** složky `www/`

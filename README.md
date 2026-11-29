@@ -52,12 +52,15 @@ make package  # dist/bakery-website.zip: the customer website as static files (H
               # (PRERENDER_API=<url> when the system shares the website's domain); runs npm ci itself; needs Composer
 ```
 
-The system needs Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8; the website only Apache.
+The system needs Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8.0/8.4 (5.7.8+ works) or
+MariaDB 10.3+; the website only Apache. MySQL 5.6 and older are refused by the installer (no JSON
+columns). CI runs the API suite on MySQL 8.4, 8.0, 5.7 and MariaDB 10.3, 10.6, 11.4; dev stays on
+MySQL 8.4, so keep SQL portable (`DatabaseEngineTest` blocks the known MySQL 8-only syntax).
 No shell, Composer, Node or cron on the host. Both go into one web root, or the system onto a
 subdomain of the website (cookies need the same site). Five steps (Czech guide for the bakery:
 `docs/install-ftp.md`):
 
-1. Create a MySQL 8 database (`utf8mb4`) in the hosting panel and note its credentials.
+1. Create a MySQL or MariaDB database (`utf8mb4`) in the hosting panel and note its credentials.
 2. Upload the **contents** of `www/` from `bakery-system.zip` (incl. `.htaccess` files) to the
    system's (sub)domain root.
 3. Open `https://system-domain/install/`: it checks the server, asks for the website address,

@@ -361,8 +361,8 @@ final class ProductionService
                 if ($qty === null) {
                     Database::run($this->pdo, 'DELETE FROM production_estimates WHERE date = ? AND product_id = ?', [$ymd, $id]);
                 } else {
-                    Database::run($this->pdo, 'INSERT INTO production_estimates (date, product_id, qty, updated_at) VALUES (?, ?, ?, ?) AS new
-                        ON DUPLICATE KEY UPDATE qty = new.qty, updated_at = new.updated_at', [$ymd, $id, $qty, $now]);
+                    Database::run($this->pdo, 'INSERT INTO production_estimates (date, product_id, qty, updated_at) VALUES (?, ?, ?, ?)
+                        ON DUPLICATE KEY UPDATE qty = ?, updated_at = ?', [$ymd, $id, $qty, $now, $qty, $now]);
                 }
             }
             $this->audit->record($staff->userId, 'production.estimates', 'production', $ymd, ['estimates' => $before], ['estimates' => $clean], $ip);

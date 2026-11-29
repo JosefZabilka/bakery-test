@@ -192,7 +192,7 @@ $page('Instalace', '<h1>Instalace pekárny</h1>'
     . $field('systemUrl', 'Adresa systému', 'url', 'url', 'Doména, na kterou nahráváte tento balíček (administrace a API), s https://.')
     . $field('webUrl', 'Adresa webu pro zákazníky', 'url', 'url', 'Kde poběží web z bakery-website.zip. Na stejné doméně jako systém nechte stejnou adresu, jinak třeba https://pekarna.cz pro systém na https://system.pekarna.cz.')
     . '</fieldset>'
-    . '<fieldset><legend>Databáze MySQL</legend><p class="hint">Údaje k databázi, kterou jste založili v administraci hostingu.</p>'
+    . '<fieldset><legend>Databáze MySQL nebo MariaDB</legend><p class="hint">Údaje k databázi, kterou jste založili v administraci hostingu.</p>'
     . '<div class="row"><div>' . $field('dbHost', 'Server', 'text', 'off') . '</div><div class="port">' . $field('dbPort', 'Port', 'text', 'off') . '</div></div>'
     . $field('dbName', 'Název databáze', 'text', 'off') . $field('dbUser', 'Uživatel', 'text', 'off') . $field('dbPass', 'Heslo k databázi', 'password', 'off')
     . '</fieldset><fieldset><legend>Účet majitele</legend><p class="hint">S ním se přihlásíte do administrace.</p>'

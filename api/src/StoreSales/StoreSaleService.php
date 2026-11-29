@@ -336,8 +336,8 @@ final class StoreSaleService
     {
         $ymd = $date->format('Y-m-d');
         $before = Database::run($this->pdo, 'SELECT daily_limit FROM product_day_limits WHERE product_id = ? AND date = ?', [$id, $ymd])->fetchColumn();
-        Database::run($this->pdo, 'INSERT INTO product_day_limits (product_id, date, daily_limit, updated_at) VALUES (?, ?, ?, ?) AS new
-            ON DUPLICATE KEY UPDATE daily_limit = new.daily_limit, updated_at = new.updated_at', [$id, $ymd, $limit, $this->clock->nowDb()]);
+        Database::run($this->pdo, 'INSERT INTO product_day_limits (product_id, date, daily_limit, updated_at) VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE daily_limit = ?, updated_at = ?', [$id, $ymd, $limit, $now = $this->clock->nowDb(), $limit, $now]);
         $this->audit->record($staff->userId, 'product.day_limit', 'product', $id, ['date' => $ymd, 'limit' => $before === false ? null : $before], [
             'date' => $ymd, 'limit' => $limit, 'note' => $note,
         ], $ip);

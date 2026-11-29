@@ -27,6 +27,6 @@ final class AddWebsiteCatalogColumns extends AbstractMigration
             ->addColumn('featured', 'boolean', ['default' => false, 'after' => 'visible_on_web', 'comment' => 'Shown on Domů "Rezervace na zítřek"'])
             ->update();
 
-        // Diacritics-insensitive search compares in utf8mb4_0900_ai_ci on the fly (small catalogue, no index needed).
+        // Diacritics-insensitive search compares in an accent-insensitive collation on the fly (DatabaseServer::SEARCH_COLLATION) (small catalogue, no index needed).
     }
 }

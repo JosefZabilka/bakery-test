@@ -127,7 +127,7 @@ final class CustomerGdprTest extends AdminPhase4TestCase
         // audit_log: the action without personal data
         $entry = Database::run($this->pdo, "SELECT * FROM audit_log WHERE action = 'customer.anonymise'")->fetch();
         self::assertSame((string) $this->customerId, $entry['entity_id']);
-        self::assertSame('{"orders": 2}', $entry['after_json']);
+        self::assertSame(['orders' => 2], json_decode((string) $entry['after_json'], true), 'MySQL normalises JSON text, MariaDB keeps it as written');
         // export_jobs: the earlier GDPR export (file + row) is gone
         self::assertSame(0, $this->countRows('SELECT COUNT(*) FROM export_jobs'));
         self::assertFileDoesNotExist(sys_get_temp_dir() . '/bakery-test-exports/' . $exportFile);

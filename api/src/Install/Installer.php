@@ -6,6 +6,7 @@ namespace Bakery\Install;
 
 use Bakery\Support\Config;
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 use Phinx\Console\PhinxApplication;
 use Phinx\Wrapper\TextWrapper;
 
@@ -183,7 +184,7 @@ final class Installer
     }
 
     /**
-     * Null when the database is reachable and MySQL ≥ 8.0.19, otherwise the reason in Czech.
+     * Null when the database is reachable and a supported MySQL/MariaDB (DatabaseServer), otherwise the reason in Czech.
      *
      * @param array<string, string> $in
      */
@@ -191,15 +192,12 @@ final class Installer
     {
         try {
             $pdo = Database::connect(self::dbConfig($in));
-            $version = (string) Database::run($pdo, 'SELECT VERSION()')->fetchColumn();
+            $server = DatabaseServer::of($pdo);
         } catch (\PDOException $e) {
             return 'Nepodařilo se připojit k databázi (' . $e->getMessage() . '). Zkontrolujte server, port, název, uživatele a heslo.';
         }
-        if (stripos($version, 'mariadb') !== false || version_compare($version, '8.0.19', '<')) {
-            return "Databáze je {$version}, aplikace potřebuje MySQL 8.0.19 nebo novější (ne MariaDB).";
-        }
 
-        return null;
+        return $server->problem();
     }
 
     /** @param array<string, string> $in */
@@ -330,10 +328,10 @@ final class Installer
         // person at the form gets the account they just typed in any case.
         $pdo->prepare('UPDATE staff_users SET name = ?, password_hash = ?, status = \'active\' WHERE email = ?')
             ->execute([trim($in['ownerName']), password_hash($in['ownerPassword'], PASSWORD_ARGON2ID), $email]);
-        $set = $pdo->prepare('INSERT INTO settings (`key`, `value`, updated_at) VALUES (?, ?, UTC_TIMESTAMP()) AS new
-            ON DUPLICATE KEY UPDATE `value` = new.`value`, updated_at = new.updated_at');
-        $set->execute(['web_url', $config->get('WEB_URL')]);
-        $set->execute(['admin_url', $config->get('ADMIN_URL')]);
+        $set = $pdo->prepare('INSERT INTO settings (`key`, `value`, updated_at) VALUES (?, ?, UTC_TIMESTAMP())
+            ON DUPLICATE KEY UPDATE `value` = ?, updated_at = UTC_TIMESTAMP()');
+        $set->execute(['web_url', $config->get('WEB_URL'), $config->get('WEB_URL')]);
+        $set->execute(['admin_url', $config->get('ADMIN_URL'), $config->get('ADMIN_URL')]);
 
         if (!$this->writeLock('install')) {
             return new InstallResult(false, 'Zámek api/var/install.lock nejde zapsat: povolte zápis do složky api/var/.');

@@ -11,6 +11,7 @@ use Bakery\Pickup\PickupCalendar;
 use Bakery\Pickup\ShopService;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 use Bakery\Support\Settings;
 
 /**
@@ -163,7 +164,7 @@ final class CatalogService
             return $base + ['tooShort' => true, 'results' => [], 'total' => 0, 'alternatives' => []];
         }
 
-        $ai = 'utf8mb4_0900_ai_ci';
+        $ai = DatabaseServer::SEARCH_COLLATION;
         $where = [];
         $params = [];
         foreach (array_slice(explode(' ', $query), 0, 5) as $word) {

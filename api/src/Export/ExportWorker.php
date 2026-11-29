@@ -7,10 +7,11 @@ namespace Bakery\Export;
 use Bakery\Stats\StatsFilter;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 
 /**
  * Builds queued exports (bin/export-worker.php, cron every minute next to the mail worker;
- * shared hosting has no long-running workers, Q1). Claims jobs with SKIP LOCKED, so two
+ * shared hosting has no long-running workers, Q1). Claims jobs with DatabaseServer::lockForClaim(), so two
  * runs never build the same file, and deletes expired files and rows.
  */
 final class ExportWorker
@@ -45,7 +46,7 @@ final class ExportWorker
     private function claim(): ?array
     {
         return Database::transaction($this->pdo, function (): ?array {
-            $row = Database::run($this->pdo, "SELECT id FROM export_jobs WHERE status = 'queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED")->fetch();
+            $row = Database::run($this->pdo, "SELECT id FROM export_jobs WHERE status = 'queued' ORDER BY id LIMIT 1 " . DatabaseServer::of($this->pdo)->lockForClaim())->fetch();
             if (!is_array($row)) {
                 return null;
             }

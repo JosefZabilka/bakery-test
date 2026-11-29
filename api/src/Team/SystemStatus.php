@@ -8,6 +8,7 @@ use Bakery\Mail\EmailTemplates;
 use Bakery\Reservations\ReservationRepository;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 
 /**
  * Stav systému (U06/U07 as a read-only page, Q12): the web and the admin share this API,
@@ -57,7 +58,7 @@ final class SystemStatus
         return [
             'checkedAt' => $now->setTimezone(new \DateTimeZone('Europe/Prague'))->format(DATE_ATOM),
             'api' => ['state' => 'ok', 'php' => PHP_VERSION],
-            'database' => ['state' => 'ok', 'version' => (string) Database::run($this->pdo, 'SELECT VERSION()')->fetchColumn()],
+            'database' => ['state' => 'ok', 'version' => DatabaseServer::of($this->pdo)->name()],
             'mail' => [
                 'state' => $mailState,
                 'mode' => $mode,

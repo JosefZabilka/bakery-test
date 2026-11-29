@@ -21,12 +21,12 @@ final class WebTraffic
         $now = $this->clock->nowDb();
         $origin = mb_substr(strtolower($origin), 0, 120);
         Database::run($this->pdo, 'INSERT INTO web_traffic (day, origin, accepted, rejected, reservations, site_key_id, last_at, last_key_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?) AS new
-            ON DUPLICATE KEY UPDATE accepted = web_traffic.accepted + new.accepted, rejected = web_traffic.rejected + new.rejected,
-                reservations = web_traffic.reservations + new.reservations, site_key_id = COALESCE(new.site_key_id, web_traffic.site_key_id),
-                last_at = new.last_at, last_key_at = COALESCE(new.last_key_at, web_traffic.last_key_at)', [
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE accepted = accepted + ?, rejected = rejected + ?, reservations = reservations + ?,
+                site_key_id = COALESCE(?, site_key_id), last_at = ?, last_key_at = COALESCE(?, last_key_at)', [
             $this->clock->local()->format('Y-m-d'), $origin, $accepted ? 1 : 0, $accepted ? 0 : 1, $reservation ? 1 : 0,
             $siteKeyId, $now, $siteKeyId === null ? null : $now,
+            $accepted ? 1 : 0, $accepted ? 0 : 1, $reservation ? 1 : 0, $siteKeyId, $now, $siteKeyId === null ? null : $now,
         ]);
         if ($siteKeyId !== null) {
             Database::run($this->pdo, 'UPDATE site_keys SET last_used_at = ?, last_origin = ? WHERE id = ?', [$now, $origin, $siteKeyId]);

@@ -113,7 +113,7 @@ export const INSTALL_SHORT = {
     { title: 'Otevřete instalátor', text: 'V prohlížeči otevřete adresu /install/.' },
     { title: 'Postupujte podle obrazovek', text: 'Vyplníte údaje k databázi a účet majitele.' },
   ] satisfies Point[],
-  needs: 'webhosting s Apache, PHP 8.3 a databází MySQL. A e-mailovou schránku, ze které se budou odesílat potvrzení.',
+  needs: 'webhosting s Apache, PHP 8.3 a databází MySQL nebo MariaDB. A e-mailovou schránku, ze které se budou odesílat potvrzení.',
 };
 
 export const FAQ_TITLE = 'Časté otázky';

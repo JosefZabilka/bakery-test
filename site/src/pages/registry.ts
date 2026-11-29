@@ -36,7 +36,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/instalace',
     title: 'Instalace – rezervační systém na váš webhosting | Preloaf',
-    description: 'Jak nainstalovat Preloaf na webhosting s Apache, PHP 8.3 a MySQL. Nahrajete zip, otevřete /install/ a dokončíte nastavení v prohlížeči.',
+    description: 'Jak nainstalovat Preloaf na webhosting s Apache, PHP 8.3 a MySQL či MariaDB. Nahrajete zip, otevřete /install/ a dokončíte nastavení v prohlížeči.',
     module: 'src/pages/InstallPage.tsx',
     load: () => import('./InstallPage'),
   },

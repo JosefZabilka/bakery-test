@@ -35,7 +35,7 @@ abstract class DeliveryTestCase extends AdminPhase4TestCase
 
     protected function setSetting(string $key, string $value): void
     {
-        Database::run($this->pdo, 'INSERT INTO settings (`key`, `value`) VALUES (?, ?) AS new ON DUPLICATE KEY UPDATE `value` = new.`value`', [$key, $value]);
+        Database::run($this->pdo, 'INSERT INTO settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = ?', [$key, $value, $value]);
         $this->services->settings()->forget();
     }
 

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Bakery\Mail;
 
 use Bakery\Support\Clock;
+use Bakery\Support\DatabaseServer;
 
 /**
- * Sends the outbox. Claims due rows with SKIP LOCKED (parallel workers are safe),
+ * Sends the outbox. Claims due rows with DatabaseServer::lockForClaim() (parallel workers are safe),
  * retries 5× with back-off (1, 5, 15, 60 min) and logs every attempt in email_log.
  */
 final class MailWorker
@@ -30,7 +31,7 @@ final class MailWorker
         $this->pdo->beginTransaction();
         $stmt = $this->pdo->prepare('SELECT id, template, to_email, to_name, subject, html_body, text_body, attempts
             FROM email_outbox WHERE status = \'pending\' AND next_attempt_at <= ?
-            ORDER BY id LIMIT ' . max(1, $batch) . ' FOR UPDATE SKIP LOCKED');
+            ORDER BY id LIMIT ' . max(1, $batch) . ' ' . DatabaseServer::of($this->pdo)->lockForClaim());
         $stmt->execute([$now->format(Clock::DB_FORMAT)]);
         $rows = $stmt->fetchAll();
         if ($rows !== []) {

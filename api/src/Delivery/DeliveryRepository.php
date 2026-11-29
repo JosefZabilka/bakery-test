@@ -7,6 +7,7 @@ namespace Bakery\Delivery;
 use Bakery\Pickup\PickupCalendar;
 use Bakery\Reservations\ReservationRepository;
 use Bakery\Support\Database;
+use Bakery\Support\DatabaseServer;
 
 /**
  * Reads of the delivery tables: slots with their load, the area list and the requests
@@ -113,9 +114,10 @@ final class DeliveryRepository
     public function zoneFor(string $street, string $postcode): ?array
     {
         $name = self::streetName($street);
-        $row = Database::run($this->pdo, 'SELECT id, postcode, street, city, distance_km FROM delivery_zones
-            WHERE postcode = ? AND (street IS NULL OR street COLLATE utf8mb4_0900_ai_ci = ? COLLATE utf8mb4_0900_ai_ci)
-            ORDER BY street IS NULL, distance_km LIMIT 1', [$postcode, $name])->fetch();
+        $ai = DatabaseServer::SEARCH_COLLATION;
+        $row = Database::run($this->pdo, "SELECT id, postcode, street, city, distance_km FROM delivery_zones
+            WHERE postcode = ? AND (street IS NULL OR street COLLATE {$ai} = ?)
+            ORDER BY street IS NULL, distance_km LIMIT 1", [$postcode, $name])->fetch();
         if (!is_array($row)) {
             return null;
         }
