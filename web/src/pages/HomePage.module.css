@@ -67,10 +67,10 @@
 .whereButtons { display: flex; flex-direction: column; gap: 12px; }
 
 @media (min-width: 1024px) {
-  .page { --side: max(40px, min(80px, calc((100vw - 1280px) / 2))); }
+  .page { --side: var(--gutter); }
   .hero { min-height: 720px; }
   .heroInner { gap: 64px; }
-  .heroText { gap: 24px; max-width: calc(720px + var(--side)); padding: 0 var(--side); }
+  .heroText { gap: 24px; max-width: calc(720px + 2 * var(--side)); padding: 0 var(--side); }
   .heroTitle { font: 600 56px/59px var(--font-serif); }
   .desktopBreak { display: inline; }
   .heroLead { font: 400 20px/30px var(--font-sans); }

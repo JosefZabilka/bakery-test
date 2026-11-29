@@ -35,11 +35,18 @@
   --radius-badge: 2px;
   --page-margin: 16px;
   --content-max: 1280px;
+  /*
+   * Side gutter of a full-bleed section: its content sits on the same edge as the header and
+   * footer container (max-width content-max + 2 × page-margin, centred). Use it only on blocks
+   * whose parent is full width: the 100 % resolves against the parent where it is used.
+   */
+  --gutter: max(var(--page-margin), calc((100% - var(--content-max)) / 2));
   --focus-ring: 0 0 0 2px var(--bg-paper), 0 0 0 4px var(--accent-crust);
 }
 
 @media (min-width: 1024px) {
   :root {
-    --page-margin: 80px;
+    /* Figma: 80 px sides at 1440, shrinking to 40 px once the viewport is narrower than 1280 + 2 × 80. */
+    --page-margin: max(40px, min(80px, calc((100vw - var(--content-max)) / 2)));
   }
 }
