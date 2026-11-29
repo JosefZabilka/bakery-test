@@ -3,7 +3,7 @@
 .body { display: flex; align-items: flex-start; gap: 20px; }
 .products { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .side { flex: none; width: 360px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
-.tools { display: flex; align-items: center; gap: 16px; }
+.tools { display: flex; align-items: center; gap: 16px; min-height: 40px; }
 .search { position: relative; flex: none; width: 300px; }
 .search input { width: 100%; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: 400 14px/20px var(--font-sans); }
 .search input::placeholder { color: var(--text-muted); }
@@ -68,7 +68,7 @@
 .dimmed:disabled { opacity: 0.4; }
 .todayHead { display: flex; flex-direction: column; gap: 2px; }
 .recent { margin: 0; padding: 4px 0; list-style: none; }
-.recentRow { display: flex; align-items: center; gap: 8px; padding: 8px 16px; transition: background-color 400ms; }
+.recentRow { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 16px; transition: background-color 400ms; }
 .recentTime { flex: none; width: 32px; }
 .recentItems { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 14px/20px var(--font-sans); }
 .flash { background: var(--success-bg); }

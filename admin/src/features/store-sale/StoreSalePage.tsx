@@ -427,7 +427,7 @@ function TodayCard({ loading, sales, count, total, flashId }: { loading: boolean
           <h2 id="prodej-today" className="t-section-title">
             Dnes na prodejně
           </h2>
-          <span className="t-small t-muted">{loading ? <Skeleton width={120} height={12} /> : summaryLabel(count, total)}</span>
+          <span className="t-small t-muted">{loading ? <Skeleton width={120} height={16} /> : summaryLabel(count, total)}</span>
         </span>
       </header>
       {loading ? (
