@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Bakery\Support\JsonColumns;
 use Phinx\Migration\AbstractMigration;
 
 /**
@@ -13,12 +14,14 @@ use Phinx\Migration\AbstractMigration;
  */
 final class AddStoreSales extends AbstractMigration
 {
+    use JsonColumns;
+
     public function up(): void
     {
         $this->table('reservations')
             ->changeColumn('channel', 'enum', ['values' => ['web', 'phone', 'store']])
             ->changeColumn('customer_id', 'integer', ['signed' => false, 'null' => true])
-            ->addColumn('limit_raised', 'json', ['null' => true, 'after' => 'note', 'comment' => 'Store sale: {productId: pieces} added to the day limit'])
+            ->addColumn('limit_raised', ...$this->json(['null' => true, 'after' => 'note', 'comment' => 'Store sale: {productId: pieces} added to the day limit']))
             ->addIndex(['channel', 'pickup_date'])
             ->update();
     }

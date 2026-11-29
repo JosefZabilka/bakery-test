@@ -9,7 +9,7 @@ use Bakery\Support\DatabaseServer;
 use Bakery\Support\Settings;
 
 /**
- * Production runs MySQL 8 (dev and CI too); customers' hosts may run MariaDB 10.3+ or MySQL 5.7.
+ * Production runs MySQL 8 (dev and CI too); customers' hosts may run MariaDB 10.3+ or MySQL 5.6.5+.
  * CI runs this suite on each, so the SQL must stay in what all of them support, without warnings.
  */
 final class DatabaseEngineTest extends DatabaseTestCase
@@ -34,6 +34,16 @@ final class DatabaseEngineTest extends DatabaseTestCase
         }
 
         self::assertSame($server->supportsSkipLocked(), str_ends_with($server->lockForClaim(), 'SKIP LOCKED'));
+    }
+
+    public function testJsonColumnsUseTheNativeTypeWhereTheServerHasOne(): void
+    {
+        $type = Database::run($this->pdo, "SELECT data_type FROM information_schema.columns
+            WHERE table_schema = DATABASE() AND table_name = 'export_jobs' AND column_name = 'params_json'")->fetchColumn();
+        $server = DatabaseServer::of($this->pdo);
+
+        // MariaDB reports its JSON alias as longtext; MySQL 5.6 gets longtext from JsonColumns.
+        self::assertSame($server->supportsJsonType() && !$server->mariaDb ? 'json' : 'longtext', strtolower((string) $type));
     }
 
     public function testAccentInsensitiveSearchCollationExists(): void
@@ -84,6 +94,8 @@ final class DatabaseEngineTest extends DatabaseTestCase
             '/\)\s*AS\s+new\b/i' => 'the upsert row alias needs MySQL 8.0.19 (no MariaDB): repeat the bound value (col = ?)',
             '/utf8mb4_0900_/i' => 'utf8mb4_0900_* collations exist only on MySQL 8: use DatabaseServer::SEARCH_COLLATION',
             '/SKIP\s+LOCKED/i' => 'SKIP LOCKED needs MySQL 8 / MariaDB 10.6: use DatabaseServer::lockForClaim()',
+            '/\bJSON_[A-Z]+\s*\(/' => 'JSON SQL functions do not exist on MySQL 5.6: decode in PHP',
+            "/addColumn\('\w+',\s*'json'/" => 'a json column fails on MySQL 5.6: use ...$this->json() (JsonColumns)',
         ];
         $offenders = [];
         foreach (['src', 'db', 'bin', 'public'] as $dir) {

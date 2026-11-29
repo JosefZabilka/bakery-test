@@ -6,15 +6,17 @@ namespace Bakery\Support;
 
 /**
  * Which database server the API talks to and what it can do. Production hosts run either
- * MySQL or MariaDB; the SQL of the app sticks to what both support (no row aliases in
- * upserts, no utf8mb4_0900_* collations), and the few optional features are switched here.
+ * MySQL (5.6.5+) or MariaDB (10.3+); the SQL of the app sticks to what all of them support
+ * (no row aliases in upserts, no utf8mb4_0900_* collations, no JSON functions), and the few
+ * optional features (SKIP LOCKED, the JSON column type) are switched here.
  */
 final class DatabaseServer
 {
-    public const MIN_MYSQL = '5.7.8';
+    /** DATETIME DEFAULT CURRENT_TIMESTAMP needs 5.6.5; JSON columns fall back to LONGTEXT below 5.7.8 (JsonColumns). */
+    public const MIN_MYSQL = '5.6.5';
     public const MIN_MARIADB = '10.3.0';
 
-    /** Accent- and case-insensitive collation present on MySQL 5.7+, 8.x and MariaDB 10.x/11.x. */
+    /** Accent- and case-insensitive collation present on MySQL 5.6+, 8.x and MariaDB 10.x/11.x. */
     public const SEARCH_COLLATION = 'utf8mb4_unicode_520_ci';
 
     /** @var \WeakMap<\PDO, self>|null */
@@ -54,6 +56,12 @@ final class DatabaseServer
         return version_compare($this->version, $this->mariaDb ? self::MIN_MARIADB : self::MIN_MYSQL, '>=');
     }
 
+    /** Native JSON column type: MySQL 5.7.8+, MariaDB 10.2.7+ (an alias of LONGTEXT there). */
+    public function supportsJsonType(): bool
+    {
+        return version_compare($this->version, $this->mariaDb ? '10.2.7' : '5.7.8', '>=');
+    }
+
     /** FOR UPDATE SKIP LOCKED: MySQL 8.0.1+, MariaDB 10.6+. Without it parallel workers wait for each other instead. */
     public function supportsSkipLocked(): bool
     {
@@ -73,11 +81,8 @@ final class DatabaseServer
             return null;
         }
 
-        return 'Databáze je ' . $this->name() . '. Aplikace potřebuje MySQL ' . self::MIN_MYSQL . ' nebo novější (doporučujeme 8.0/8.4), '
+        return 'Databáze je ' . $this->name() . '. Aplikace potřebuje MySQL ' . self::MIN_MYSQL . ' nebo novější (doporučujeme 8.0 nebo 8.4), '
             . 'nebo MariaDB ' . substr(self::MIN_MARIADB, 0, -2) . ' nebo novější. '
-            . (!$this->mariaDb && version_compare($this->version, '5.7', '<')
-                ? 'MySQL ' . $this->version . ' neumí sloupce typu JSON a od roku 2021 nedostává bezpečnostní opravy. '
-                : '')
-            . 'Požádejte hosting o novější databázi (většina nabízí MySQL 8 nebo MariaDB 10.6+ v administraci hostingu) a instalaci spusťte znovu.';
+            . 'Požádejte hosting o novější databázi (většina ji nabízí v administraci hostingu) a instalaci spusťte znovu.';
     }
 }

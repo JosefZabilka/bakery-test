@@ -52,10 +52,12 @@ make package  # dist/bakery-website.zip: the customer website as static files (H
               # (PRERENDER_API=<url> when the system shares the website's domain); runs npm ci itself; needs Composer
 ```
 
-The system needs Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8.0/8.4 (5.7.8+ works) or
-MariaDB 10.3+; the website only Apache. MySQL 5.6 and older are refused by the installer (no JSON
-columns). CI runs the API suite on MySQL 8.4, 8.0, 5.7 and MariaDB 10.3, 10.6, 11.4; dev stays on
-MySQL 8.4, so keep SQL portable (`DatabaseEngineTest` blocks the known MySQL 8-only syntax).
+The system needs Apache (mod_rewrite, .htaccess), PHP 8.3+ and MySQL 8.0/8.4 (5.6.5+ and 5.7 work)
+or MariaDB 10.3+; the website only Apache. Older servers are refused by the installer with a Czech
+message (`Support/DatabaseServer.php`). CI runs the API suite on MySQL 8.4, 8.0, 5.7, 5.6 and
+MariaDB 10.3, 10.6, 11.4; dev stays on MySQL 8.4, so keep SQL portable: no upsert row alias, no
+`utf8mb4_0900_*`, no JSON SQL functions, `DatabaseServer::lockForClaim()` instead of SKIP LOCKED,
+JSON columns via the `JsonColumns` migration trait (`DatabaseEngineTest` blocks the known cases).
 No shell, Composer, Node or cron on the host. Both go into one web root, or the system onto a
 subdomain of the website (cookies need the same site). Five steps (Czech guide for the bakery:
 `docs/install-ftp.md`):

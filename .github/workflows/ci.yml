@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         # Dev and production run MySQL 8.4; customers' hosts may run any of the others
-        # (supported minimum: MySQL 5.7.8, MariaDB 10.3, see Support/DatabaseServer.php).
-        db: ['mysql:8.4', 'mysql:8.0', 'mysql:5.7', 'mariadb:10.3', 'mariadb:10.6', 'mariadb:11.4']
+        # (supported minimum: MySQL 5.6.5, MariaDB 10.3, see Support/DatabaseServer.php).
+        db: ['mysql:8.4', 'mysql:8.0', 'mysql:5.7', 'mysql:5.6', 'mariadb:10.3', 'mariadb:10.6', 'mariadb:11.4']
     services:
       mysql:
         image: ${{ matrix.db }}

@@ -51,8 +51,13 @@ final class ExportStorage
     /** GDPR exports of a customer that is being anonymised or deleted: files and rows. */
     public function deleteCustomerExports(int $customerId): void
     {
-        $rows = Database::all($this->pdo, "SELECT id, file_path FROM export_jobs WHERE type = 'customer_gdpr' AND JSON_UNQUOTE(JSON_EXTRACT(params_json, '$.customerId')) = ?", [(string) $customerId]);
+        // Filtered in PHP: JSON_EXTRACT does not exist on MySQL 5.6, and GDPR export rows are few.
+        $rows = Database::all($this->pdo, "SELECT id, file_path, params_json FROM export_jobs WHERE type = 'customer_gdpr'");
         foreach ($rows as $row) {
+            $params = json_decode((string) $row['params_json'], true);
+            if (!is_array($params) || (int) ($params['customerId'] ?? 0) !== $customerId) {
+                continue;
+            }
             $this->delete($row['file_path'] === null ? null : (string) $row['file_path']);
             Database::run($this->pdo, 'DELETE FROM export_jobs WHERE id = ?', [$row['id']]);
         }

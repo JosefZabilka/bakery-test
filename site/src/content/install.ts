@@ -12,11 +12,11 @@ export const REQUIREMENTS = {
   items: [
     { strong: 'Apache', before: 'Webhosting s webovým serverem ', after: ' a soubory .htaccess.' },
     { strong: 'PHP 8.3', before: '', after: ' nebo novější.' },
-    { strong: 'MySQL 8', before: 'Databáze ', after: ' (funguje i 5.7) nebo MariaDB 10.3 a novější.' },
+    { strong: 'MySQL 8', before: 'Databáze ', after: ' (funguje i 5.6 a 5.7) nebo MariaDB 10.3 a novější.' },
     { strong: '', before: 'Přístup k nahrávání souborů (FTP nebo správce souborů u hostingu).', after: '' },
     { strong: 'SMTP', before: 'E-mailová schránka s přístupem přes ', after: ', ze které se budou odesílat potvrzení rezervací.' },
   ],
-  verified: 'Ověřeno na Apache s PHP 8.3 a databázích MySQL 8.4, 8.0, 5.7 a MariaDB 10.3, 10.6, 11.4.',
+  verified: 'Ověřeno na Apache s PHP 8.3 a databázích MySQL 8.4, 8.0, 5.7, 5.6 a MariaDB 10.3, 10.6, 11.4.',
 };
 
 export const PACKAGES = {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Bakery\Support\JsonColumns;
 use Phinx\Db\Adapter\MysqlAdapter;
 use Phinx\Migration\AbstractMigration;
 
@@ -14,6 +15,8 @@ use Phinx\Migration\AbstractMigration;
  */
 final class CreateReservationTables extends AbstractMigration
 {
+    use JsonColumns;
+
     public function up(): void
     {
         $opts = ['signed' => false, 'collation' => 'utf8mb4_czech_ci'];
@@ -25,7 +28,7 @@ final class CreateReservationTables extends AbstractMigration
             ->update();
 
         $this->table('products')
-            ->addColumn('photo_variants', 'json', ['null' => true, 'after' => 'photo_path', 'comment' => 'Uploaded photo files by format and width'])
+            ->addColumn('photo_variants', ...$this->json(['null' => true, 'after' => 'photo_path', 'comment' => 'Uploaded photo files by format and width']))
             ->update();
 
         $this->table('product_day_limits', $opts + ['id' => false, 'primary_key' => ['product_id', 'date']])

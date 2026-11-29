@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Bakery\Support\JsonColumns;
 use Phinx\Migration\AbstractMigration;
 
 /**
@@ -10,6 +11,8 @@ use Phinx\Migration\AbstractMigration;
  */
 final class CreateMailSettingsAuditTables extends AbstractMigration
 {
+    use JsonColumns;
+
     public function change(): void
     {
         $opts = ['signed' => false, 'collation' => 'utf8mb4_czech_ci'];
@@ -51,8 +54,8 @@ final class CreateMailSettingsAuditTables extends AbstractMigration
             ->addColumn('action', 'string', ['limit' => 64])
             ->addColumn('entity_type', 'string', ['limit' => 64])
             ->addColumn('entity_id', 'string', ['limit' => 64, 'null' => true])
-            ->addColumn('before_json', 'json', ['null' => true])
-            ->addColumn('after_json', 'json', ['null' => true])
+            ->addColumn('before_json', ...$this->json(['null' => true]))
+            ->addColumn('after_json', ...$this->json(['null' => true]))
             ->addColumn('ip', 'string', ['limit' => 45, 'null' => true])
             ->addColumn('created_at', 'datetime')
             ->addIndex(['entity_type', 'entity_id'])

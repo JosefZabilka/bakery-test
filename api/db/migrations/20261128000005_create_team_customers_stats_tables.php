@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Bakery\Support\JsonColumns;
 use Phinx\Migration\AbstractMigration;
 
 /**
@@ -11,6 +12,8 @@ use Phinx\Migration\AbstractMigration;
  */
 final class CreateTeamCustomersStatsTables extends AbstractMigration
 {
+    use JsonColumns;
+
     public function up(): void
     {
         $opts = ['signed' => false, 'collation' => 'utf8mb4_czech_ci'];
@@ -71,7 +74,7 @@ final class CreateTeamCustomersStatsTables extends AbstractMigration
 
         $this->table('export_jobs', $opts)
             ->addColumn('type', 'enum', ['values' => ['customer_gdpr', 'orders']])
-            ->addColumn('params_json', 'json')
+            ->addColumn('params_json', ...$this->json())
             ->addColumn('format', 'enum', ['values' => ['zip', 'xlsx', 'csv']])
             ->addColumn('status', 'enum', ['values' => ['queued', 'running', 'done', 'failed'], 'default' => 'queued'])
             ->addColumn('progress', 'integer', ['limit' => \Phinx\Db\Adapter\MysqlAdapter::INT_TINY, 'signed' => false, 'default' => 0])

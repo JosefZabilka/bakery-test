@@ -34,7 +34,12 @@ final class BrandMediaTest extends AdminPhase4TestCase
         $brand = $this->getJson('/api/v1/public/settings')['brand'];
         self::assertSame(['url' => $logo['url']], $brand['logo']);
         self::assertSame($before + 1, (int) $brand['version']);
-        self::assertSame(1, $this->countRows("SELECT COUNT(*) FROM audit_log WHERE action = 'settings.save' AND JSON_UNQUOTE(JSON_EXTRACT(after_json, '$.logo')) = '{$logo['path']}'"));
+        // Decoded in PHP: no JSON functions on MySQL 5.6, and MariaDB keeps the text as written.
+        $saved = array_map(
+            static fn(mixed $json): mixed => json_decode((string) $json, true)['logo'] ?? null,
+            Database::run($this->pdo, "SELECT after_json FROM audit_log WHERE action = 'settings.save'")->fetchAll(\PDO::FETCH_COLUMN)
+        );
+        self::assertSame(1, count(array_keys($saved, $logo['path'], true)));
 
         // A PNG replaces it; the SVG file is deleted.
         $png = $this->json($this->upload('logo', $this->png(800, 300), 'logo.png'))['values']['logo'];
