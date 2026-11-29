@@ -46,6 +46,8 @@ export default defineConfig({
   build: { manifest: true },
   test: {
     environment: 'jsdom',
+    // Room for the longer findBy* waits (setup.ts) on slow CI runners.
+    testTimeout: 20_000,
     setupFiles: ['./src/test/setup.ts'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
   },

@@ -260,7 +260,10 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     await user.type(screen.getByLabelText('E-mail'), 'jana@seznam.cz');
     await user.click(screen.getByRole('button', { name: 'Odeslat žádost o doručení' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/vyzvednuti'));
-    expect(await screen.findByText('Do neděle 6. 12. rozvoz nejede.')).toBeInTheDocument();
+    // Step 3 shows the same message until React commits the route change, so wait for step 2 first
+    // (otherwise findByText can return step 3's alert just before it is removed).
+    await screen.findByRole('heading', { name: 'Jak si pečivo převezmete?' });
+    expect(screen.getByText('Do neděle 6. 12. rozvoz nejede.')).toBeInTheDocument();
   });
 });
 
