@@ -480,7 +480,8 @@ function DayTable({
               <tr>
                 <td colSpan={8} className={styles.moreCell}>
                   <Button variant="text" onClick={onShowAllStore}>
-                    {`Zobrazit všech ${sales.length} ${plural(sales.length, 'prodej', 'prodeje', 'prodejů')}`}
+                    {/* «všech» takes the genitive plural for every count shown here (> 3). */}
+                    {`Zobrazit všech ${sales.length} prodejů`}
                   </Button>
                 </td>
               </tr>
