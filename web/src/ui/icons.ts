@@ -37,7 +37,6 @@ import radiobuttonunchecked from '@material-symbols/svg-400/outlined/radio_butto
 import person from '@material-symbols/svg-400/outlined/person.svg?raw';
 import logout from '@material-symbols/svg-400/outlined/logout.svg?raw';
 import edit from '@material-symbols/svg-400/outlined/edit.svg?raw';
-import favorite from '@material-symbols/svg-400/outlined/favorite.svg?raw';
 import receiptlong from '@material-symbols/svg-400/outlined/receipt_long.svg?raw';
 import homepin from '@material-symbols/svg-400/outlined/home_pin.svg?raw';
 
@@ -80,7 +79,6 @@ export const icons = {
   person: pathOf(person),
   logout: pathOf(logout),
   edit: pathOf(edit),
-  favorite: pathOf(favorite),
   receipt_long: pathOf(receiptlong),
   home_pin: pathOf(homepin),
   local_shipping: pathOf(localshipping),

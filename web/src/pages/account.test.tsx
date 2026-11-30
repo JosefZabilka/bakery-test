@@ -190,7 +190,18 @@ describe('profile (W-M26–W-M28)', () => {
   const lists = (upcoming: MyReservation[], past: MyReservation[] = []) => ({
     'GET /me/reservations?scope=upcoming': () => ({ status: 200, body: { reservations: upcoming, paging: null, photos: { 1: '/media/x.jpg' } } }),
     'GET /me/reservations?scope=past*': () => ({ status: 200, body: { reservations: past, paging: { page: 1, perPage: 10, total: past.length, hasMore: false }, photos: [] } }),
-    'GET /me/favourites': () => ({ status: 200, body: { date: '2026-11-28', products: [] } }),
+  });
+
+  it('has no «Oblíbené»: an old /ucet#oblibene link still opens the profile, the menu has no such item', async () => {
+    const api = fakeApi({ ...base(JANA), ...lists([mine()]) });
+    renderAt('/ucet#oblibene');
+    expect(await screen.findByRole('heading', { name: /So 28\.\s11\. · 9:00–11:00/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kontakt a adresa' })).toBeInTheDocument();
+    expect(screen.queryByText(/Oblíben/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /Oblíben/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /Kontakt a adresa/ }).length).toBeGreaterThan(0);
+    expect(document.querySelector('#oblibene')).toBeNull();
+    expect(api.calls.some((c) => c.path.startsWith('/me/favourites'))).toBe(false);
   });
 
   it('sends a signed-out visitor to the login and back', async () => {
@@ -317,7 +328,6 @@ describe('edit an order (Q7)', () => {
       ...base(JANA),
       'GET /me/reservations?scope=upcoming': () => ({ status: 200, body: { reservations: [mine()], paging: null, photos: [] } }),
       'GET /me/reservations?scope=past*': () => ({ status: 200, body: { reservations: [], paging: { page: 1, perPage: 10, total: 0, hasMore: false }, photos: [] } }),
-      'GET /me/favourites': () => ({ status: 200, body: { date: '2026-11-28', products: [] } }),
       'POST /me/reservations/2481/validate': () => ({ status: 200, body: editWindows }),
       'PATCH /me/reservations/2481': () => ({ status: 200, body: { reservation: mine({ pieces: 2 }), changed: true } }),
       'GET /me/reservations/2481': () => ({ status: 200, body: { reservation: mine() } }),

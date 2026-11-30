@@ -6,15 +6,14 @@ namespace Bakery\Tests\Integration;
 
 use Bakery\Support\Database;
 
-/** Profile: contact + address, own reservations (Q11), cancel, edit (Q7), reorder, favourites. */
+/** Profile: contact + address, own reservations (Q11), cancel, edit (Q7), reorder. */
 final class CustomerProfileTest extends CustomerTestCase
 {
     public function testProfileRoutesNeedASession(): void
     {
         foreach ([['GET', '/api/v1/me'], ['PATCH', '/api/v1/me'], ['GET', '/api/v1/me/reservations'], ['GET', '/api/v1/me/reservations/2401'],
             ['PATCH', '/api/v1/me/reservations/2401'], ['POST', '/api/v1/me/reservations/2401/cancel'], ['POST', '/api/v1/me/reservations/2401/reorder'],
-            ['POST', '/api/v1/me/reservations/2401/validate'],
-            ['GET', '/api/v1/me/favourites']] as [$method, $path]) {
+            ['POST', '/api/v1/me/reservations/2401/validate']] as [$method, $path]) {
             $response = $this->request($method, $path, $method === 'GET' ? null : []);
             self::assertSame(401, $response->getStatusCode(), "{$method} {$path}");
             self::assertSame('unauthenticated', $this->json($response)['error']['code']);
@@ -337,21 +336,9 @@ final class CustomerProfileTest extends CustomerTestCase
         self::assertSame(2, $this->countRows('SELECT COUNT(*) FROM reservations'));
     }
 
-    public function testFavouritesAreTheMostOrderedWebProducts(): void
+    public function testFavouritesEndpointIsGone(): void
     {
         $this->registered();
-        self::assertSame([], $this->json($this->request('GET', '/api/v1/me/favourites'))['products']);
-        $this->reserve(['items' => [['productId' => $this->roll, 'qty' => 10], ['productId' => $this->bread, 'qty' => 1]]]);
-        $this->reserve(['items' => [['productId' => $this->bread, 'qty' => 2], ['productId' => $this->vanocka, 'qty' => 3]], 'windowId' => $this->windowId(self::SAT, '09:00')]);
-        $cancelled = $this->reserve(['items' => [['productId' => $this->vanocka, 'qty' => 5]]]);
-        $this->request('POST', "/api/v1/me/reservations/{$cancelled['number']}/cancel", []);
-        // Someone else's orders do not count.
-        $this->reserveAsOther(['items' => [['productId' => $this->vanocka, 'qty' => 7]]]);
-
-        $data = $this->json($this->request('GET', '/api/v1/me/favourites'));
-        self::assertSame(self::SAT, $data['date']);
-        self::assertCount(2, array_column($data['products'], 'availability'), 'product cards with availability');
-        self::assertSame(['Rohlík', 'Kváskový chléb'], array_column($data['products'], 'name'));
-        self::assertSame(['Rohlík', 'Kváskový chléb', 'Vánočka'], array_column($this->json($this->request('GET', '/api/v1/me/favourites?limit=8'))['products'], 'name'));
+        self::assertSame(404, $this->request('GET', '/api/v1/me/favourites')->getStatusCode());
     }
 }

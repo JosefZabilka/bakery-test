@@ -2,16 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useCancelMine, useReorder, useStartEdit } from '../account/actions';
-import { auth, ME_KEY, updateMe, useFavourites, useMe, useMyPast, useMyUpcoming, type ProfilePatch } from '../account/api';
+import { auth, ME_KEY, updateMe, useMe, useMyPast, useMyUpcoming, type ProfilePatch } from '../account/api';
 import { formatPhone, statusOf } from '../account/orderStatus';
 import { loginPath } from '../account/returnTo';
 import { ApiError } from '../api/client';
 import { useDays, useSettings } from '../api/queries';
 import type { Customer, MyReservation, MyReservationsResponse, Shop } from '../api/types';
-import { useAddToCart } from '../cart/useAddToCart';
 import { CancelDeadline } from '../components/CancelDeadline';
 import { CancelDialog } from '../components/CancelDialog';
-import { CatalogCard } from '../components/CatalogCard';
 import { ProfileMenu, useLogout } from '../components/ProfileMenu';
 import { dayAcc } from '../lib/czechDays';
 import { formatCzk, formatDay, formatMoment, formatPieces, formatWindow } from '../lib/format';
@@ -80,7 +78,6 @@ function Profile({ customer }: { customer: Customer }) {
   const upcoming = useMyUpcoming(true);
   const [pastPage, setPastPage] = useState(1);
   const past = useMyPast(true, pastPage);
-  const favourites = useFavourites(true);
   const readSnapshot = useUpcomingSnapshot(upcoming.data, upcoming.dataUpdatedAt);
   const edit = useStartEdit();
   const again = useReorder();
@@ -189,8 +186,6 @@ function Profile({ customer }: { customer: Customer }) {
         </section>
 
         <PastSection past={past} page={pastPage} setPage={setPastPage} readOnly={unavailable} again={again} />
-
-        {favourites.data && favourites.data.products.length > 0 ? <Favourites date={favourites.data.date} products={favourites.data.products} /> : null}
 
         <ContactSection customer={customer} readOnly={unavailable} onSaved={() => setToast('Uloženo')} />
 
@@ -379,22 +374,6 @@ function PastSection({ past, page, setPage, readOnly, again }: { past: ReturnTyp
           ) : null}
         </div>
       ) : null}
-    </section>
-  );
-}
-
-function Favourites({ date, products }: { date: string; products: NonNullable<ReturnType<typeof useFavourites>['data']>['products'] }) {
-  const add = useAddToCart();
-  return (
-    <section id="oblibene" className={styles.section} aria-labelledby="oblibene-h">
-      <h2 id="oblibene-h" className={styles.h2}>
-        Oblíbené
-      </h2>
-      <div className={styles.favourites}>
-        {products.map((p) => (
-          <CatalogCard key={p.id} product={{ ...p, featured: false }} date={date} add={add} />
-        ))}
-      </div>
     </section>
   );
 }

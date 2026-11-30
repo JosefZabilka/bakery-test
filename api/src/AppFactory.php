@@ -120,7 +120,6 @@ final class AppFactory
                 $g->post("/reservations/{$number}/cancel", static fn($rq, $rs, $a) => $customer()->cancel($rq, $rs, $a));
                 $g->post("/reservations/{$number}/validate", static fn($rq, $rs, $a) => $customer()->validateEdit($rq, $rs, $a));
                 $g->post("/reservations/{$number}/reorder", static fn($rq, $rs, $a) => $customer()->reorder($rq, $rs, $a));
-                $g->get('/favourites', static fn($rq, $rs) => $customer()->favourites($rq, $rs));
             })->add($customerOnly);
 
             // Workshop app (phase 5): the shared device's PIN session, never a staff session.

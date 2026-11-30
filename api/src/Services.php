@@ -191,7 +191,6 @@ final class Services
             $this->calendar(),
             $this->reservationRepository(),
             $this->reservations(),
-            $this->products(),
             $this->shop(),
             $this->audit(),
             $this->media(),

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api/client';
-import type { AuthResponse, CartItem, Customer, EditCheckResponse, FavouritesResponse, MyReservation, MyReservationsResponse, ReorderResponse } from '../api/types';
+import type { AuthResponse, CartItem, Customer, EditCheckResponse, MyReservation, MyReservationsResponse, ReorderResponse } from '../api/types';
 
 // Customer account (phase 3): the session lives in an HttpOnly cookie, so the web only asks GET /me.
 
@@ -83,10 +83,6 @@ export function useMyReservation(number: string, enabled: boolean) {
     retry: (n, e) => n < 2 && !(e instanceof ApiError && [401, 404].includes(e.status)),
     staleTime: 30_000,
   });
-}
-
-export function useFavourites(enabled: boolean) {
-  return useQuery({ queryKey: ['my', 'favourites'], queryFn: () => api.get<FavouritesResponse>('/me/favourites?limit=4'), enabled, staleTime: 5 * 60_000 });
 }
 
 export function cancelMine(number: number) {

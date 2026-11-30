@@ -277,4 +277,3 @@ export type ReorderResponse = CartValidateResponse & { fromNumber: number };
 
 export type EditCheckResponse = CartValidateResponse & Pick<WindowsResponse, 'windows' | 'allFull' | 'nextFreeDay'>;
 
-export type FavouritesResponse = { date: string; products: Product[] };
