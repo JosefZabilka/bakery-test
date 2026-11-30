@@ -135,7 +135,18 @@ cp deploy/ftp/system-index.php "$SYS_OUT/index.php"
 
 echo "› browser installer (/install/)"
 mkdir -p "$SYS_OUT/install"
-cp deploy/ftp/install/index.php deploy/ftp/install/app.php deploy/ftp/install/.htaccess "$SYS_OUT/install/"
+cp deploy/ftp/install/index.php deploy/ftp/install/app.php deploy/ftp/install/view.php deploy/ftp/install/style.css \
+  deploy/ftp/install/logo.svg deploy/ftp/install/.htaccess "$SYS_OUT/install/"
+# Self-hosted fonts (no CDN: the installer runs before anything else exists), latin + latin-ext.
+mkdir -p "$SYS_OUT/install/fonts"
+for f in fraunces/files/fraunces-latin-600-normal fraunces/files/fraunces-latin-ext-600-normal \
+  inter/files/inter-latin-400-normal inter/files/inter-latin-ext-400-normal \
+  inter/files/inter-latin-500-normal inter/files/inter-latin-ext-500-normal \
+  inter/files/inter-latin-600-normal inter/files/inter-latin-ext-600-normal; do
+  cp "node_modules/@fontsource/$f.woff2" "$SYS_OUT/install/fonts/"
+done
+cp node_modules/@fontsource/inter/LICENSE "$SYS_OUT/install/fonts/LICENSE-Inter.txt"
+cp node_modules/@fontsource/fraunces/LICENSE "$SYS_OUT/install/fonts/LICENSE-Fraunces.txt"
 
 # ── guide, build info, guards, zips ───────────────────────────────────────────────────────────
 commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
