@@ -111,6 +111,7 @@ describe('«Den vyzvednutí» calendar', () => {
     await user.click(await screen.findByRole('button', { name: 'Den vyzvednutí, sobota 28. listopadu' }));
     const sheet = screen.getByRole('dialog', { name: 'Den vyzvednutí' });
     expect(within(sheet).getByRole('button', { name: 'Zavřít' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'sobota 28. listopadu, otevřeno 7:00–12:00' })).toHaveFocus();
     expect(document.documentElement.style.overflow).toBe('hidden');
     await user.click(within(sheet).getByRole('button', { name: 'Další měsíc' }));
     expect(within(sheet).getByText('prosinec 2026')).toBeInTheDocument();

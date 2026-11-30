@@ -10,7 +10,8 @@ const NBSP = '\u00a0';
 /** free = can be picked; full = delivery slots all taken; late = past the order deadline. */
 export type CalStatus = 'free' | 'soldOut' | 'full' | 'closed' | 'paused' | 'late' | 'past' | 'beyond';
 
-export type CalDay = { date: string; status: CalStatus; closedReason: string | null };
+/** `closedNote`: the owner's note of a one-off closure («Štědrý den»), shown after «zavřeno». */
+export type CalDay = { date: string; status: CalStatus; closedNote: string | null };
 
 export type CalKind = 'pickup' | 'delivery';
 
@@ -100,7 +101,7 @@ export function pickupCalendar(days: Day[], now: string | undefined): Calendar {
   const map = new Map<string, CalDay>();
   for (const d of days) {
     const status: CalStatus = !d.open ? 'closed' : !d.bookable ? 'late' : d.soldOut ? 'soldOut' : 'free';
-    map.set(d.date, { date: d.date, status, closedReason: d.closedReason });
+    map.set(d.date, { date: d.date, status, closedNote: closedNote(d) });
   }
   return { kind: 'pickup', ...bounds(days, now), days: map };
 }
@@ -123,10 +124,15 @@ export function deliveryCalendar(days: Day[], delivery: DeliveryDay[], now: stri
     else if (d.stockOut ?? d.soldOut) status = 'soldOut';
     else if (dd.reason === 'full') status = 'full';
     else status = 'free';
-    // A closed shop day keeps its reason («Štědrý den»); a weekday without slots has none.
-    map.set(d.date, { date: d.date, status, closedReason: !d.open ? d.closedReason : null });
+    // A closed shop day keeps its note («Štědrý den»); a weekday without slots has none.
+    map.set(d.date, { date: d.date, status, closedNote: !d.open ? closedNote(d) : null });
   }
   return { kind: 'delivery', ...bounds(days, now), days: map };
+}
+
+/** API `closedReason` is a code (closed_day | closed_weekday | no_windows); only a closed day has a note. */
+function closedNote(d: Day): string | null {
+  return !d.open && d.closedReason === 'closed_day' && d.note ? d.note : null;
 }
 
 function bounds(days: Day[], now: string | undefined): { today: string; last: string } {
@@ -137,7 +143,7 @@ function bounds(days: Day[], now: string | undefined): { today: string; last: st
 
 /** The day as the calendar shows it (days outside the API's horizon: past or not yet). */
 export function cell(cal: Calendar, date: string): CalDay {
-  return cal.days.get(date) ?? { date, status: date <= cal.today ? 'past' : 'beyond', closedReason: null };
+  return cal.days.get(date) ?? { date, status: date <= cal.today ? 'past' : 'beyond', closedNote: null };
 }
 
 export function selectable(cal: Calendar, date: string): boolean {
@@ -191,7 +197,7 @@ function reasonOf(cal: Calendar, d: CalDay, hours: Hours): string | null {
     case 'full':
       return 'rozvoz je plný';
     case 'closed':
-      if (d.closedReason) return `zavřeno (${d.closedReason})`;
+      if (d.closedNote) return `zavřeno (${d.closedNote})`;
       return cal.kind === 'delivery' ? 'nevozíme' : 'zavřeno';
     case 'paused':
       return 'doručení je pozastavené';

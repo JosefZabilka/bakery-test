@@ -139,6 +139,8 @@ function Sheet({ title, onClose, cal, value, onPick, settings }: { title: string
     if (!el) return;
     if (typeof el.showModal === 'function' && !el.open) el.showModal();
     else el.setAttribute('open', '');
+    // showModal() focuses the first button («Předchozí měsíc»): the APG wants the selected day.
+    el.querySelector<HTMLButtonElement>('[role=grid] button[tabindex="0"]')?.focus();
     // Lock the page under the sheet.
     const html = document.documentElement;
     const before = html.style.overflow;

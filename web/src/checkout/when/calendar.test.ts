@@ -8,8 +8,8 @@ const NOW = '2026-11-27T11:00:00+01:00';
 // Fri 27 Nov 11:00. Sat 28 free, Sun 29 closed, Mon 30 closed (holiday), Tue 1 sold out, Wed 2 free (last day).
 const DAYS = [
   day('2026-11-28', 6),
-  day('2026-11-29', 7, { open: false }),
-  day('2026-11-30', 1, { open: false, closedReason: 'Štědrý den' }),
+  day('2026-11-29', 7, { open: false, closedReason: 'closed_weekday' }),
+  day('2026-11-30', 1, { open: false, closedReason: 'closed_day', note: 'Štědrý den' }),
   day('2026-12-01', 2, { soldOut: true, stockOut: false }),
   day('2026-12-02', 3),
 ];
