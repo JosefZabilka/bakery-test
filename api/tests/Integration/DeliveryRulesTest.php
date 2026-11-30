@@ -56,6 +56,28 @@ final class DeliveryRulesTest extends DeliveryTestCase
         self::assertSame(0, $this->countRows('SELECT COUNT(*) FROM reservations'));
     }
 
+    public function testDeliveryDaysFollowTheSlotsDeadlineAndCapacity(): void
+    {
+        // Fri 27 Nov 11:00, 7 days ahead; slots on Saturday and Sunday only.
+        $this->pdo->exec('UPDATE delivery_slots SET capacity = 0 WHERE weekday = 7');
+        $days = $this->getJson('/api/v1/public/delivery-days')['days'];
+        self::assertSame(
+            ['2026-11-28' => null, '2026-11-29' => 'full', '2026-11-30' => 'no_slots', '2026-12-01' => 'no_slots', '2026-12-02' => 'no_slots', '2026-12-03' => 'no_slots', '2026-12-04' => 'no_slots'],
+            array_column($days, 'reason', 'date')
+        );
+        self::assertSame([true, false], [$days[0]['available'], $days[1]['available']]);
+        // Same horizon as the pickup calendar, whose rows now say whether anything is left to sell.
+        $pickup = $this->getJson('/api/v1/public/days')['days'];
+        self::assertSame(array_column($pickup, 'date'), array_column($days, 'date'));
+        self::assertFalse($pickup[0]['stockOut']);
+
+        // After Friday 18:00 Saturday is too late; a pause closes every day.
+        $this->setClockPrague('2026-11-27 18:30');
+        self::assertSame('deadline_passed', $this->getJson('/api/v1/public/delivery-days')['days'][0]['reason']);
+        $this->setSetting('delivery_paused', '1');
+        self::assertSame(['paused'], array_values(array_unique(array_column($this->getJson('/api/v1/public/delivery-days')['days'], 'reason'))));
+    }
+
     public function testTheOldAddressCheckIsGone(): void
     {
         self::assertSame(404, $this->request('POST', '/api/v1/public/delivery/check-address', ['street' => 'Lipová 1', 'city' => 'Praha', 'postcode' => '12000'])->getStatusCode());

@@ -332,8 +332,8 @@ describe('edit an order (Q7)', () => {
 
     await router.navigate('/vyzvednuti');
     // Own window: full for others, still free for this order.
-    const slot = await screen.findByRole('radio', { name: /9:00–11:00/ });
-    expect(slot).toBeChecked();
+    const slot = await screen.findByRole('combobox', { name: 'Čas vyzvednutí' });
+    expect(slot).toHaveTextContent('9:00–11:00');
     await user.type(screen.getByLabelText('Poznámka (nepovinné)'), 'nakrájet');
     await user.click(screen.getByRole('button', { name: 'Uložit změny' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/ucet/objednavky/2481'));

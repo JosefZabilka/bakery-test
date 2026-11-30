@@ -20,6 +20,8 @@ const SLOTS = {
     { id: 6, start: '09:00', end: '10:00', capacity: 2, free: 0, state: 'full' },
   ],
 };
+// Admin delivery days (GET /public/delivery-days): Saturday has slots, Tuesday none.
+const DELIVERY_DAYS = { days: [{ date: '2026-11-28', available: true, reason: null }, { date: '2026-12-01', available: false, reason: 'no_slots' }] };
 const CHECK = (qty: number) => ({
   date: '2026-11-28',
   bookable: true,
@@ -43,6 +45,7 @@ const routes = (rules: DeliveryRules | null, extra: Record<string, Parameters<ty
     'GET /public/days': () => ({ status: 200, body: DAYS }),
     'GET /public/pickup-windows': () => ({ status: 200, body: WINDOWS }),
     'GET /public/delivery-slots': () => ({ status: 200, body: SLOTS }),
+    'GET /public/delivery-days': () => ({ status: 200, body: DELIVERY_DAYS }),
     'GET /public/delivery': () => ({ status: 200, body: { delivery: { ...(rules ?? {}), area: AREAS } } }),
     'GET /csrf': () => ({ status: 200, body: { csrfToken: 'test-csrf' } }),
     'GET /auth/session': () => ({ status: 200, body: { customer: null } }),
@@ -125,7 +128,7 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     expect(await screen.findByText('Dočasně nedostupné, znovu od úterý 8. 12')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Doručit na adresu/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText(/znovu vozíme od úterý 8\. 12\./)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Čas vyzvednutí' })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Čas vyzvednutí' })).toBeInTheDocument();
   });
 
   it('happy path: pick the area, street + number appear, slot, contact, POST with areaId → W-M17', async () => {
@@ -176,16 +179,34 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     await user.click(screen.getByRole('option', { name: /Brno-Veveří/ }));
     expect(screen.getByLabelText('Ulice')).toHaveValue('Kounicova');
     await user.type(screen.getByLabelText('Poznámka pro řidiče (nepovinné)'), '2. patro');
-    expect(screen.getByRole('radio', { name: /9:00–10:00/ })).toBeDisabled();
-    expect(screen.getByText('Přivezeme nejpozději do 60 minut od začátku zvoleného času.')).toBeInTheDocument();
+    // T1229: «Den doručení» calendar + «Čas doručení» list; full slots stay listed as «Plno».
+    // The calendar follows the admin's delivery days: Tuesday has no slots («nevozíme»), December has nothing to pick.
+    await user.click(screen.getByRole('button', { name: 'Den doručení, sobota 28. listopadu' }));
+    const calendar = screen.getByRole('dialog', { name: 'Vyberte den doručení' });
+    expect(within(calendar).getByRole('button', { name: 'Další měsíc' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(calendar).getByText('Doručení objednávejte nejpozději den předem do 18:00.')).toBeInTheDocument();
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(within(calendar).getByRole('button', { name: 'úterý 1. prosince, nevozíme' })).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}{Escape}');
+    expect(cart.get().date).toBe('2026-11-28');
+    const time = screen.getByRole('combobox', { name: 'Čas doručení' });
+    // «Pokračovat» above already asked for a time: the error replaces the helper until one is picked.
+    expect(screen.getByText('Vyberte čas doručení.')).toBeInTheDocument();
     // T1200: no «Doručení je žádost» note; the slots say Volno / Plno from the admin's capacities.
     expect(screen.queryByText(/Doručení je žádost|Potvrdíme ho e-mailem/)).toBeNull();
-    expect(screen.getByRole('radio', { name: /9:00–10:00/ }).closest('label')).toHaveTextContent('Plno');
-    expect(screen.getByRole('radio', { name: /8:00–9:00/ }).closest('label')).toHaveTextContent('Volno');
+    await user.click(time);
+    expect(screen.getByRole('option', { name: '9:00 až 10:00, plno' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option', { name: '8:00 až 9:00, volno' })).toHaveTextContent('Volno');
+    await user.keyboard('{Escape}');
     expect(screen.getByText('1 899 Kč')).toBeInTheDocument(); // 1 800 + 99 doprava
     await user.click(screen.getByRole('button', { name: 'Pokračovat na kontakt' }));
     expect(await screen.findByText('Vyberte čas doručení.')).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: /8:00–9:00/ }));
+    await waitFor(() => expect(time).toHaveFocus());
+    await user.click(time);
+    await user.click(screen.getByRole('option', { name: /8:00 až 9:00/ }));
+    expect(time).toHaveTextContent('8:00–9:00');
+    expect(screen.queryByText('Vyberte čas doručení.')).toBeNull();
+    expect(screen.getByText('Přivezeme nejpozději do 60 minut od začátku zvoleného času.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pokračovat na kontakt' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/kontakt'));
 
@@ -269,7 +290,7 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: /Vyzvednu v pekárně/ })).toBeChecked());
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Kam vezeme' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Čas vyzvednutí' })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Čas vyzvednutí' })).toBeInTheDocument();
     unmount();
     renderAt('/kosik');
     expect(await screen.findByRole('link', { name: 'Pokračovat k vyzvednutí' })).toBeInTheDocument();
@@ -319,10 +340,14 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     mode = 'full';
     const second = renderAt('/vyzvednuti');
     expect(await screen.findByText('Na sobotu už máme rozvoz plný. Vyberte jiný den.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Čas doručení' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Čas doručení' })).toHaveTextContent('Na sobotu už není volný čas');
     second.unmount();
     mode = 'error';
     renderAt('/vyzvednuti');
-    expect(await screen.findByText('Časy doručení se nepodařilo načíst.')).toBeInTheDocument();
+    expect(await screen.findByText('Časy doručení se nepodařilo načíst')).toBeInTheDocument();
+    expect(screen.getByText('Zkuste to znovu. Den doručení zůstává vybraný.')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Čas doručení' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Zkusit znovu' })).toBeInTheDocument();
   });
 

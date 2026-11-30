@@ -73,6 +73,7 @@ final class AppFactory
             $v1->group('/public', function (RouteCollectorProxy $g) use ($shop, $delivery): void {
                 $g->get('/delivery', static fn($rq, $rs) => $delivery()->rules($rq, $rs));
                 $g->get('/delivery-slots', static fn($rq, $rs) => $delivery()->slots($rq, $rs));
+                $g->get('/delivery-days', static fn($rq, $rs) => $delivery()->days($rq, $rs));
                 $g->get('/settings', static fn($rq, $rs) => $shop()->settings($rq, $rs));
                 $g->get('/days', static fn($rq, $rs) => $shop()->days($rq, $rs));
                 $g->get('/products', static fn($rq, $rs) => $shop()->products($rq, $rs));

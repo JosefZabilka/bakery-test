@@ -1,0 +1,163 @@
+/* Checkout step 2 «Kdy» (T-1225 section 18, K-M01–10 / K-D01–09): date field + calendar, time list. */
+
+/* Two fields: a column on phones (358), a row 400 + 400 on desktop. */
+.row { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 1024px) {
+  .row { flex-direction: row; align-items: flex-start; }
+  .row > * { width: 400px; flex: none; }
+}
+
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.label { font: 600 14px/20px var(--font-sans); color: var(--text-ink); }
+.labelDisabled { color: var(--text-disabled); }
+.anchor { position: relative; }
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-ink);
+  font: 400 16px/26px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.control:focus-visible, .open { outline: none; box-shadow: inset 0 0 0 2px var(--accent-crust); }
+.error, .error:focus-visible { box-shadow: inset 0 0 0 2px var(--status-warn); }
+.control:disabled { background: var(--bg-sunken); box-shadow: inset 0 0 0 1px var(--line-default); color: var(--text-disabled); cursor: default; }
+.value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.placeholder { color: var(--text-muted); }
+.control:disabled .placeholder { color: var(--text-disabled); }
+.calendarIcon { flex: none; color: var(--text-ink); }
+.chevron { flex: none; color: var(--text-muted); transition: transform 0.2s; }
+.open .chevron { transform: rotate(180deg); }
+.error .chevron, .error .calendarIcon { color: var(--status-warn); }
+.control:disabled .chevron, .control:disabled .calendarIcon { color: var(--text-disabled); }
+.note, .noteError { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
+.noteError { color: var(--status-warn); }
+
+/* Loading (K-M08 / K-D07): appears after 300 ms so a quick answer doesn't flash grey boxes. */
+.skeleton { display: block; height: 48px; border-radius: var(--radius); background: var(--bg-sunken); animation: appear 0s linear 300ms both; }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+
+/* Time list panel: same as «Oblast doručení» (T-1176). */
+.panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 296px; /* 6 rows of 48 + 2 × 4 padding */
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(27, 21, 17, 0.16);
+}
+.option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 12px 16px; font: 400 16px/24px var(--font-sans); color: var(--text-ink); cursor: pointer; }
+.active { background: var(--bg-sunken); }
+.option[aria-selected='true'] { background: var(--accent-crust-subtle); font-weight: 600; }
+.optionNote { flex: none; color: var(--text-muted); }
+.full { color: var(--text-disabled); cursor: default; }
+.full .optionNote { color: var(--text-disabled); }
+.check { flex: none; color: var(--accent-crust); }
+
+/* Calendar popover (desktop, K-D02): 336 = 16 + 304 grid + 16, under the field, over the content. */
+.popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  width: 336px;
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(27, 21, 17, 0.16);
+  animation: drop 150ms ease-out;
+}
+@keyframes drop { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Bottom sheet (phones, K-M02). */
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100dvh - 32px);
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--bg-surface);
+  color: var(--text-ink);
+  box-shadow: 0 6px 20px rgba(27, 21, 17, 0.16);
+}
+.sheet[open] { animation: up 250ms cubic-bezier(0.2, 0, 0, 1); }
+.sheet::backdrop { background: color-mix(in srgb, var(--overlay-scrim) 50%, transparent); animation: fade 200ms ease-out; }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+.sheetInner { display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(32px + env(safe-area-inset-bottom)); }
+.sheetTop { display: flex; flex-direction: column; gap: 12px; touch-action: none; }
+.handle { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.sheetHead { display: flex; align-items: center; gap: 8px; }
+.sheetTitle { flex: 1; font: 400 24px/28px var(--font-serif); color: var(--text-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .popover { animation: none; }
+  .sheet[open] { animation: fade 200ms ease-out; }
+  .chevron { transition: none; }
+}
+
+/* Calendar content. */
+.calendar { display: flex; flex-direction: column; gap: 12px; --cell: 40px; --gap: 4px; }
+.large { --cell: 48px; --gap: 3px; }
+.monthRow { display: flex; align-items: center; gap: 4px; }
+.month { flex: 1; margin: 0; font: 400 20px/25px var(--font-serif); color: var(--text-ink); }
+.iconButton { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-ink); cursor: pointer; }
+.large .iconButton, .sheetHead .iconButton { width: 44px; height: 44px; }
+.iconButton:hover { background: var(--bg-sunken); }
+.iconButton[aria-disabled='true'] { color: var(--text-disabled); background: transparent; cursor: default; }
+.iconButton:focus-visible { outline: 2px solid var(--accent-crust); outline-offset: -2px; }
+.flipped { transform: rotate(180deg); }
+
+.grid { border-collapse: separate; border-spacing: var(--gap); margin: calc(-1 * var(--gap)); table-layout: fixed; }
+.grid th { width: var(--cell); height: 24px; padding: 0; font: 600 12px/16px var(--font-sans); letter-spacing: 0.08em; color: var(--text-muted); text-align: center; }
+.grid td { width: var(--cell); height: var(--cell); padding: 0; }
+.day {
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font: 400 16px/26px var(--font-sans);
+  color: var(--text-ink);
+  cursor: pointer;
+}
+.free { font-weight: 600; }
+.free:hover { background: var(--bg-sunken); }
+.unavailable { color: var(--text-disabled); cursor: default; }
+.soldOut { text-decoration: line-through; }
+.today { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.today.unavailable { color: var(--text-muted); }
+.selected, .selected:hover { background: var(--text-ink); color: var(--bg-paper); font-weight: 600; box-shadow: none; }
+.day:focus-visible { outline: 2px solid var(--accent-crust); outline-offset: -2px; }
+.selected:focus-visible { outline-offset: 2px; }
+
+.alertText { margin: 0 0 12px; }
+/* «Přejít na úterý 1. 12.»: full width on phones, hugging on desktop. */
+.hug { display: flex; flex-direction: column; }
+@media (min-width: 1024px) { .hug { align-items: flex-start; } }
+
+.footer { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line-default); }
+.status { margin: 0; font: 600 14px/21px var(--font-sans); color: var(--text-ink); }
+.rules { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }

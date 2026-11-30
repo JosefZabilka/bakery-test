@@ -91,6 +91,26 @@ final class DeliveryService
     }
 
     /**
+     * GET /public/delivery-days: every day of the ordering horizon and whether a delivery can be
+     * requested for it (the checkout calendar). Same reasons as delivery-slots; `full` = no free place.
+     *
+     * @return array{days: list<array{date: string, available: bool, reason: string|null}>}
+     */
+    public function days(): array
+    {
+        $out = [];
+        foreach ($this->calendar->horizon() as $date) {
+            $reason = $this->dayUnavailable($date);
+            if ($reason === null && array_sum(array_column($this->repo->slots($date), 'free')) === 0) {
+                $reason = 'full';
+            }
+            $out[] = ['date' => $date->format('Y-m-d'), 'available' => $reason === null, 'reason' => $reason];
+        }
+
+        return ['days' => $out];
+    }
+
+    /**
      * Why a delivery can't be requested for the day right now, or null.
      * disabled | paused | out_of_range | closed | deadline_passed | no_slots (| full from daySlots)
      */

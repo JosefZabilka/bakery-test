@@ -47,6 +47,9 @@ export type DeliverySlot = { id: number; start: string; end: string; capacity: n
 
 export type DeliverySlotsReason = 'disabled' | 'paused' | 'out_of_range' | 'closed' | 'deadline_passed' | 'no_slots' | 'full';
 
+/** GET /public/delivery-days: can a delivery be requested for the day (admin slots, deadline, pause, capacity)? */
+export type DeliveryDay = { date: string; available: boolean; reason: DeliverySlotsReason | null };
+
 export type DeliverySlotsResponse = { date: string; available: boolean; reason: DeliverySlotsReason | null; orderDeadline: string; slots: DeliverySlot[] };
 
 export type DeliveryStage = 'pending' | 'accepted' | 'on_the_way' | 'delivered' | 'declined';
@@ -73,6 +76,8 @@ export type Day = {
   note: string | null;
   bookable: boolean;
   soldOut: boolean;
+  /** Nothing left to sell (pickup windows aside); older API answers have none. */
+  stockOut?: boolean;
   orderDeadline: string;
   cancelUntil: string | null;
 };

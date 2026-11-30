@@ -7,7 +7,7 @@ import { useCartCheck, useDayWindows, useDays, useSettings } from '../api/querie
 import type { Shop } from '../api/types';
 import { cart, cartItems, cartPieces, cartTotal, useCart } from '../cart/cart';
 import { useChangeDay } from '../cart/useChangeDay';
-import { AddressSection, DeliverySlots, DeliveryTotal, FulfilmentChoice, METER_ID, useChosenSlot, useDeliveryForm, useFulfilment, type DeliveryForm } from '../checkout/DeliveryStep';
+import { AddressSection, DeliveryTotal, DeliveryWhen, FulfilmentChoice, METER_ID, useChosenSlot, useDeliveryForm, useFulfilment, type DeliveryForm } from '../checkout/DeliveryStep';
 import { contactDraft, deliveryDraft } from '../checkout/session';
 import { DeliveryMeter } from '../delivery/DeliveryMeter';
 import { useDeliveryAreas } from '../delivery/api';
@@ -16,10 +16,9 @@ import { useSubmitReservation, type SubmitProblem } from '../checkout/useSubmit'
 import { errorSummaryTitle, validateContact, validateField, type Contact, type ContactErrors } from '../checkout/validate';
 import { CancelDeadline } from '../components/CancelDeadline';
 import { CartChanges } from '../components/CartChanges';
-import { DayTabs } from '../components/DayTabs';
 import { EditBanner } from '../components/EditBanner';
 import { StepHeader } from '../components/StepHeader';
-import { dayAcc, dayAdj, onDay } from '../lib/czechDays';
+import { dayAcc, dayAdj, isoWeekday, onDay } from '../lib/czechDays';
 import { formatCzk, formatDay, formatPieces, formatTime, formatWindow } from '../lib/format';
 import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -27,8 +26,12 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Input } from '../ui/Input';
-import { TimeSlot } from '../ui/TimeSlot';
-import { offerDays } from './OfferPage';
+import { DateField } from '../checkout/when/DateField';
+import { pickupCalendar } from '../checkout/when/calendar';
+import { FieldSkeleton, TimeSelect } from '../checkout/when/TimeSelect';
+import { PICKUP_TIME_ID, DELIVERY_TIME_ID, focusField, requirePickupTime, timeProblem, useTimeProblem } from '../checkout/when/timeProblem';
+import { DaysError, NoDayAlert, timeErrorText, useCartDayStaysBookable, useTimeProblemLifecycle, WindowsError } from '../checkout/when/WhenParts';
+import when from '../checkout/when/When.module.css';
 import styles from './CheckoutPage.module.css';
 
 type Step = 'pickup' | 'contact';
@@ -70,105 +73,89 @@ function PickupCard({ shop }: { shop: Shop | null }) {
   );
 }
 
-/** Day tabs; changing the day re-checks the cart on the server (pickup and delivery alike). */
-function DaySection({ desktop, title, label }: { desktop: boolean; title: string; label: string }) {
-  const state = useCart();
-  const days = useDays();
-  const { changeDay, changes, error } = useChangeDay();
-  const tabs = useMemo(() => offerDays(days.data?.days ?? []).filter((d) => d.bookable), [days.data]);
-  const date = state.date;
-
-  // The cart's day may have passed the cutoff meanwhile: move to the first bookable day.
-  useEffect(() => {
-    if (days.data && tabs.length > 0 && !tabs.some((d) => d.date === date)) void changeDay(tabs[0]!.date);
-  }, [days.data, tabs, date, changeDay]);
-
-  const H = desktop ? 'h2' : 'h3';
-  return (
-    <section className={styles.section} aria-labelledby="den-h">
-      <H id="den-h" className={desktop ? styles.h3l : styles.h3}>
-        {title}
-      </H>
-      {tabs.length > 0 ? <DayTabs days={tabs} selected={date} onSelect={(d) => void changeDay(d)} label={label} /> : null}
-      {changes ? <CartChanges date={changes.date} lines={changes.lines} /> : null}
-      {error ? <Alert type="error" title={error} /> : null}
-    </section>
-  );
-}
-
-/** Day tabs + pickup windows. */
+/**
+ * «Kdy» (T-1225 K-M01–10 / K-D01–09): «Den vyzvednutí» (calendar) + «Čas vyzvednutí» (list). Days and
+ * times follow the admin's rules through the API; a day change re-checks the cart on the server.
+ */
 function WhenSection({ desktop }: { desktop: boolean }) {
   const state = useCart();
   const days = useDays();
   const settings = useSettings();
-  const { changeDay } = useChangeDay();
-  const tabs = useMemo(() => offerDays(days.data?.days ?? []).filter((d) => d.bookable), [days.data]);
+  const { changeDay, changes, error } = useChangeDay();
   const date = state.date;
+  const cal = useMemo(() => pickupCalendar(days.data?.days ?? [], settings.data?.now), [days.data, settings.data?.now]);
+  const noDay = useCartDayStaysBookable(days.data?.days, date, changeDay);
   const windows = useDayWindows(date, state.editing?.number ?? null, cartItems(state));
-  const hours = settings.data?.openingHours.find((h) => h.weekday === tabs.find((d) => d.date === date)?.weekday);
+  const problem = useTimeProblem();
+  useTimeProblemLifecycle(date);
+  const hours = date ? settings.data?.openingHours.find((h) => h.weekday === isoWeekday(date)) : undefined;
 
-  // A window that is full now (or gone) can't stay selected.
+  // A window that is full now (or gone) can't stay selected; a full one says so on the field (K-M07).
   useEffect(() => {
     if (!windows.data || state.windowId === null) return;
     const w = windows.data.windows.find((x) => x.id === state.windowId);
-    if (!w || w.state === 'full') cart.setWindow(null);
+    if (!w || w.state === 'full') {
+      cart.setWindow(null);
+      if (w) timeProblem.set({ kind: 'filled', id: w.id, label: formatWindow(w.start, w.end) });
+    }
   }, [windows.data, state.windowId]);
 
+  const options = (windows.data?.windows ?? []).map((w) => ({ id: w.id, start: w.start, label: formatWindow(w.start, w.end), full: w.state === 'full' }));
+  const allFull = Boolean(windows.data?.allFull && date);
+  const H = desktop ? 'h2' : 'h3';
+  const loadingTime = days.isPending || (!windows.data && !windows.isError);
   return (
-    <>
-      <DaySection desktop={desktop} title={desktop ? '2\u00a0\u00a0Kdy' : 'Den'} label="Den vyzvednutí" />
-      <section className={styles.section} aria-labelledby="cas-h">
-        {!desktop ? (
-          <h3 id="cas-h" className={styles.h3}>
-            {windows.data?.allFull && date ? `Čas vyzvednutí – ${formatDay(date)}` : 'Čas vyzvednutí'}
-          </h3>
-        ) : (
-          <h3 id="cas-h" className="visually-hidden">
-            Čas vyzvednutí
-          </h3>
-        )}
-        {date && hours && !windows.data?.allFull ? <p className={styles.small}>{`${capital(onDay(date))} máme otevřeno ${formatTime(hours.open)}–${formatTime(hours.close)}.`}</p> : null}
-        {windows.isError && !windows.data ? (
-          <Alert type="error" title="Časy vyzvednutí se nepodařilo načíst">
-            <button type="button" className={styles.inlineLink} onClick={() => void windows.refetch()}>
-              Zkusit znovu
-            </button>
-          </Alert>
-        ) : null}
-        {windows.data?.allFull && date ? (
-          <Alert type="warning" title={`Na ${dayAcc(date, false)} jsou všechny časy plné`}>
-            {windows.data.nextFreeDay
-              ? `Nejbližší volný čas je ${onDay(windows.data.nextFreeDay, true)}. Košík pak zkontrolujeme podle ${dayAdj(windows.data.nextFreeDay)} nabídky.`
-              : 'Zavolejte nám, domluvíme se.'}
-          </Alert>
-        ) : null}
-        {windows.isPending ? (
-          <div className={styles.slots} aria-busy="true" aria-label="Načítáme časy">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className={styles.slotSkeleton} />
-            ))}
-          </div>
-        ) : windows.data ? (
-          <div className={styles.slots} role="radiogroup" aria-labelledby="cas-h">
-            {windows.data.windows.map((w) => (
-              <TimeSlot
-                key={w.id}
-                name="window"
-                value={String(w.id)}
-                label={formatWindow(w.start, w.end)}
-                state={w.state === 'full' ? 'full' : state.windowId === w.id ? 'selected' : 'free'}
-                onSelect={() => cart.setWindow(w.id)}
-              />
-            ))}
-          </div>
-        ) : null}
-        {windows.data?.allFull && windows.data.nextFreeDay ? (
+    <section className={styles.section} aria-labelledby="kdy-h" aria-busy={days.isPending || windows.isFetching ? true : undefined}>
+      <H id="kdy-h" className={desktop ? styles.h3l : styles.h3}>
+        {desktop ? '2\u00a0\u00a0Kdy' : 'Kdy'}
+      </H>
+      {days.isError && !days.data ? (
+        <DaysError title="Dny vyzvednutí se nepodařilo načíst" loading={days.isFetching} onRetry={() => void days.refetch()} />
+      ) : (
+        <div className={when.row}>
+          {days.isPending ? (
+            <FieldSkeleton label="Den vyzvednutí" />
+          ) : (
+            <DateField id="den-field" label="Den vyzvednutí" cal={cal} value={date} onChange={(d) => void changeDay(d)} settings={settings.data} disabledText={noDay ? 'Teď nejde nic objednat' : undefined} />
+          )}
+          {noDay || (windows.isError && !windows.data) ? null : loadingTime ? (
+            <FieldSkeleton label="Čas vyzvednutí" />
+          ) : (
+            <TimeSelect
+              id={PICKUP_TIME_ID}
+              label="Čas vyzvednutí"
+              options={options}
+              value={state.windowId}
+              onChange={(id) => {
+                cart.setWindow(id);
+                timeProblem.set(null);
+              }}
+              error={timeErrorText(problem, options, 'Vyberte čas vyzvednutí.')}
+              helper={date && hours ? `${capital(onDay(date))} máme otevřeno ${formatTime(hours.open)}–${formatTime(hours.close)}.` : undefined}
+              disabledText={allFull && date ? `Na ${dayAcc(date, false)} už není volný čas` : undefined}
+            />
+          )}
+        </div>
+      )}
+      {noDay ? <NoDayAlert /> : null}
+      {changes ? <CartChanges date={changes.date} lines={changes.lines} /> : null}
+      {error ? <Alert type="error" title={error} /> : null}
+      {windows.isError && !windows.data && !noDay ? <WindowsError title="Časy vyzvednutí se nepodařilo načíst" what="Den vyzvednutí" loading={windows.isFetching} onRetry={() => void windows.refetch()} /> : null}
+      {allFull && date && windows.data ? (
+        <Alert type="warning" title={`Na ${dayAcc(date, false)} jsou všechny časy plné`}>
+          {windows.data.nextFreeDay
+            ? `Nejbližší volný čas je ${onDay(windows.data.nextFreeDay, true)}. Košík pak zkontrolujeme podle ${dayAdj(windows.data.nextFreeDay)} nabídky.`
+            : 'Zavolejte nám, domluvíme se.'}
+        </Alert>
+      ) : null}
+      {allFull && windows.data?.nextFreeDay ? (
+        <div className={when.hug}>
           <Button variant="secondary" fullWidth={!desktop} onClick={() => void changeDay(windows.data!.nextFreeDay!)}>
             {`Přejít na ${dayAcc(windows.data.nextFreeDay)}`}
           </Button>
-        ) : null}
-      </section>
-    </>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -183,8 +170,7 @@ function DeliveryBlocks({ form, desktop }: { form: DeliveryForm; desktop: boolea
   return (
     <>
       <AddressSection form={form} desktop={desktop} />
-      <DaySection desktop={desktop} title={desktop ? '3\u00a0\u00a0Kdy to má být u vás' : 'Den'} label="Den doručení" />
-      <DeliverySlots form={form} desktop={desktop} rules={f.rules} />
+      <DeliveryWhen form={form} desktop={desktop} rules={f.rules} />
       {desktop ? null : <DeliveryTotal rules={f.rules} />}
     </>
   );
@@ -200,7 +186,10 @@ function PickupStep() {
   const message = (useLocation().state as { message?: string } | null)?.message;
   if (state.editing) return <EditPickupStep />;
   const next = async () => {
-    if (!f.delivery) return navigate('/kontakt');
+    if (!f.delivery) {
+      if (requirePickupTime()) void navigate('/kontakt');
+      return;
+    }
     setChecking(true);
     const ok = await form.validate();
     setChecking(false);
@@ -223,7 +212,7 @@ function PickupStep() {
       </section>
       {f.delivery ? <DeliveryBlocks form={form} desktop={false} /> : <WhenSection desktop={false} />}
       <div className={styles.actions}>
-        <Button fullWidth disabled={!f.delivery && state.windowId === null} loading={checking} onClick={() => void next()}>
+        <Button fullWidth loading={checking} onClick={() => void next()}>
           Pokračovat na kontakt
         </Button>
       </div>
@@ -331,8 +320,11 @@ function ErrorSummary({ count, summaryRef }: { count: number; summaryRef: React.
   );
 }
 
-/** `asDelivery` + `validateDelivery`: the desktop page checks «Kam vezeme» and the slot on submit too. */
-function useSubmitFlow(opts: { asDelivery?: boolean; validateDelivery?: () => Promise<boolean> } = {}) {
+/**
+ * `asDelivery` + `validateDelivery`: the desktop page checks «Kam vezeme» and the slot on submit too;
+ * `requireTime`: a pickup time must be picked (desktop page, mobile edit step; K-M06).
+ */
+function useSubmitFlow(opts: { asDelivery?: boolean; validateDelivery?: () => Promise<boolean>; requireTime?: boolean } = {}) {
   const sub = useSubmitReservation();
   const form = useContactForm(sub.serverErrors);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -340,11 +332,13 @@ function useSubmitFlow(opts: { asDelivery?: boolean; validateDelivery?: () => Pr
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (sub.sending) return;
+    // The time sits above the contact fields: its error takes the focus first.
+    const timeOk = !opts.requireTime || opts.asDelivery || requirePickupTime();
     const contactOk = Boolean(cart.get().editing) || form.check();
     void (async () => {
       const deliveryOk = opts.asDelivery && opts.validateDelivery ? await opts.validateDelivery() : true;
       // «Kam vezeme» and the slot sit above the contact fields: their check already focused the first problem.
-      if (!deliveryOk) return;
+      if (!deliveryOk || !timeOk) return;
       if (!contactOk) {
         requestAnimationFrame(() => summaryRef.current?.focus());
         return;
@@ -353,8 +347,10 @@ function useSubmitFlow(opts: { asDelivery?: boolean; validateDelivery?: () => Pr
     })();
   };
   useEffect(() => {
-    if (sub.problem) problemRef.current?.focus();
-  }, [sub.problem]);
+    // A time that filled up is shown on the time field (K-M07), the rest above the form.
+    if (sub.problem?.kind === 'window_full') focusField(opts.asDelivery ? DELIVERY_TIME_ID : PICKUP_TIME_ID);
+    else if (sub.problem) problemRef.current?.focus();
+  }, [sub.problem, opts.asDelivery]);
   return { sub, form, summaryRef, problemRef, onSubmit };
 }
 
@@ -396,7 +392,8 @@ function ContactStep() {
 
   // Window / slot filled up meanwhile, or delivery not possible any more → back to step 2 with the message there.
   useEffect(() => {
-    if (sub.problem?.kind === 'window_full' || sub.problem?.kind === 'delivery') navigate('/vyzvednuti', { state: { message: sub.problem.message } });
+    if (sub.problem?.kind === 'window_full') navigate('/vyzvednuti');
+    else if (sub.problem?.kind === 'delivery') navigate('/vyzvednuti', { state: { message: sub.problem.message } });
   }, [sub.problem, navigate]);
 
   const label = submitLabel(sub.problem, false, f.delivery);
@@ -470,7 +467,7 @@ function DesktopCheckout() {
   const dform = useDeliveryForm();
   const windows = useDayWindows(f.delivery ? null : state.date, state.editing?.number ?? null, cartItems(state));
   const check = useCartCheck(state.date, cartItems(state), null, state.editing?.number ?? null);
-  const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow({ asDelivery: f.delivery, validateDelivery: dform.validate });
+  const { sub, form, summaryRef, problemRef, onSubmit } = useSubmitFlow({ asDelivery: f.delivery, validateDelivery: dform.validate, requireTime: true });
   const w = windows.data?.windows.find((x) => x.id === state.windowId);
   const pickupUntil = check.data ? (check.data.selfCancelEnabled ? check.data.cancelUntil : null) : null;
   const cancelUntil = f.delivery && f.rules && state.date && pickupUntil !== null ? deliveryCancelUntil(f.rules, state.date, pickupUntil) : pickupUntil;
@@ -486,7 +483,7 @@ function DesktopCheckout() {
         <h1 className={styles.h1}>{state.editing ? `Úprava objednávky č. ${state.editing.number}` : 'Dokončení rezervace'}</h1>
         <EditBanner />
         {form.errorCount > 0 ? <ErrorSummary count={form.errorCount} summaryRef={summaryRef} /> : null}
-        {sub.problem ? (
+        {sub.problem && sub.problem.kind !== 'window_full' ? (
           <div ref={problemRef} tabIndex={-1} className={styles.focusTarget}>
             <ProblemAlert problem={sub.problem} shop={shop} />
           </div>
@@ -566,10 +563,9 @@ function DesktopCheckout() {
             <span className={styles.strong}>Celkem · {formatPieces(cartPieces(state))}</span>
             <span className={styles.price}>{formatCzk(f.delivery ? ds.total : cartTotal(state))}</span>
           </div>
-          <Button type="submit" fullWidth loading={sub.sending} disabled={!f.delivery && state.windowId === null} icon={label.icon}>
+          <Button type="submit" fullWidth loading={sub.sending} icon={label.icon}>
             {sub.sending ? (state.editing ? 'Ukládáme…' : 'Odesíláme…') : label.label}
           </Button>
-          {!f.delivery && state.windowId === null ? <p className={styles.small}>Vyberte čas vyzvednutí.</p> : null}
           <p className={styles.small}>
             Odesláním souhlasíte s <Link to="/obchodni-podminky">obchodními podmínkami</Link>. {pay}
           </p>
@@ -624,9 +620,8 @@ function EditNote({ disabled }: { disabled: boolean }) {
 
 /** Mobile step 2 while editing an order: the day, window and note, then «Uložit změny» (contact stays as ordered). */
 function EditPickupStep() {
-  const state = useCart();
   const shop = useShop();
-  const { sub, problemRef, onSubmit } = useSubmitFlow();
+  const { sub, problemRef, onSubmit } = useSubmitFlow({ requireTime: true });
   const label = submitLabel(sub.problem, true);
   return (
     <form className={styles.narrow} onSubmit={onSubmit} noValidate aria-busy={sub.sending || undefined}>
@@ -634,7 +629,7 @@ function EditPickupStep() {
       <div className={styles.block}>
         <EditBanner />
       </div>
-      {sub.problem ? (
+      {sub.problem && sub.problem.kind !== 'window_full' ? (
         <div ref={problemRef} tabIndex={-1} className={`${styles.block} ${styles.focusTarget}`}>
           <ProblemAlert problem={sub.problem} shop={shop} />
         </div>
@@ -653,7 +648,7 @@ function EditPickupStep() {
         <EditNote disabled={sub.sending} />
       </section>
       <div className={styles.actions}>
-        <Button type="submit" fullWidth loading={sub.sending} disabled={state.windowId === null} icon={label.icon}>
+        <Button type="submit" fullWidth loading={sub.sending} icon={label.icon}>
           {sub.sending ? 'Ukládáme…' : label.label}
         </Button>
       </div>

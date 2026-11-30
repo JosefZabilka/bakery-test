@@ -264,16 +264,21 @@ describe('offer states', () => {
 describe('pickup step', () => {
   beforeEach(() => fillCart());
 
-  it('W-M11: all windows full points to the next free day and blocks «Pokračovat»', async () => {
+  it('W-M11 / K-M09: all windows full points to the next free day; «Pokračovat» stays on step 2', async () => {
     fakeApi({
       ...base,
       'GET /public/pickup-windows': () => ({ status: 200, body: { ...WINDOWS, allFull: true, nextFreeDay: '2026-12-01', windows: [{ ...WINDOWS.windows[0], used: 5, free: 0, state: 'full' }] } }),
     });
     cart.setWindow(null);
-    renderAt('/vyzvednuti');
+    const { router } = renderAt('/vyzvednuti');
     expect(await screen.findByText(/Na sobotu jsou všechny časy plné/)).toBeInTheDocument();
     expect(screen.getByText(/Nejbližší volný čas je v\súterý 1\.\s12\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Přejít na úterý 1\.\s12\./ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pokračovat na kontakt' })).toBeDisabled();
+    const time = screen.getByRole('combobox', { name: 'Čas vyzvednutí' });
+    expect(time).toBeDisabled();
+    expect(time).toHaveTextContent('Na sobotu už není volný čas');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Pokračovat na kontakt' }));
+    expect(router.state.location.pathname).toBe('/vyzvednuti');
   });
 });

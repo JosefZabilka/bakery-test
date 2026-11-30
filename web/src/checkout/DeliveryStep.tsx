@@ -1,21 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMe } from '../account/api';
-import { useSettings } from '../api/queries';
+import { useDays, useSettings } from '../api/queries';
 import type { DeliveryRules, Shop } from '../api/types';
 import { cart, cartPieces, cartTotal, useCart } from '../cart/cart';
-import { useDeliveryAreas, useDeliverySlots } from '../delivery/api';
+import { useChangeDay } from '../cart/useChangeDay';
+import { CartChanges } from '../components/CartChanges';
+import { useDeliveryAreas, useDeliveryDays, useDeliverySlots } from '../delivery/api';
 import { useDelivery } from '../delivery/DeliveryMeter';
 import { draftFromAddress, feeFor, optionSubtitle, validateDelivery, type AreaErrors, type DeliveryState } from '../delivery/model';
 import { dayAcc } from '../lib/czechDays';
-import { formatCzk, formatDay, formatMoment, formatPieces, formatWindow } from '../lib/format';
+import { formatCzk, formatMoment, formatPieces, formatWindow } from '../lib/format';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
-import { TimeSlot } from '../ui/TimeSlot';
 import { deliveryDraft, EMPTY_DELIVERY, type DeliveryDraft } from './session';
 import styles from '../pages/CheckoutPage.module.css';
 import { AreaSelect } from './AreaSelect';
 import areaStyles from './AreaSelect.module.css';
+import { deliveryCalendar } from './when/calendar';
+import { DateField } from './when/DateField';
+import { FieldSkeleton, TimeSelect } from './when/TimeSelect';
+import { DELIVERY_TIME_ID, timeProblem, useTimeProblem } from './when/timeProblem';
+import { DaysError, NoDayAlert, timeErrorText, useCartDayStaysBookable, useTimeProblemLifecycle, WindowsError } from './when/WhenParts';
+import when from './when/When.module.css';
 
 // Phase 6 step 2 «Doručit na adresu» (t1069 04): the choice cards, «Kam vezeme» with the area list (T-1176),
 // the 1-hour slots (Volno / Plno from the capacities set in the admin) and the total with the fee.
@@ -31,8 +38,6 @@ export function useFulfilment() {
   const canDeliver = d.state === 'reached' && !state.editing;
   return { ...d, subtotal, canDeliver, delivery: canDeliver && state.fulfilment === 'delivery', loading: settings.isPending };
 }
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type ChoiceProps = { value: 'pickup' | 'delivery'; title: string; subtitle: string; checked: boolean; disabled?: boolean; meter?: boolean; onSelect: () => void };
 
@@ -218,62 +223,84 @@ function slotsProblem(reason: string | null, date: string, orderDeadline: string
   }
 }
 
-/** 1-hour slots of the cart's day (Time slot Free / Selected / Full), with loading, error and full states. */
-export function DeliverySlots({ form, desktop, rules }: { form: DeliveryForm; desktop: boolean; rules: DeliveryRules }) {
+/**
+ * «Kdy to má být u vás» (T-1225 for delivery): «Den doručení» calendar from the admin's delivery days
+ * (/public/delivery-days) + «Čas doručení» list of the day's slots (Volno / Plno from the capacities).
+ */
+export function DeliveryWhen({ form, desktop, rules }: { form: DeliveryForm; desktop: boolean; rules: DeliveryRules }) {
   const state = useCart();
   const date = state.date;
+  const days = useDays();
+  const settings = useSettings();
+  const deliveryDays = useDeliveryDays();
+  const { changeDay, changes, error } = useChangeDay();
+  const cal = useMemo(() => deliveryCalendar(days.data?.days ?? [], deliveryDays.data ?? [], settings.data?.now), [days.data, deliveryDays.data, settings.data?.now]);
+  const noDay = useCartDayStaysBookable(days.data?.days, date, changeDay);
   const slots = useDeliverySlots(date);
-  // A slot that is full now (or gone) can't stay selected.
+  const problem = useTimeProblem();
+  useTimeProblemLifecycle(date);
+  // A slot that is full now (or gone) can't stay selected; a full one says so on the field (K-M07).
   useEffect(() => {
     if (!slots.data || !state.slotId) return;
     const s = slots.data.slots.find((x) => x.id === state.slotId);
-    if (!s || s.state === 'full' || !slots.data.available) cart.setSlot(null);
+    if (!s || s.state === 'full' || !slots.data.available) {
+      cart.setSlot(null);
+      if (s && s.state === 'full') timeProblem.set({ kind: 'filled', id: s.id, label: formatWindow(s.start, s.end) });
+    }
   }, [slots.data, state.slotId]);
   const data = slots.data;
   const unavailable = data && !data.available && data.reason !== 'full';
+  const options = (data?.slots ?? []).map((s) => ({ id: s.id, start: s.start, label: formatWindow(s.start, s.end), full: s.state === 'full' }));
+  const H = desktop ? 'h2' : 'h3';
+  const daysPending = days.isPending || deliveryDays.isPending;
+  const daysFailed = (days.isError && !days.data) || (deliveryDays.isError && !deliveryDays.data);
   return (
-    <section className={styles.section} aria-labelledby="slot-h">
-      <h3 id="slot-h" className={desktop ? 'visually-hidden' : styles.h3}>
-        {date ? `${capital(formatDay(date))}, kdy to má být u vás` : 'Kdy to má být u vás'}
-      </h3>
-      {slots.isError && !data ? (
-        <Alert type="error" title="Časy doručení se nepodařilo načíst.">
-          <button type="button" className={styles.inlineLink} onClick={() => void slots.refetch()}>
-            Zkusit znovu
-          </button>
-        </Alert>
-      ) : null}
+    <section className={styles.section} aria-labelledby="slot-h" aria-busy={daysPending || slots.isFetching ? true : undefined}>
+      <H id="slot-h" className={desktop ? styles.h3l : styles.h3}>
+        {desktop ? '3\u00a0\u00a0Kdy to má být u vás' : 'Kdy'}
+      </H>
+      {daysFailed ? (
+        <DaysError
+          title="Dny doručení se nepodařilo načíst"
+          loading={days.isFetching || deliveryDays.isFetching}
+          onRetry={() => {
+            void days.refetch();
+            void deliveryDays.refetch();
+          }}
+        />
+      ) : (
+        <div className={when.row}>
+          {daysPending ? (
+            <FieldSkeleton label="Den doručení" />
+          ) : (
+            <DateField id="d-day" label="Den doručení" cal={cal} value={date} onChange={(d) => void changeDay(d)} settings={settings.data} disabledText={noDay ? 'Teď nejde nic objednat' : undefined} />
+          )}
+          {noDay || unavailable || (slots.isError && !data) ? null : daysPending || !data ? (
+            <FieldSkeleton label="Čas doručení" />
+          ) : (
+            <TimeSelect
+              id={DELIVERY_TIME_ID}
+              label="Čas doručení"
+              options={options}
+              value={state.slotId ?? null}
+              onChange={(id) => {
+                cart.setSlot(id);
+                form.clearSlotError();
+                timeProblem.set(null);
+              }}
+              error={form.slotError ?? timeErrorText(problem, options, 'Vyberte čas doručení.')}
+              helper={`Přivezeme nejpozději do ${rules.windowMinutes}\u00a0minut od začátku zvoleného času.`}
+              disabledText={data.reason === 'full' && date ? `Na ${dayAcc(date, false)} už není volný čas` : undefined}
+            />
+          )}
+        </div>
+      )}
+      {noDay ? <NoDayAlert /> : null}
+      {changes ? <CartChanges date={changes.date} lines={changes.lines} /> : null}
+      {error ? <Alert type="error" title={error} /> : null}
+      {slots.isError && !data ? <WindowsError title="Časy doručení se nepodařilo načíst" what="Den doručení" loading={slots.isFetching} onRetry={() => void slots.refetch()} /> : null}
       {unavailable && date ? <Alert type="warning" title={slotsProblem(data.reason, date, data.orderDeadline)} /> : null}
       {data?.reason === 'full' && date ? <Alert type="warning" title={`Na ${dayAcc(date, false)} už máme rozvoz plný. Vyberte jiný den.`} /> : null}
-      {slots.isPending && date ? (
-        <div className={`${styles.slots} ${styles.slots4}`} aria-busy="true" aria-label="Načítáme časy doručení">
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} className={styles.slotSkeleton} />
-          ))}
-        </div>
-      ) : data && !unavailable ? (
-        <div id="d-slots" tabIndex={-1} className={`${styles.slots} ${styles.slots4} ${styles.focusTarget}`} role="radiogroup" aria-labelledby="slot-h" aria-describedby={form.slotError ? 'd-slots-error' : undefined}>
-          {data.slots.map((s) => (
-            <TimeSlot
-              key={s.id}
-              name="slot"
-              value={String(s.id)}
-              label={formatWindow(s.start, s.end)}
-              state={s.state === 'full' ? 'full' : state.slotId === s.id ? 'selected' : 'free'}
-              onSelect={() => {
-                cart.setSlot(s.id);
-                form.clearSlotError();
-              }}
-            />
-          ))}
-        </div>
-      ) : null}
-      {form.slotError ? (
-        <p id="d-slots-error" className={styles.fieldError} role="alert">
-          {form.slotError}
-        </p>
-      ) : null}
-      {data && !unavailable ? <p className={styles.small}>{`Přivezeme nejpozději do ${rules.windowMinutes}\u00a0minut od začátku zvoleného času.`}</p> : null}
     </section>
   );
 }

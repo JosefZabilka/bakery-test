@@ -74,9 +74,11 @@ final class ShopService
             $windows = $state['open'] ? $this->calendar->windows($date) : [];
             $free = array_sum(array_column($windows, 'free'));
             $soldOut = false;
+            $stockOut = false;
             if ($state['open']) {
                 $stock = array_filter($this->stock->forDay($date), static fn(array $p): bool => $p['visibleOnWeb'] && $p['baked']);
-                $soldOut = $free === 0 || array_filter($stock, static fn(array $p): bool => $p['remaining'] === null || $p['remaining'] > 0) === [];
+                $stockOut = array_filter($stock, static fn(array $p): bool => $p['remaining'] === null || $p['remaining'] > 0) === [];
+                $soldOut = $free === 0 || $stockOut;
             }
             if ($bookable && !$soldOut && $first === null) {
                 $first = $date->format('Y-m-d');
@@ -89,6 +91,8 @@ final class ShopService
                 'note' => $state['note'],
                 'bookable' => $bookable,
                 'soldOut' => $soldOut,
+                // Nothing left to sell (pickup windows aside): the delivery calendar's «vyprodáno».
+                'stockOut' => $stockOut,
                 'orderDeadline' => $this->calendar->orderDeadline($date)->format(DATE_ATOM),
                 'cancelUntil' => $state['open'] && $windows !== []
                     ? $this->calendar->cancelUntil($date, $windows[0]['start'], 0, 0)?->setTimezone(PickupCalendar::tz())->format(DATE_ATOM)

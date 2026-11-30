@@ -29,6 +29,11 @@ final class DeliveryActions
         return Json::respond($response, $this->services->delivery()->daySlots($date));
     }
 
+    public function days(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, $this->services->delivery()->days());
+    }
+
     public function settings(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         return Json::respond($response, $this->services->deliverySettings()->get());

@@ -8,6 +8,7 @@ import type { CartCheck, CartLineCheck } from '../api/types';
 import { cart, cartItems } from '../cart/cart';
 import { AREAS_KEY } from '../delivery/api';
 import { contactDraft, deliveryDraft, forgetIdempotencyKey, idempotencyKeyFor, lastOrder } from './session';
+import { timeProblem } from './when/timeProblem';
 import { fromApiFields, type Contact, type ContactErrors } from './validate';
 
 export type SubmitProblem =
@@ -50,10 +51,14 @@ export function useSubmitReservation() {
     } else if (DELIVERY_DAY_CODES.includes(e.code)) {
       void queryClient.invalidateQueries({ queryKey: ['settings'] });
       void queryClient.invalidateQueries({ queryKey: ['delivery-slots'] });
+      void queryClient.invalidateQueries({ queryKey: ['delivery-days'] });
       setProblem({ kind: 'delivery', message: e.message });
     } else if (e.code === 'slot_full') {
+      const slotId = cart.get().slotId;
+      if (slotId) timeProblem.set({ kind: 'filled', id: slotId });
       cart.setSlot(null);
       void queryClient.invalidateQueries({ queryKey: ['delivery-slots'] });
+      void queryClient.invalidateQueries({ queryKey: ['delivery-days'] });
       setProblem({ kind: 'window_full', message: e.message });
     } else if (e.code === 'out_of_area') {
       // The picked area left «Kam vozíme» meanwhile: reload the list, step 2 asks to pick again.
@@ -67,8 +72,11 @@ export function useSubmitReservation() {
     } else if (e.code === 'window_full') {
       const check = e.extra.cart as CartCheck | undefined;
       if (check?.changed) cart.applyCheck(check.lines);
+      const windowId = cart.get().windowId;
+      if (windowId !== null) timeProblem.set({ kind: 'filled', id: windowId });
       cart.setWindow(null);
       void queryClient.invalidateQueries({ queryKey: ['windows'] });
+      void queryClient.invalidateQueries({ queryKey: ['days'] });
       setProblem({ kind: 'window_full', message: e.message });
     } else if (e.code === 'day_unavailable') {
       void queryClient.invalidateQueries({ queryKey: ['days'] });
@@ -132,6 +140,7 @@ export function useSubmitReservation() {
       void queryClient.invalidateQueries({ queryKey: ['days'] });
       void queryClient.invalidateQueries({ queryKey: ['my'] });
       void queryClient.invalidateQueries({ queryKey: ['delivery-slots'] });
+      void queryClient.invalidateQueries({ queryKey: ['delivery-days'] });
       if (asDelivery) void queryClient.invalidateQueries({ queryKey: ME_KEY });
     } catch (e) {
       handleError(e);
