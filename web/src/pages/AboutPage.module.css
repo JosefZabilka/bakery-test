@@ -37,7 +37,7 @@
 .ctaButtons { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
 
 @media (min-width: 1024px) {
-  .page { --side: max(40px, min(80px, calc((100vw - 1280px) / 2))); }
+  .page { --side: var(--gutter); }
   .hero { gap: 20px; padding: 96px var(--side) 16px; }
   .title { max-width: 880px; font: 600 56px/59px var(--font-serif); }
   .desktopBreak { display: inline; }

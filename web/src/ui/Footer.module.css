@@ -16,7 +16,11 @@
 .bottom p { margin: 0; }
 @media (min-width: 1024px) {
   .inner { gap: 48px; padding: 64px var(--page-margin) 32px; }
-  .columns { display: grid; grid-template-columns: 360px repeat(3, 240px); gap: 64px; }
+  /* Figma 1440: 360 + 3 × 240 with 64 gaps; narrower desktops shrink the columns instead of scrolling sideways. */
+  .columns { display: grid; grid-template-columns: minmax(0, 360px) repeat(3, minmax(0, 240px)); gap: 64px; }
   .about { display: block; }
-  .bottom { flex-direction: row; justify-content: space-between; padding-top: 24px; border-top: 1px solid var(--text-on-dark); }
+  .bottom { flex-direction: row; gap: 24px; justify-content: space-between; padding-top: 24px; border-top: 1px solid var(--text-on-dark); }
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .columns { gap: 32px; }
 }

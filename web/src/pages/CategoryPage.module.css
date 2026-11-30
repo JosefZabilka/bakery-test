@@ -47,7 +47,7 @@
 .more { display: flex; flex-direction: column; gap: 20px; padding: 40px var(--side) 48px; }
 
 @media (min-width: 1024px) {
-  .page { --side: max(40px, min(80px, calc((100vw - 1280px) / 2))); }
+  .page { --side: var(--gutter); }
   .hero { flex-direction: row; align-items: center; gap: 80px; padding: 32px var(--side) 80px; }
   .heroText { flex: 0 1 560px; gap: 20px; }
   .heroPhoto { flex: 1 1 640px; max-width: 640px; }

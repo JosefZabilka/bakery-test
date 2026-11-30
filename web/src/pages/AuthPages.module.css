@@ -30,7 +30,8 @@
 .spinner { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font: 400 16px/26px var(--font-sans); }
 @media (min-width: 1024px) {
   .layout { display: grid; grid-template-columns: 1fr 1fr; min-height: 784px; }
-  .col { padding: 72px 0 72px 160px; }
+  /* Figma 1440: form 80 px inside the page container (x160). The column is the left half, so 100 % − 640 px = (viewport − 1280) / 2. */
+  .col { padding: 72px 0 72px calc(max(var(--page-margin), 100% - var(--content-max) / 2) + 80px); }
   .message .col { padding-top: 120px; }
   .form { margin: 0; }
   .h1 { font: 600 40px/44px var(--font-serif); }

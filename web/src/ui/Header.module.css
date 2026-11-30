@@ -33,3 +33,8 @@
   .cta:hover { background: var(--accent-crust-dark); }
   .menuOpen .menu { display: none; }
 }
+/* 1024–1279: the 1440 header row (logo, 4 links, search, icons, CTA) is ~1075 px; tighten it to fit the container. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .bar { gap: 24px; }
+  .links { gap: 16px; }
+}
