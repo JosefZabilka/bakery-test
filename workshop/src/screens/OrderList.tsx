@@ -1,12 +1,11 @@
-import { Badge } from '@admin/ui/Badge';
-import { Button } from '@admin/ui/Button';
 import { Icon } from '@admin/ui/Icon';
-import { Skeleton } from '@admin/ui/Skeleton';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { OrderGroup, OrderRow } from '../api/types';
 import { useInstallHint } from '../hooks';
-import { shortTime, STATUS_BADGE } from '../model';
+import { groupOfStage, ofTotal, ORDER_BADGE, orderStage, shortTime } from '../model';
+import { Button } from '../ui/Button';
+import { ProgressBar, Skel, StatusBadge } from '../ui/kit';
 import styles from './OrderList.module.css';
 
 export type Filter = 'all' | OrderGroup;
@@ -14,13 +13,13 @@ export type ListRow = OrderRow & { queuedCount: number; problemCount: number };
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'Vše' },
+  { key: 'waiting', label: 'Čeká' },
   { key: 'in_production', label: 'Ve výrobě' },
-  { key: 'waiting', label: 'Čekají' },
   { key: 'done', label: 'Hotové' },
 ];
 const EMPTY_FILTER: Record<Filter, string> = { all: 'Žádné objednávky', in_production: 'Nic není ve výrobě', waiting: 'Žádná objednávka nečeká', done: 'Zatím nic hotového' };
 
-/** T04 left column / T12 / TM05: filter (tablet), rows by time, footer. */
+/** DL01 left column / DP01 / DM01: segmented filter (tablet), rows by time, footer. */
 export function OrderList({
   rows,
   filter,
@@ -36,7 +35,7 @@ export function OrderList({
   rows: ListRow[];
   filter: Filter;
   onFilter: (f: Filter) => void;
-  /** Landscape hides «Čekají» (doesn't fit 400 px), the phone has no filter. */
+  /** Landscape hides «Čeká» (doesn't fit 380 px), the phone has no filter. */
   filters: Filter[] | null;
   selectedId: number | null;
   linkSearch: string;
@@ -46,21 +45,24 @@ export function OrderList({
   phone: boolean;
 }) {
   const counts: Record<Filter, number> = { all: rows.length, in_production: 0, waiting: 0, done: 0 };
-  for (const r of rows) counts[r.group]++;
-  const shown = filter === 'all' ? rows : rows.filter((r) => r.group === filter);
+  const groupOf = (r: ListRow) => groupOfStage(orderStage(r.status, r.progress));
+  for (const r of rows) counts[groupOf(r)]++;
+  const shown = filter === 'all' ? rows : rows.filter((r) => groupOf(r) === filter);
 
   return (
     <div className={styles.list}>
       {header}
       {filters ? (
-        <div className={styles.filters} role="group" aria-label="Filtr objednávek">
-          {loading
-            ? [88, 140, 116].map((w) => <Skeleton key={w} width={w} height={48} />)
-            : FILTERS.filter((f) => filters.includes(f.key)).map((f) => (
-                <Button key={f.key} size="lg" variant={filter === f.key ? 'primary' : 'secondary'} aria-pressed={filter === f.key} onClick={() => onFilter(f.key)}>
-                  {`${f.label} ${counts[f.key]}`}
-                </Button>
-              ))}
+        <div className={styles.filterBox}>
+          <div className={styles.filters} role="group" aria-label="Filtr objednávek">
+            {loading
+              ? filters.map((f) => <Skel key={f} height={48} />)
+              : FILTERS.filter((f) => filters.includes(f.key)).map((f) => (
+                  <button key={f.key} type="button" className={[styles.segment, filter === f.key ? styles.segmentOn : ''].join(' ')} aria-pressed={filter === f.key} onClick={() => onFilter(f.key)}>
+                    {`${f.label} ${counts[f.key]}`}
+                  </button>
+                ))}
+          </div>
         </div>
       ) : null}
       <InstallHint />
@@ -70,19 +72,19 @@ export function OrderList({
           {Array.from({ length: phone ? 5 : 6 }, (_, i) => (
             <div key={i} className={styles.skeletonRow} aria-hidden="true">
               <div className={styles.skeletonTime}>
-                <Skeleton width={56} height={phone ? 46 : 24} />
-                {phone ? null : <Skeleton width={44} height={12} />}
+                <Skel width={56} height={28} />
+                <Skel width={48} height={12} />
               </div>
               <div className={styles.skeletonBody}>
-                <Skeleton width={220} height={20} />
-                <Skeleton width={120} height={16} />
-                <Skeleton width={243} height={6} />
+                <Skel width="80%" height={20} />
+                <Skel width={140} height={20} />
+                <Skel height={4} shape="bar" />
               </div>
             </div>
           ))}
         </div>
       ) : shown.length === 0 ? (
-        <p className={['t-tablet-body t-muted', styles.none].join(' ')}>{EMPTY_FILTER[filter]}</p>
+        <p className={['t-body-l t-muted', styles.none].join(' ')}>{EMPTY_FILTER[filter]}</p>
       ) : (
         <ul className={styles.rows}>
           {shown.map((r) => (
@@ -98,26 +100,22 @@ export function OrderList({
 }
 
 function OrderRowLink({ row, selected, search }: { row: ListRow; selected: boolean; search: string }) {
-  const badge = STATUS_BADGE[row.status];
+  const stage = orderStage(row.status, row.progress);
+  const badge = ORDER_BADGE[stage];
   const p = row.progress;
   return (
     <Link to={{ pathname: `/objednavka/${row.id}`, search }} className={[styles.row, selected ? styles.selected : ''].join(' ')} aria-current={selected ? 'true' : undefined}>
       <span className={styles.time}>
-        <span className="t-tablet-title">{shortTime(row.window.start)}</span>
-        <span className={['t-small', 't-muted', styles.way].join(' ')}>
-          <Icon name={row.fulfilment === 'delivery' ? 'local_shipping' : 'storefront'} size={16} />
-          {row.fulfilment === 'delivery' ? (row.delivery?.stage === 'pending' ? 'Žádost o doručení' : 'Doručení') : 'Vyzvednutí'}
-        </span>
+        <span className="t-h3">{shortTime(row.window.start)}</span>
+        <span className="t-caption t-muted">{row.fulfilment === 'delivery' ? (row.delivery?.stage === 'pending' ? 'Žádost o doručení' : 'Doručení') : 'Vyzvednutí'}</span>
       </span>
       <span className={styles.content}>
-        <span className={['t-tablet-body', styles.name].join(' ')}>
+        <span className={['t-body-l-strong', styles.name].join(' ')}>
           {row.number} · {row.customerName}
         </span>
         <span className={styles.meta}>
-          <Badge tone={badge.tone}>{badge.label}</Badge>
-          <span className="t-body t-secondary">
-            {p.items.done} z {p.items.total} hotovo
-          </span>
+          <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+          <span className="t-small-l t-secondary">{ofTotal(p.items.done, p.items.total)} zabaleno</span>
           {row.queuedCount > 0 ? (
             <span className={styles.queued} title="Čeká na odeslání">
               <Icon name="cloud_off" size={16} />
@@ -131,9 +129,7 @@ function OrderRowLink({ row, selected, search }: { row: ListRow; selected: boole
             </span>
           ) : null}
         </span>
-        <span className={styles.track} aria-hidden="true">
-          <span className={[styles.bar, p.done ? styles.barDone : ''].join(' ')} style={{ width: `${p.percent}%` }} />
-        </span>
+        <ProgressBar done={p.items.done} total={p.items.total} />
       </span>
       <Icon name="chevron_right" className={styles.chevron} />
     </Link>
@@ -154,7 +150,6 @@ function InstallHint() {
         <div>
           <Button
             variant="text"
-            size="lg"
             onClick={() => {
               void hint.prompt().then((done) => {
                 if (!done) setHow(true);

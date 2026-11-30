@@ -1,4 +1,7 @@
 import '@admin/styles/fonts';
+// Preloaf headings (Fraunces SemiBold, T-1133 §7), only the weight used.
+import '@fontsource/fraunces/latin-ext-600.css';
+import '@fontsource/fraunces/latin-600.css';
 import '@admin/styles/base.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

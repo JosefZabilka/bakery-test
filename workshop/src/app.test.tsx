@@ -103,7 +103,7 @@ describe('PIN sign-in (T01–T03, T16)', () => {
     expect(tries).toBe(1);
     // hardware keyboard works too
     for (const d of '2580') await user.keyboard(d);
-    expect(await screen.findByText('Objednávky na dnes')).toBeInTheDocument();
+    expect(await screen.findByText('Objednávky dnes')).toBeInTheDocument();
     expect(tries).toBe(2);
   });
 
@@ -146,10 +146,11 @@ describe('PIN sign-in (T01–T03, T16)', () => {
 describe('orders and ticks (T04–T07)', () => {
   it('landscape: list with filters and the first open order selected', async () => {
     renderApp();
-    expect(await screen.findByRole('heading', { name: 'Objednávka 2474 · Ateliér Brno s.r.o.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '2474 · Ateliér Brno s.r.o.' })).toBeInTheDocument();
     const filters = screen.getByRole('group', { name: 'Filtr objednávek' });
-    expect(within(filters).getAllByRole('button').map((b) => b.textContent)).toEqual(['Vše 2', 'Ve výrobě 0', 'Hotové 0']);
-    expect(screen.getByText('pátek 27. 11. · tablet v dílně')).toBeInTheDocument();
+    // both orders have a baked item, so they count as «Ve výrobě» whatever the server status says
+    expect(within(filters).getAllByRole('button').map((b) => b.textContent)).toEqual(['Vše 2', 'Ve výrobě 2', 'Hotové 0']);
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'pátek 27. 11. · tablet v dílně')).toBeInTheDocument();
     expect(screen.getAllByText('Uloženo 9:00').length).toBeGreaterThan(0);
   });
 
@@ -169,18 +170,18 @@ describe('orders and ticks (T04–T07)', () => {
 
   it('first tick asks who bakes, then sends the tick with baker and event id, toast with «Vrátit»', async () => {
     const { user } = renderApp('/objednavka/7');
-    await screen.findByRole('heading', { name: /Objednávka 2474/ });
-    await user.click(screen.getByLabelText('Zabaleno: Croissant máslový'));
+    await screen.findByRole('heading', { name: /2474 · Ateliér/ });
+    await user.click(screen.getByRole('button', { name: 'Upečeno: Croissant máslový' }));
     const dialog = await screen.findByRole('dialog', { name: 'Kdo teď peče?' });
     await user.click(within(dialog).getByLabelText(/Jakub Mareš/));
-    expect(await screen.findByText('Croissant máslový: zabaleno (Jakub)')).toBeInTheDocument();
+    expect(await screen.findByText('Croissant máslový: upečeno (Jakub)')).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path === '/workshop/ticks')).toBe(true));
     const sent = calls.find((c) => c.path === '/workshop/ticks')?.body as { events: TickEvent[] };
-    expect(sent.events[0]).toMatchObject({ itemId: 11, action: 'packed', expectedVersion: 1, bakerId: 2 });
+    expect(sent.events[0]).toMatchObject({ itemId: 11, action: 'baked', expectedVersion: 1, bakerId: 2 });
     expect(sent.events[0]?.clientEventId).toMatch(/^[a-f0-9]{32}$/);
     expect(screen.getByRole('button', { name: /Peče: Jakub Mareš/ })).toBeInTheDocument();
     // «Vrátit» in the toast sends an undo of the same item
-    const toast = screen.getByText('Croissant máslový: zabaleno (Jakub)').closest('[role=status]') as HTMLElement;
+    const toast = screen.getByText('Croissant máslový: upečeno (Jakub)').closest('[role=status]') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Vrátit' }));
     await waitFor(() => expect(calls.filter((c) => c.path === '/workshop/ticks').map((c) => (c.body as { events: TickEvent[] }).events[0]?.action)).toContain('undo'));
   });
@@ -188,14 +189,15 @@ describe('orders and ticks (T04–T07)', () => {
   it('offline: the tick stays on the device, status and rows say it waits, then it is sent', async () => {
     localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
     const { user, queue } = renderApp('/objednavka/7');
-    await screen.findByRole('heading', { name: /Objednávka 2474/ });
+    await screen.findByRole('heading', { name: /2474 · Ateliér/ });
     networkDown = true;
-    await user.click(screen.getByRole('button', { name: 'Zabaleno' }));
+    await user.click(screen.getByRole('button', { name: 'Zabaleno: Kaiserka' }));
     expect(await screen.findByText('Tablet je offline')).toBeInTheDocument();
     expect(screen.getByText('Offline · 1 změna čeká')).toBeInTheDocument();
-    expect(screen.getByText(/Čeká na odeslání · Petra/)).toBeInTheDocument();
-    // the row already shows the new state
-    expect(screen.getByLabelText('Zabaleno: Kaiserka')).toBeChecked();
+    expect(screen.getByText('Zabaleno · čeká na odeslání')).toBeInTheDocument();
+    // the row already shows the new state: its one action is now «Vrátit»
+    expect(screen.getByRole('button', { name: 'Vrátit: Kaiserka' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zabaleno: Kaiserka' })).not.toBeInTheDocument();
     // logout is blocked while the change waits
     await user.click(screen.getByRole('button', { name: 'Odhlásit' }));
     expect(await screen.findByText('Nejdřív se musí odeslat 1 změna.')).toBeInTheDocument();
@@ -221,16 +223,17 @@ describe('orders and ticks (T04–T07)', () => {
       };
     };
     const { user } = renderApp('/objednavka/7');
-    await screen.findByRole('heading', { name: /Objednávka 2474/ });
-    await user.click(screen.getByLabelText('Zabaleno: Koláč tvarohový'));
+    await screen.findByRole('heading', { name: /2474 · Ateliér/ });
+    await user.click(screen.getByRole('button', { name: 'Upečeno: Koláč tvarohový' }));
     expect(await screen.findByText('Koláč tvarohový – změna se neuložila')).toBeInTheDocument();
     expect(screen.getByText(/Počet se mezitím změnil z 80 na 70 ks/)).toBeInTheDocument();
     expect(screen.getAllByText('1 změna neuložena').length).toBeGreaterThan(0);
     expect(await screen.findByText('Neuloženo: počet se změnil na 70 ks')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Označit znovu' }));
+    expect(screen.queryByRole('button', { name: 'Upečeno: Koláč tvarohový' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Označit znovu: Koláč tvarohový' }));
     await waitFor(() => expect(screen.queryByText('Koláč tvarohový – změna se neuložila')).not.toBeInTheDocument());
     const last = calls.filter((c) => c.path === '/workshop/ticks').at(-1)?.body as { events: TickEvent[] };
-    expect(last.events[0]).toMatchObject({ action: 'packed', expectedVersion: 2 });
+    expect(last.events[0]).toMatchObject({ action: 'baked', expectedVersion: 2 });
   });
 
   it('last item packed: Připravená, success alert, toast and «Další objednávka»', async () => {
@@ -244,27 +247,103 @@ describe('orders and ticks (T04–T07)', () => {
       return { body: { results: [{ clientEventId: e.clientEventId, itemId: e.itemId, result: 'ok', code: null, message: null, replayed: false, item: unassigned.find((i) => i.id === e.itemId), order: { id: 7, status: 'ready', progress: current.progress } }] } };
     };
     const { user } = renderApp('/objednavka/7');
-    await screen.findByRole('heading', { name: /Objednávka 2474/ });
-    await user.click(screen.getByRole('button', { name: 'Zabaleno' }));
+    await screen.findByRole('heading', { name: /2474 · Ateliér/ });
+    await user.click(screen.getByRole('button', { name: 'Zabaleno: Kaiserka' }));
     expect(await screen.findByText('Objednávka 2474 je připravená')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getAllByText('Připravená').length).toBeGreaterThan(0);
     expect(screen.getByText('Objednávka je připravená k vyzvednutí')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Další objednávka: 2476 MŠ Kamínky' })).toBeInTheDocument();
   });
 
-  it('split order: parts by number, «Část je hotová» goes to the part route, done part collapses', async () => {
+  it('split order: «Vše upečeno (N)» sends N baked ticks in one batch, toast reverts the whole batch', async () => {
     localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
-    const split: OrderDetail = detail({ parts: [part(1, 'Chléb a rohlíky', '08:00', [item(21, 'Kváskový chléb', 20)]), part(2, 'Sladké pečivo', '09:30', [item(22, 'Croissant', 80)])] });
-    routes['GET /workshop/orders/7'] = () => ({ body: { order: split } });
-    routes['POST /workshop/parts/1/done'] = () => ({ body: { part: { id: 1, items: [], progress: split.progress }, results: [] } });
+    const split: OrderDetail = detail({ parts: [part(1, 'Chléb a rohlíky', '08:00', [item(21, 'Kváskový chléb', 20), item(23, 'Rohlík', 60)]), part(2, 'Sladké pečivo', '09:30', [item(22, 'Croissant', 80)])] });
+    // the server applies the ticks, so the refetched order has the new states
+    let current = split;
+    routes['GET /workshop/orders/7'] = () => ({ body: { order: current } });
+    routes['POST /workshop/ticks'] = (body) => {
+      const events = (body as { events: TickEvent[] }).events;
+      const step = (i: OrderDetail['unassigned'][number]) => {
+        const e = events.find((x) => x.itemId === i.id);
+        return e ? { ...i, status: e.action === 'undo' ? ('to_bake' as const) : e.action } : i;
+      };
+      current = { ...current, parts: current.parts.map((p) => ({ ...p, items: p.items.map(step) })) };
+      const items = current.parts.flatMap((p) => p.items);
+      return { body: { results: events.map((e) => ({ clientEventId: e.clientEventId, itemId: e.itemId, result: 'ok', code: null, message: null, replayed: false, item: items.find((i) => i.id === e.itemId), order: { id: 7, status: 'in_production', progress: progressOf(items) } })) } };
+    };
     const { user } = renderApp('/objednavka/7');
-    expect(await screen.findByText('Další termín: Část 1 do 8:00 · zbývá 1 položka')).toBeInTheDocument();
-    const card = screen.getByRole('region', { name: 'Část 1: Chléb a rohlíky' });
-    await user.click(within(card).getByRole('button', { name: 'Část je hotová' }));
-    expect(await screen.findByText('Část 1 je hotová')).toBeInTheDocument();
-    await waitFor(() => expect(calls.some((c) => c.path === '/workshop/parts/1/done')).toBe(true));
-    const body = calls.find((c) => c.path === '/workshop/parts/1/done')?.body as { clientEventId: string; expectedVersions: Record<string, number>; bakerId: number };
-    expect(body).toMatchObject({ expectedVersions: { '21': 1 }, bakerId: 1 });
-    expect(body.clientEventId).toMatch(/^[a-f0-9]{32}$/);
+    expect(await screen.findByText('Další: Část 1 do 8:00')).toBeInTheDocument();
+    const card = screen.getByRole('region', { name: 'Část 1 · Chléb a rohlíky' });
+    // one item alone gets no bulk shortcut
+    expect(within(screen.getByRole('region', { name: 'Část 2 · Sladké pečivo' })).queryByRole('button', { name: /^Vše/ })).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Vše upečeno – Část 1' }));
+    expect(await screen.findByText('Část 1: upečeno 2 položky (Petra)')).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.path === '/workshop/ticks')).toBe(true));
+    const batches = calls.filter((c) => c.path === '/workshop/ticks').map((c) => (c.body as { events: TickEvent[] }).events);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]?.map((e) => [e.itemId, e.action])).toEqual([
+      [21, 'baked'],
+      [23, 'baked'],
+    ]);
+    // next shortcut of the part: «Vše zabaleno (2)»
+    expect(within(card).getByRole('button', { name: 'Vše zabaleno – Část 1' })).toHaveTextContent('Vše zabaleno (2)');
+    const toast = screen.getByText('Část 1: upečeno 2 položky (Petra)').closest('[role=status]') as HTMLElement;
+    await user.click(within(toast).getByRole('button', { name: 'Vrátit' }));
+    await waitFor(() => expect(calls.filter((c) => c.path === '/workshop/ticks').flatMap((c) => (c.body as { events: TickEvent[] }).events.filter((e) => e.action === 'undo').map((e) => e.itemId))).toEqual([21, 23]));
+  });
+
+  it('a packed part is collapsed at the bottom; «Zobrazit» opens it, «Vrátit do výroby» uses the part action', async () => {
+    localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
+    const packed = { doneBy: { id: 2, name: 'Jakub Mareš' }, doneAt: '2026-11-27T07:52:00+01:00' };
+    const split: OrderDetail = detail({ parts: [part(1, 'Chléb a rohlíky', '08:00', [item(21, 'Kváskový chléb', 20, 'packed', packed)]), part(2, 'Sladké pečivo', '09:30', [item(22, 'Croissant', 80)])] });
+    routes['GET /workshop/orders/7'] = () => ({ body: { order: split } });
+    routes['POST /workshop/parts/1/reopen'] = () => ({ body: { part: { id: 1, items: [], progress: split.progress }, results: [] } });
+    const { user } = renderApp('/objednavka/7');
+    const card = await screen.findByRole('region', { name: 'Část 1 · Chléb a rohlíky' });
+    const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
+    expect(regions.indexOf('Část 2 · Sladké pečivo')).toBeLessThan(regions.indexOf('Část 1 · Chléb a rohlíky'));
+    expect(within(card).getByText('Zabaleno v 7:52 · Jakub Mareš')).toBeInTheDocument();
+    expect(within(card).queryByText('Kváskový chléb')).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Zobrazit – Část 1 · Chléb a rohlíky' }));
+    expect(within(card).getByText('Kváskový chléb')).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Vrátit do výroby – Část 1 · Chléb a rohlíky' }));
+    await waitFor(() => expect(calls.some((c) => c.path === '/workshop/parts/1/reopen')).toBe(true));
+  });
+
+  it('one control per item: Upečeno, then Zabaleno, then Vrátit; no checkboxes, no order-level button', async () => {
+    const petra = { doneBy: { id: 1, name: 'Petra Malá' }, doneAt: '2026-11-27T09:05:00+01:00' };
+    routes['GET /workshop/orders/7'] = () => ({ body: { order: detail({ unassigned: [item(11, 'Croissant máslový', 80), item(12, 'Kaiserka', 60, 'baked', petra), item(13, 'Chléb', 4, 'packed', petra)] }) } });
+    renderApp('/objednavka/7');
+    const card = await screen.findByRole('region', { name: 'Položky' });
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(within(card).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Upečeno: Croissant máslový', 'Zabaleno: Kaiserka', 'Vrátit: Chléb']);
+    expect(within(card).getByText('K upečení')).toBeInTheDocument();
+    expect(within(card).getByText('Upečeno · Petra 9:05')).toBeInTheDocument();
+    expect(within(card).getByText('Zabaleno · Petra 9:05')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).queryByRole('button', { name: /hotov/i })).not.toBeInTheDocument();
+    // the badge is computed from the items (server still says «confirmed»)
+    expect(within(screen.getByRole('main')).getAllByText('Ve výrobě').length).toBeGreaterThan(0);
+    expect(screen.getByText('1 z 3 položek zabaleno')).toBeInTheDocument();
+  });
+
+  it('a picked-up order is read only: info alert, Vyzvednutá, rows without actions', async () => {
+    routes['GET /workshop/orders/7'] = () => ({ body: { order: detail({ status: 'picked_up', group: 'done', unassigned: [item(11, 'Croissant máslový', 80, 'packed'), item(12, 'Kaiserka', 60, 'packed')] }) } });
+    renderApp('/objednavka/7');
+    expect(await screen.findByText('Objednávka je vyzvednutá')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getAllByText('Vyzvednutá').length).toBeGreaterThan(0);
+    expect(within(screen.getByRole('region', { name: 'Položky' })).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('portrait detail: «Objednávky» back button comes first in the top bar and goes to the list', async () => {
+    mockMedia(820);
+    const { user } = renderApp('/objednavka/7');
+    await screen.findByRole('heading', { name: /2474 · Ateliér/ });
+    const bar = screen.getAllByRole('banner')[0] as HTMLElement;
+    const back = within(bar).getAllByRole('button')[0] as HTMLElement;
+    expect(back).toHaveAccessibleName('Objednávky');
+    await user.click(back);
+    expect(await screen.findByText('Objednávky dnes')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Filtr objednávek' })).toHaveTextContent('Čeká');
   });
 });
 
@@ -274,7 +353,7 @@ describe('system states (T08–T10, TM05)', () => {
     const { user } = renderApp();
     expect(await screen.findByText('Na dnešek nejsou žádné objednávky')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Zobrazit zítřek' }));
-    expect(await screen.findByText('Objednávky na zítra')).toBeInTheDocument();
+    expect(await screen.findByText('Objednávky zítra')).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path === '/workshop/orders' && c.method === 'GET')).toBe(true));
   });
 
@@ -288,13 +367,14 @@ describe('system states (T08–T10, TM05)', () => {
     expect(screen.getByText('Nepřipojeno')).toBeInTheDocument();
     routes['GET /workshop/orders'] = real;
     await user.click(screen.getByRole('button', { name: 'Zkusit znovu' }));
-    expect(await screen.findByText('2474 · Ateliér Brno s.r.o.')).toBeInTheDocument();
+    expect((await screen.findAllByText('2474 · Ateliér Brno s.r.o.')).length).toBeGreaterThan(0);
   });
 
   it('phone: no filter chips, «Peče» band and «Odhlásit telefon»', async () => {
     mockMedia(390);
     renderApp();
-    expect(await screen.findByText('Objednávky dnes')).toBeInTheDocument();
+    expect(await screen.findByText('Objednávky')).toBeInTheDocument();
+    expect(screen.getByText('dnes · pá 27. 11.')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Filtr objednávek' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kdo peče?' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Odhlásit telefon' })).toBeInTheDocument();
@@ -308,7 +388,7 @@ describe('system states (T08–T10, TM05)', () => {
 
   it('logout goes to the PIN screen with a toast', async () => {
     const { user } = renderApp();
-    await screen.findByRole('heading', { name: /Objednávka 2474/ });
+    await screen.findByRole('heading', { name: /2474 · Ateliér/ });
     await user.click(screen.getByRole('button', { name: 'Odhlásit' }));
     expect(await screen.findByText('Tablet je odhlášený')).toBeInTheDocument();
     expect(screen.getByText('Přihlášení do dílny')).toBeInTheDocument();

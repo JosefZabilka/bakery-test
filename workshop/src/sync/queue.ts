@@ -121,6 +121,13 @@ export class SyncQueue {
     void this.flush();
   }
 
+  /** Several events at once (a part's «Vše upečeno»): one queue write, sent as one ticks batch. */
+  addAll(events: QueuedEvent[]) {
+    if (events.length === 0) return;
+    this.set({ queue: [...this.state.queue, ...events] });
+    void this.flush();
+  }
+
   /**
    * «Vrátit» of the toast: an event that hasn't left the device yet is simply dropped;
    * one already sent is reverted with undo ticks (built by the caller).

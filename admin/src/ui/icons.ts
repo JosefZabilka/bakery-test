@@ -21,6 +21,7 @@ import chevron_right from '@material-symbols/svg-400/outlined/chevron_right.svg?
 import keyboard_arrow_down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
 import keyboard_arrow_up from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw';
 import arrow_back from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
+import arrow_forward from '@material-symbols/svg-400/outlined/arrow_forward.svg?raw';
 import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
 import calendar_today from '@material-symbols/svg-400/outlined/calendar_today.svg?raw';
 import add_photo_alternate from '@material-symbols/svg-400/outlined/add_photo_alternate.svg?raw';
@@ -83,6 +84,7 @@ export const icons = {
   keyboard_arrow_down: pathOf(keyboard_arrow_down),
   keyboard_arrow_up: pathOf(keyboard_arrow_up),
   arrow_back: pathOf(arrow_back),
+  arrow_forward: pathOf(arrow_forward),
   refresh: pathOf(refresh),
   calendar_today: pathOf(calendar_today),
   add_photo_alternate: pathOf(add_photo_alternate),

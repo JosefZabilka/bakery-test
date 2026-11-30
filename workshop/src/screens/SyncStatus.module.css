@@ -1,6 +1,7 @@
-.status { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; }
-.small { gap: 4px; min-height: 24px; padding: 0; }
-.status:focus-visible { outline: none; box-shadow: var(--ring); }
+/* Sync status: Ico 20 + Small strong, gap 6; a 48 px tap target (sends waiting changes and reloads). */
+.status { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; font: 600 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; }
+.small { padding: 0; }
+.status:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring); }
 .success { color: var(--success-fg); }
 .muted { color: var(--text-muted); }
 .warning { color: var(--warning-fg); }

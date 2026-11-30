@@ -1,38 +1,42 @@
 .app { height: 100dvh; display: flex; flex-direction: column; background: var(--bg-page); }
 .app > * { flex-shrink: 0; }
-/* T04 top bar 72: H g16 p12/24. */
-.topBar { min-height: 72px; display: flex; align-items: center; gap: 16px; padding: 12px 24px; padding-top: calc(12px + env(safe-area-inset-top)); background: var(--bg-surface); border-bottom: 1px solid var(--border-default); }
-.detailBar { gap: 8px; padding-left: 12px; }
-.phoneBar { min-height: 79px; gap: 12px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); }
-.titleBlock { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.titleBlock h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phoneMeta { display: flex; align-items: center; gap: 8px; }
+/* Top bar tablet/desktop: h 72, p 12/24, gap 16, surface, bottom line. Sticky by layout (the body scrolls below it). */
+.topBar { min-height: 72px; display: flex; align-items: center; gap: 16px; padding: 12px 24px; padding-top: calc(12px + env(safe-area-inset-top)); background: var(--bg-surface); border-bottom: 1px solid var(--line-default); }
+/* Phone: h 64, p 8/16, gap 12. */
+.phoneBar { min-height: 64px; gap: 12px; padding: 8px 16px; padding-top: calc(8px + env(safe-area-inset-top)); }
+.back { min-width: 150px; }
+.titleBlock { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.titleBlock h1, .titleBlock p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fill { flex: 1; }
-.bakerBand { padding: 12px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border-default); }
+.bakerBand { padding: 12px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--line-default); }
 
 .split { flex: 1 1 auto; min-height: 0; display: flex; }
-.listColumn { width: 400px; flex: none; overflow-y: auto; background: var(--bg-surface); border-right: 1px solid var(--border-default); }
+.listColumn { width: 380px; flex: none; overflow-y: auto; background: var(--bg-surface); border-right: 1px solid var(--line-default); }
 .detailColumn { flex: 1; min-width: 0; overflow-y: auto; }
 .full, .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .scroll { background: var(--bg-page); }
 .pageBg { background: var(--bg-page); }
 
-.listFooter { display: flex; flex-direction: column; gap: 12px; padding: 16px 24px calc(24px + env(safe-area-inset-bottom)); }
+.listFooter { display: flex; flex-direction: column; gap: 12px; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); }
 .listFooter > button { align-self: flex-start; }
 .logoutAlert { padding: 12px 24px 0; }
 .listFooter .logoutAlert { padding: 0; }
-.dayBar { padding: 8px 12px; border-bottom: 1px solid var(--border-default); }
+.dayBar { padding: 8px 12px; border-bottom: 1px solid var(--line-default); }
 
-/* T09/T10: centred 520 block with a 72 px circle. */
-.state { width: 520px; max-width: calc(100% - 48px); margin: 96px auto; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
-.stateCircle { width: 72px; height: 72px; border-radius: 36px; display: grid; place-items: center; background: var(--bg-subtle); color: var(--text-secondary); }
+/* DL09/DL10: centred block, 64 circle with a 32 icon. */
+.state { width: 560px; max-width: calc(100% - 48px); margin: 96px auto; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.stateCircle { width: 64px; height: 64px; border-radius: 32px; display: grid; place-items: center; background: var(--bg-subtle); color: var(--text-secondary); margin-bottom: 4px; }
 .stateCircleError { background: var(--danger-bg); color: var(--danger-fg); }
-.state button { margin-top: 8px; }
-/* TM12/TM13: bare 40 px icon, p48/24/24/24. */
-.statePhone { display: flex; flex-direction: column; gap: 12px; padding: 48px 24px 24px; }
-.stateIconPhone { color: var(--text-muted); }
+.state button { margin-top: 12px; }
 
+@media (min-width: 1280px) {
+  .listColumn { width: 420px; }
+  .deviceHint { display: none; }
+}
 @media (max-width: 599px) {
-  .listFooter { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .listFooter { padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
   .logoutAlert { padding: 12px 16px 0; }
+  .back { min-width: 0; }
+  .state { margin: 48px auto 24px; max-width: calc(100% - 32px); }
+  .state button { align-self: stretch; }
 }

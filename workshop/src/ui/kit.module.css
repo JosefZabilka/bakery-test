@@ -1,0 +1,22 @@
+/* Dílna/Stav položky 222:160 */
+.stage { flex: none; width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; box-sizing: border-box; }
+.to_bake { border: 2px solid var(--line-input); background: var(--bg-surface); }
+.baked { border: 2px solid var(--warning-fg); background: var(--accent-wheat-subtle); color: var(--warning-fg); }
+.packed { background: var(--success-fg); color: var(--text-inverse); }
+
+/* Preloaf Badge 167:141 */
+.badge { display: inline-flex; align-items: center; flex: none; min-height: 28px; padding: 4px 10px; border-radius: 8px; font: 500 14px/20px var(--font-sans); white-space: nowrap; }
+.badge_neutral { background: var(--bg-subtle); color: var(--text-secondary); }
+.badge_wheat { background: var(--accent-wheat-subtle); color: var(--warning-fg); }
+.badge_success { background: var(--success-bg); color: var(--success-fg); }
+.badge_info { background: var(--info-bg); color: var(--info-fg); }
+
+.track { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--bg-subtle); overflow: hidden; }
+.thick { height: 8px; border-radius: 4px; }
+.fill { display: block; height: 100%; border-radius: inherit; background: var(--brand-default); }
+.fillDone { background: var(--success-fg); }
+
+.skel { display: block; flex: none; max-width: 100%; background: var(--bg-subtle); }
+.skel_rect { border-radius: 8px; }
+.skel_circle { border-radius: 16px; }
+.skel_bar { border-radius: 4px; }

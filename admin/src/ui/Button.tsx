@@ -8,6 +8,8 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary' | 'text' | 'danger';
   size?: 'md' | 'lg';
   icon?: IconName;
+  /** Preloaf Button «Ikona vlevo» (default) or a trailing icon (T-1133: «Zobrazit», «Další objednávka»). */
+  iconPosition?: 'start' | 'end';
   /** Not designed: keeps the label, disables, shows a spinner and aria-busy (T-957). */
   loading?: boolean;
   fullWidth?: boolean;
@@ -15,7 +17,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 /** Admin · Button 3:35 – h-9 px-3.5 rounded-md (LG h-12 for the workshop tablet). */
-export function Button({ variant = 'primary', size = 'md', icon, loading = false, fullWidth = false, disabled, className, children, ...rest }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', icon, iconPosition = 'start', loading = false, fullWidth = false, disabled, className, children, ...rest }: ButtonProps) {
   return (
     <button
       type="button"
@@ -24,8 +26,9 @@ export function Button({ variant = 'primary', size = 'md', icon, loading = false
       aria-busy={loading || undefined}
       className={[styles.button, styles[variant], styles[size], fullWidth ? styles.full : '', className ?? ''].join(' ').trim()}
     >
-      {loading ? <Icon name="progress_activity" spin /> : icon ? <Icon name={icon} /> : null}
+      {loading ? <Icon name="progress_activity" spin /> : icon && iconPosition === 'start' ? <Icon name={icon} /> : null}
       <span>{children}</span>
+      {!loading && icon && iconPosition === 'end' ? <Icon name={icon} /> : null}
     </button>
   );
 }
