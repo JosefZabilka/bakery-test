@@ -17,4 +17,7 @@ npm test
 npm run build
 npm audit --audit-level=high
 
+echo "== package guard"
+bash scripts/check-up-to-date.test.sh
+
 echo "All checks passed."

@@ -65,7 +65,7 @@ site-preview: ## Build the presentation site and serve dist/ like Apache (clean 
 	npm run build -w site && cd site && $(PHP) -S 127.0.0.1:$(SITE_API_PORT) -t dist scripts/php-router.php
 
 package: ## Build dist/bakery-website.zip (static website) + dist/bakery-system.zip (API, admin, installer) + dist/preloaf-site.zip (Preloaf presentation site, PRELOAF_* settings) for FTP (docs/install-ftp.md); SYSTEM_URL=<url> prerenders the website from that system and points config.js at it
-	COMPOSER_BIN="$(COMPOSER_BIN)" SYSTEM_URL="$(SYSTEM_URL)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" PRELOAF_SITE_URL="$(PRELOAF_SITE_URL)" PRELOAF_DEMO_URL="$(PRELOAF_DEMO_URL)" PRELOAF_DOWNLOAD_URL="$(PRELOAF_DOWNLOAD_URL)" PRELOAF_CONTACT_EMAIL="$(PRELOAF_CONTACT_EMAIL)" PRELOAF_CONTACT_TO="$(PRELOAF_CONTACT_TO)" ./scripts/package.sh
+	COMPOSER_BIN="$(COMPOSER_BIN)" SYSTEM_URL="$(SYSTEM_URL)" PRERENDER_API="$(PRERENDER_API)" SITE_URL="$(SITE_URL)" PRELOAF_SITE_URL="$(PRELOAF_SITE_URL)" PRELOAF_DEMO_URL="$(PRELOAF_DEMO_URL)" PRELOAF_DOWNLOAD_URL="$(PRELOAF_DOWNLOAD_URL)" PRELOAF_CONTACT_EMAIL="$(PRELOAF_CONTACT_EMAIL)" PRELOAF_CONTACT_TO="$(PRELOAF_CONTACT_TO)" PACKAGE_ALLOW_STALE="$(PACKAGE_ALLOW_STALE)" ./scripts/package.sh
 
 migrate: ## Run DB migrations
 	cd api && vendor/bin/phinx migrate

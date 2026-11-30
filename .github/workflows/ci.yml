@@ -69,3 +69,4 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
+      - run: bash scripts/check-up-to-date.test.sh

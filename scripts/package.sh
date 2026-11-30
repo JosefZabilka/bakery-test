@@ -18,6 +18,8 @@
 #   make package PRERENDER_API=https://pekarna.cz   prerendered, system on the website's own domain
 #   SITE_URL overrides the canonical origin of the prerendered pages (default: the shop's web URL).
 #
+#   PACKAGE_ALLOW_STALE=1 builds even when this checkout is behind origin/main (scripts/check-up-to-date.sh).
+#
 # The packages never contain .env, uploaded photos, exports, tests or dev dependencies.
 set -euo pipefail
 
@@ -33,6 +35,9 @@ PRERENDER_API="${PRERENDER_API:-$SYSTEM_URL}"
 # An empty SITE_URL would win over the shop's web URL in the prerender.
 [ -n "${SITE_URL:-}" ] || unset SITE_URL
 cd "$ROOT"
+
+# Never ship an old main by accident (T-1198): stop when this checkout is behind origin/main.
+scripts/check-up-to-date.sh
 
 if [ -n "$SYSTEM_URL" ] && ! [[ "$SYSTEM_URL" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
   echo "SYSTEM_URL must be an origin like https://system.pekarna.cz (no path): $SYSTEM_URL" >&2
