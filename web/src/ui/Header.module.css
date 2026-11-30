@@ -33,8 +33,18 @@
   .cta:hover { background: var(--accent-crust-dark); }
   .menuOpen .menu { display: none; }
 }
-/* 1024–1279: the 1440 header row (logo, 4 links, search, icons, CTA) is ~1075 px; tighten it to fit the container. */
-@media (min-width: 1024px) and (max-width: 1279.98px) {
+/* Header / tablet (Figma 248:714, outputs/t1171): the 1440 row needs ~1300 px, so 1024–1299 use a
+   compact row (gaps 24, logo→nav 32, nav 16, search 200); 1024–1199 also drop the CTA (same target as
+   NABÍDKA, the announcement bar keeps the deadline). Nothing in the row wraps; only the free gap shrinks. */
+@media (min-width: 1024px) {
+  .logo, .nav, .right { flex-shrink: 0; }
+  .link, .cta { white-space: nowrap; }
+}
+@media (min-width: 1024px) and (max-width: 1299.98px) {
   .bar { gap: 24px; }
-  .links { gap: 16px; }
+  .nav { margin-left: 8px; }
+  .links { gap: 16px; margin-left: 0; }
+}
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  .cta { display: none; }
 }
