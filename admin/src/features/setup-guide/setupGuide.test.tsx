@@ -7,7 +7,7 @@ import { mockApi, renderApp } from '../../test/render';
 import { ToastProvider } from '../../ui/Toast';
 import type { ConnectionResponse, Installation } from '../web-connection/api';
 import { czDate, guideInfo, guideMarkdown, markdownFileName, MISSING } from './content';
-import { CodeBlock } from './SetupGuidePage';
+import { activeSectionAt, CodeBlock } from './SetupGuidePage';
 
 afterEach(() => vi.unstubAllGlobals());
 beforeAll(() => {
@@ -181,6 +181,16 @@ describe('Průvodce nastavením page (T-1203 PG01–PG08)', () => {
     renderApp('/pruvodce-nastavenim');
     expect(await screen.findByText('Adresa webu zatím není vyplněná')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Doplnit adresu webu' })).toHaveAttribute('href', '/napojeni-na-web?zalozka=klice');
+  });
+});
+
+describe('TOC active item', () => {
+  it('is the last section whose top passed 35 % of the viewport, the last one at the page end', () => {
+    // A long section 6 still fills the screen while section 7 starts under the sticky bar (phone, 844 px).
+    expect(activeSectionAt([-3000, -2000, -1500, -1200, -900, -600, 120, 900, 1600], 844, false)).toBe(6);
+    expect(activeSectionAt([80, 700, 1400], 1000, false)).toBe(0);
+    expect(activeSectionAt([400, 900, 1400], 1000, false)).toBe(0);
+    expect(activeSectionAt([-900, -200, 600], 1000, true)).toBe(2);
   });
 });
 

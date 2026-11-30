@@ -342,28 +342,38 @@ export function CodeBlock({ label, code }: { label: string; code: string }) {
   );
 }
 
-/** Which section is on screen: the first one in the upper part of the viewport (none until the guide is shown). */
+/** The section being read: the last one whose top passed 35 % of the viewport (the last one at the page end). */
+export function activeSectionAt(tops: number[], viewport: number, atEnd: boolean): number {
+  if (atEnd) return tops.length - 1;
+  let active = 0;
+  tops.forEach((top, i) => {
+    if (top <= viewport * 0.35) active = i;
+  });
+  return active;
+}
+
 function useActiveSection(ids: string[], enabled: boolean): string | null {
   const [active, setActive] = useState<string | null>(null);
   useEffect(() => {
-    if (!enabled || typeof IntersectionObserver === 'undefined') return undefined;
-    const visible = new Set<string>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) visible.add(e.target.id);
-          else visible.delete(e.target.id);
-        }
-        const first = ids.find((id) => visible.has(id));
-        if (first) setActive(first);
-      },
-      { rootMargin: '-80px 0px -60% 0px' },
-    );
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
+    if (!enabled) return undefined;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const tops = ids.map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY);
+      const doc = document.documentElement;
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= doc.scrollHeight - 2;
+      setActive(ids[activeSectionAt(tops, window.innerHeight, atEnd)] ?? null);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [ids, enabled]);
   return enabled ? (active ?? ids[0] ?? null) : null;
 }
