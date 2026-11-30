@@ -7,7 +7,6 @@ import { cart, qtyOf, useCart } from '../cart/cart';
 import { useAddToCart } from '../cart/useAddToCart';
 import { CartChanges } from '../components/CartChanges';
 import { CatalogCard } from '../components/CatalogCard';
-import { DayTabs } from '../components/DayTabs';
 import { addDays } from '../lib/announcement';
 import { copyOf } from '../lib/categoryCopy';
 import { dayAcc, dayShort } from '../lib/czechDays';
@@ -54,11 +53,15 @@ function until(deadline: string, today: string | undefined): string {
   return `do ${dayShort(date)} ${time}`;
 }
 
-/** W-M18 / W-M19 / W-D06 product detail; `?den=` deep-links a pickup day. */
+/**
+ * W-M18 / W-M19 / W-D06 product detail. The pickup day is chosen in the Nabídka, cart and checkout only:
+ * the detail shows stock for the cart's day (or a `?den=` deep link, or the first free day).
+ */
 export function ProductPage() {
   const { slug = '' } = useParams();
-  const [params, setParams] = useSearchParams();
-  const wanted = params.get('den');
+  const [params] = useSearchParams();
+  const cartDate = useCart().date;
+  const wanted = params.get('den') ?? cartDate;
   const query = useProductDetail(slug, wanted);
   const data = query.data;
 
@@ -76,10 +79,10 @@ export function ProductPage() {
     );
   }
   if (!data) return <ProductSkeleton />;
-  return <ProductView data={data} onSelectDay={(date) => setParams({ den: date }, { replace: true })} />;
+  return <ProductView data={data} />;
 }
 
-function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSelectDay: (date: string) => void }) {
+function ProductView({ data }: { data: ProductDetailResponse }) {
   const { product, category } = data;
   const settings = useSettings();
   const calendar = useDays();
@@ -100,7 +103,6 @@ function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSel
   });
 
   const today = settings.data?.now.slice(0, 10);
-  const tabs = data.days.filter((d) => d.bookable && d.availability !== 'not_baked' && d.availability !== 'unavailable');
   const day = data.days.find((d) => d.date === data.selectedDate);
   const requested = data.days.find((d) => d.date === data.requestedDate);
   const nothing = !ok(day);
@@ -181,13 +183,7 @@ function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSel
           ) : null}
           {product.description ? <p className={styles.description}>{product.description}</p> : null}
 
-          <div className={styles.day}>
-            <span className="t-label" id="den-label">
-              Den vyzvednutí
-            </span>
-            {tabs.length > 0 ? <DayTabs days={tabs.map((d) => ({ date: d.date, soldOut: d.availability === 'sold_out' }))} selected={data.selectedDate} onSelect={onSelectDay} label="Den vyzvednutí" isDisabled={(date) => tabs.find((d) => d.date === date)?.availability === 'sold_out'} /> : null}
-            {dayNote ? <p className={styles.small}>{dayNote}</p> : null}
-          </div>
+          {dayNote ? <p className={styles.small}>{dayNote}</p> : null}
 
           {add.changes ? <CartChanges date={add.changes.date} lines={add.changes.lines} /> : null}
           {add.error ? <Alert type="error" title={add.error} /> : null}

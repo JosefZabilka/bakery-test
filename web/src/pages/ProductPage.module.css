@@ -17,7 +17,6 @@
 .price { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--text-ink); }
 .muted { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .description { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
-.day { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; min-width: 0; }
 .small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .buy { display: flex; align-items: center; gap: 12px; padding-top: 8px; }
 .buy > [role='group'] { flex: none; width: 132px; }
