@@ -1,100 +1,98 @@
-# Instalace na webhosting přes FTP
+# Jak nainstalovat pekárnu na webhosting
 
-Návod pro běžný sdílený hosting bez příkazové řádky. Stačí FTP klient a prohlížeč: na hostingu
-se nic nespouští ručně a cron není potřeba. Pekárna má dva balíčky:
+Návod pro majitele nebo toho, kdo mu pomáhá. Nepotřebujete programovat ani příkazovou řádku. Stačí program pro nahrávání souborů (FTP), prohlížeč a přístup do administrace vašeho hostingu. Celé to zabere zhruba hodinu.
 
-- **`bakery-system.zip`**: systém, tedy administrace (`/admin/`), aplikace pro dílnu (`/dilna/`),
-  API (`/api/`), fotky (`media/`) a instalátor (`/install/`). Instaluje se v prohlížeči.
-- **`bakery-website.zip`**: web pro zákazníky, jen statické soubory (HTML, CSS, JS). Nahraje se
-  jako každý jiný web, nic se neinstaluje.
+## Co dostanete
 
-Oba balíčky můžou být na **stejné doméně** (nahrají se do jedné složky), nebo systém na
-**subdoméně** (např. web na `pekarna.cz`, systém na `system.pekarna.cz`). Jiná doména než
-subdoména webu nejde: zákaznické účty by pak nefungovaly.
+Dva balíčky:
 
-**Hosting pro systém musí mít:** PHP 8.3 nebo novější, databázi MySQL (8.0/8.4, funguje i 5.6
-a 5.7) nebo MariaDB 10.3 a novější, Apache s `mod_rewrite` a soubory `.htaccess`, HTTPS. Chybějící rozšíření PHP vypíše instalátor. Web pro zákazníky
-potřebuje jen Apache s `.htaccess`.
+- **bakery-system.zip** je systém: administrace (`/admin/`), Dílna (`/dilna/`), fotky a instalátor (`/install/`). Nainstaluje se v prohlížeči.
+- **bakery-website.zip** je web pro zákazníky. Jen se nahraje, nic se neinstaluje.
 
-### Podporované databáze
+## Co musí hosting umět
 
-| Databáze | Verze | Poznámka |
-|---|---|---|
-| MySQL | 8.0, 8.4 LTS | doporučeno, na tom běží vývoj |
-| MariaDB | 10.3 a novější (10.6, 10.11, 11.4 …) | funguje; doporučujeme 10.6+ |
-| MySQL | 5.7 | funguje; už nedostává bezpečnostní opravy |
-| MySQL | 5.6.5 až 5.6.51 | funguje (data typu JSON ukládá jako text); bez bezpečnostních oprav od roku 2021, požádejte hosting o novější |
-| MySQL | 5.5 a starší, MariaDB 10.2 a starší | **nefunguje** |
+Zeptejte se hostingu, nebo to najdete v jeho administraci:
 
-Instalátor verzi zkontroluje sám a u nepodporované databáze napíše, kterou verzi
-si u hostingu vyžádat. Verzi zjistíte v administraci hostingu nebo v phpMyAdminu
-(„Verze serveru“).
+- PHP 8.3 nebo novější,
+- databázi MySQL 5.6 nebo novější, nebo MariaDB 10.3 nebo novější,
+- Apache se soubory `.htaccess`,
+- HTTPS (zámeček u adresy).
 
-## Postup (5 kroků)
+Nevíte-li, nevadí. Instalátor všechno zkontroluje sám a napíše, co případně chybí a co si od hostingu vyžádat.
 
-1. **Založte databázi** v administraci hostingu: MySQL nebo MariaDB, kódování `utf8mb4` (porovnávání
-   `utf8mb4_czech_ci`, jde-li vybrat). Poznamenejte si server, port, název databáze,
-   uživatele a heslo.
-2. **Nahrajte systém**: rozbalte `bakery-system.zip` u sebe v počítači a **obsah** složky `www/`
-   (ne složku samotnou) nahrajte přes FTP do kořenové složky domény, kde má systém běžet
-   (stejná doména jako web, nebo jeho subdoména). Ve FTP klientovi zapněte zobrazení skrytých
-   souborů, ať se nahrají i soubory `.htaccess`.
-3. **Spusťte instalaci**: otevřete `https://adresa-systemu/install/`. Instalátor zkontroluje
-   PHP a zápis do složek (co chybí, vypíše i s radou). Pak vyplníte adresu webu pro zákazníky
-   (na stejné doméně nechte předvyplněnou), údaje k databázi z kroku 1 a e-mail a heslo
-   majitele. Po odeslání zapíše nastavení, vytvoří tabulky, ukázkovou nabídku a účet majitele
-   a **sám se zamkne**. Pak složku `install/` přes FTP smažte.
-4. **Nahrajte web**: rozbalte `bakery-website.zip` a obsah jeho složky `www/` (i s `.htaccess`)
-   nahrajte do kořenové složky domény webu. Je-li systém na stejné doméně, je to tatáž složka
-   jako v kroku 2 a nic dalšího se nenastavuje. Je-li na subdoméně, otevřete v nahraném webu
-   soubor `config.js` a doplňte adresu systému: `apiUrl: 'https://system.pekarna.cz'`.
-5. **Přihlaste se** do `https://adresa-systemu/admin/` jako majitel. V Nastavení vyplňte údaje
-   pekárny, ukázkovou nabídku v Produktech upravte nebo smažte. V Nastavení › E-maily ›
-   Odesílání pošlete zkušební e-mail. Nakonec udělejte zkušební rezervaci na webu na svůj
-   e-mail.
+## Web a systém na jedné adrese
 
-### E-maily: SMTP, nebo funkce mail() hostingu
+Oba balíčky můžete dát na **stejnou doménu** (např. `pekarna.cz`), nebo systém na **subdoménu** webu (např. web na `pekarna.cz`, systém na `system.pekarna.cz`). Na úplně jinou doménu systém dát nejde, zákaznické účty by nefungovaly. Nejjednodušší je jedna doména.
 
-V Nastavení › E-maily › Odesílání vyberete, jak e-maily odchází:
+## Postup
 
-- **Funkce mail() hostingu**: nic se nevyplňuje, e-maily posílá hosting sám. Funguje hned po
-  instalaci (instalátor ukáže, jestli ji hosting má; když má vypnuté `mail()`, použije se jeho
-  sendmail). Odesílatele instalátor nastaví na `objednavky@vase-domena.cz`.
-- **SMTP**: server, port, uživatel a heslo k e-mailové schránce (dává je hosting). Doručuje
-  spolehlivěji a e-maily jsou vidět v odeslané poště schránky. Dokud není server vyplněný,
-  posílá se funkcí mail().
+### 1. Založte databázi
 
-Aby e-maily nepadaly do spamu: adresa odesílatele musí být na **vaší doméně** (ne gmail.com
-ani seznam.cz) a doména má mít záznam **SPF**, který povoluje servery hostingu (např.
-`v=spf1 include:_spf.vas-hosting.cz ~all`; přesnou hodnotu dá hosting). Pokud hosting nabízí
-DKIM, zapněte ho. Když se e-mail nepodaří odeslat, nic se neztratí: zůstane ve frontě, zkusí se
-znovu a důvod uvidíte ve Zprávách (a ve Stavu systému). Pomůže zkušební e-mail
-s výpisem chyby; když hosting `mail()` odmítá, přepněte na SMTP.
+V administraci hostingu založte novou databázi (MySQL nebo MariaDB, kódování `utf8mb4`). Poznamenejte si pět věcí: server, port, název databáze, uživatele a heslo. Server bývá `localhost` a port `3306`.
 
-E-maily a exporty se odesílají samy, když web nebo administraci někdo používá (nejvýš jednou
-za minutu). Kdo chce e-maily přesně na čas i v noci, může v hostingu nastavit volání adresy
-každou minutu: `https://adresa-systemu/api/cron.php?token=<CRON_TOKEN>` (hodnotu najdete
-v souboru `api/.env`). Není to nutné.
+### 2. Nahrajte systém
 
-## Aktualizace na novou verzi
+1. Na svém počítači rozbalte `bakery-system.zip`.
+2. Otevřete rozbalenou složku `www/`. Nahrajte **to, co je uvnitř** (ne samotnou složku `www`) do hlavní složky domény, kde má systém běžet.
+3. V programu pro FTP zapněte zobrazení skrytých souborů. Jinak se nenahrají soubory `.htaccess`, bez kterých to nefunguje.
 
-1. **Systém**: nahrajte obsah složky `www/` z nového `bakery-system.zip` přes stávající soubory.
-   Soubor `api/.env` a nahrané fotky v balíčku nejsou, takže se nic nepřepíše. Otevřete
-   `https://adresa-systemu/install/`; pokud nová verze mění databázi, přihlaste se e-mailem
-   a heslem majitele a potvrďte aktualizaci. Složku `install/` zase smažte.
-2. **Web**: nahrajte obsah složky `www/` z nového `bakery-website.zip`. Na subdoméně si předem
-   schovejte svůj `config.js` (nebo v novém znovu doplňte `apiUrl`).
+### 3. Spusťte instalátor
 
-## Pro vývojáře: sestavení balíčků
+1. V prohlížeči otevřete `https://vase-adresa.cz/install/`.
+2. Nahoře uvidíte **Kontrolu serveru**. Když je vše v pořádku, pokračujte. Když něco chybí, instalátor to ukáže i s radou. Opravte to (nebo napište hostingu) a stránku načtěte znovu.
+3. Může se objevit žluté **upozornění** k odesílání e-mailů funkcí `mail()`. Instalaci to nebrání, k e-mailům se vrátíme níže.
+4. Vyplňte tři kroky:
+   - **Krok 1 ze 3, Adresy.** *Adresa systému* se předvyplní. *Adresa webu pro zákazníky*: pokud je web na stejné doméně, nechte ji, jak je. Pokud je systém na subdoméně, napište adresu webu, např. `https://pekarna.cz`.
+   - **Krok 2 ze 3, Databáze.** Server, port, název databáze, uživatel a heslo z kroku 1.
+   - **Krok 3 ze 3, Účet majitele.** Jméno, e-mail a heslo (aspoň 10 znaků), heslo zadejte dvakrát. S tímto účtem se budete přihlašovat do administrace.
+5. Klikněte na **Nainstalovat**. Trvá to kolem půl minuty, stránku nezavírejte.
+6. Uvidíte **Hotovo, pekárna je nainstalovaná**. Instalátor se sám zamkl.
+7. Přes FTP **smažte složku `install/`**. Je zamčená, ale na webu už nemá co dělat.
 
-`make package` (Node 22 a Composer na vývojovém počítači; závislosti si doinstaluje sám)
-vytvoří `dist/bakery-website.zip` a `dist/bakery-system.zip` (rozbalené v `dist/website/www/`
-a `dist/system/www/`). Balíčky neobsahují `.env` ani žádná hesla: `api/.env` s novými tajnými
-klíči zapisuje až instalátor na hostingu.
+Když se instalace nepovede, instalátor napíše proč. Opravte příčinu a odešlete formulář znovu. Je to bezpečné, nic se nezdvojí. Hesla je potřeba vyplnit znovu. Pokud databáze nejde použít, uvidíte červené upozornění přímo u databáze, nejčastěji je to překlep v názvu, uživateli nebo hesle. Pokud je databáze příliš stará, instalátor napíše, kterou verzi (MySQL 5.6.5 nebo MariaDB 10.3 a novější) má hosting poskytnout.
 
-Web s předgenerovanými stránkami pro vyhledávače (doporučeno, jakmile systém běží):
-`make package SYSTEM_URL=https://system.pekarna.cz` stránky vygeneruje z nabídky toho systému
-a rovnou do `config.js` zapíše jeho adresu. Je-li systém na stejné doméně jako web,
-`make package PRERENDER_API=https://pekarna.cz` (`config.js` zůstane prázdný). Bez toho je web
-jedna stránka, která si nabídku načte až v prohlížeči. Po větší změně nabídky web sestavte
-a nahrajte znovu.
+### 4. Nahrajte web pro zákazníky
+
+1. Rozbalte `bakery-website.zip`.
+2. Obsah jeho složky `www/` (opět i se skrytým `.htaccess`) nahrajte do hlavní složky domény webu.
+3. **Stejná doména:** je to tatáž složka jako u systému, nic dalšího nenastavujete.
+4. **Systém na subdoméně:** v nahraném webu otevřete soubor `config.js` a doplňte adresu systému, např. `apiUrl: 'https://system.pekarna.cz'`. Instalátor vám přesnou řádku na konci ukáže.
+
+### 5. Přihlaste se a nastavte pekárnu
+
+1. Otevřete `https://vase-adresa.cz/admin/` a přihlaste se e-mailem a heslem majitele.
+2. V **Nastavení** vyplňte údaje pekárny.
+3. V **Produktech** upravte nebo smažte ukázkovou nabídku a doplňte své pečivo.
+4. V **Nastavení › E-maily** zkontrolujte odesílání (viz níže).
+5. Na závěr udělejte na webu zkušební rezervaci na svůj e-mail a podívejte se, jestli se objeví v administraci.
+
+## E-maily zákazníkům
+
+E-maily (potvrzení rezervace apod.) fungují hned po instalaci. Pokud nenastavíte nic jiného, odcházejí přes e-mail hostingu (funkce `mail()`) z adresy `objednavky@vase-domena.cz`. Změnit ji můžete v **Nastavení › E-maily › Odesílání**, kde si také můžete poslat **zkušební e-mail**.
+
+Pro spolehlivější doručení můžete vyplnit údaje k e-mailové schránce (SMTP: server, port, uživatel a heslo, dává je hosting). Aby e-maily nekončily ve spamu:
+
+- adresa odesílatele má být na **vaší doméně** (ne gmail.com nebo seznam.cz),
+- doména má mít u hostingu nastavený záznam **SPF**. Přesnou hodnotu vám řekne hosting.
+
+Když se e-mail nepodaří odeslat, neztratí se. Zůstane ve frontě, odešle se později a důvod uvidíte ve **Zprávách**. Nastavovat žádné pravidelné spouštění (cron) není potřeba.
+
+## Jak se pekárna používá
+
+- **Rezervace.** Zákazníci objednávají na webu, vy je vidíte v administraci v části **Rezervace**.
+- **Výroba.** Část **Výroba** ukazuje, co je potřeba upéct.
+- **Prodej na prodejně.** Když si někdo koupí pečivo přímo v obchodě, zapíšete to v **Prodej na prodejně**. Mají ho vidět všichni, kdo píšou rezervace.
+- **Dílna.** Aplikace pro pekaře na `https://vase-adresa.cz/dilna/`. U každé položky je jedno tlačítko pro další krok (k upečení, upečeno, zabaleno). Je-li v objednávce víc kusů stejného druhu, pomůže tlačítko **Vše upečeno**. Stav celé objednávky se z položek spočítá sám. Kdo má do Dílny přístup, nastavíte v **Nastavení › Uživatelé a role**.
+
+## Nová verze později
+
+1. Nahrajte obsah složky `www/` z nového `bakery-system.zip` přes staré soubory. Vaše nastavení a nahrané fotky se nepřepíšou.
+2. Otevřete `https://vase-adresa.cz/install/`. Pokud nová verze mění databázi, přihlaste se e-mailem a heslem majitele a potvrďte **Aktualizovat databázi**. Vaše data i nabídka zůstanou. Složku `install/` pak zase smažte.
+3. Stejně nahrajte nový `bakery-website.zip`. Na subdoméně si předem uschovejte svůj `config.js`, nebo v novém znovu doplňte `apiUrl`.
+
+## Když se něco nedaří
+
+- **Chybí soubory aplikace:** nenahrála se složka `api/vendor/`. Nahrajte celý obsah `www/` znovu.
+- **Instalátor píše „Aplikace v kořeni domény“:** obsah `www/` patří přímo do hlavní složky domény, ne do podsložky.
+- **Stránka se nenačítá nebo hlásí chybu serveru:** zkontrolujte, že se nahrály i skryté soubory `.htaccess`.
+- **Ostatní:** výpis, který instalátor ukáže („Výpis pro správce“), pošlete tomu, kdo vám systém spravuje.
