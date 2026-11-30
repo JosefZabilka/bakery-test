@@ -22,8 +22,14 @@ final class LocalMail
         return match ($forced) {
             'off' => null,
             'mail', 'sendmail' => $forced,
-            default => self::choose(function_exists('mail'), function_exists('popen'), self::sendmailBinary()),
+            default => self::detect(),
         };
+    }
+
+    /** @return 'mail'|'sendmail'|null what this PHP can use (disable_functions hides disabled functions) */
+    public static function detect(): ?string
+    {
+        return self::choose(function_exists('mail'), function_exists('popen'), self::sendmailBinary());
     }
 
     /** @return 'mail'|'sendmail'|null */

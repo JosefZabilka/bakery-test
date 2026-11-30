@@ -49,9 +49,27 @@ si u hostingu vyžádat. Verzi zjistíte v administraci hostingu nebo v phpMyAdm
    jako v kroku 2 a nic dalšího se nenastavuje. Je-li na subdoméně, otevřete v nahraném webu
    soubor `config.js` a doplňte adresu systému: `apiUrl: 'https://system.pekarna.cz'`.
 5. **Přihlaste se** do `https://adresa-systemu/admin/` jako majitel. V Nastavení vyplňte údaje
-   pekárny a u e-mailů server SMTP (údaje dává hosting k e-mailové schránce), ukázkovou
-   nabídku v Produktech upravte nebo smažte. Nakonec udělejte zkušební rezervaci na webu na
-   svůj e-mail.
+   pekárny, ukázkovou nabídku v Produktech upravte nebo smažte. V Nastavení › E-maily ›
+   Odesílání pošlete zkušební e-mail. Nakonec udělejte zkušební rezervaci na webu na svůj
+   e-mail.
+
+### E-maily: SMTP, nebo funkce mail() hostingu
+
+V Nastavení › E-maily › Odesílání vyberete, jak e-maily odchází:
+
+- **Funkce mail() hostingu**: nic se nevyplňuje, e-maily posílá hosting sám. Funguje hned po
+  instalaci (instalátor ukáže, jestli ji hosting má; když má vypnuté `mail()`, použije se jeho
+  sendmail). Odesílatele instalátor nastaví na `objednavky@vase-domena.cz`.
+- **SMTP**: server, port, uživatel a heslo k e-mailové schránce (dává je hosting). Doručuje
+  spolehlivěji a e-maily jsou vidět v odeslané poště schránky. Dokud není server vyplněný,
+  posílá se funkcí mail().
+
+Aby e-maily nepadaly do spamu: adresa odesílatele musí být na **vaší doméně** (ne gmail.com
+ani seznam.cz) a doména má mít záznam **SPF**, který povoluje servery hostingu (např.
+`v=spf1 include:_spf.vas-hosting.cz ~all`; přesnou hodnotu dá hosting). Pokud hosting nabízí
+DKIM, zapněte ho. Když se e-mail nepodaří odeslat, nic se neztratí: zůstane ve frontě, zkusí se
+znovu a důvod uvidíte ve Zprávách (a ve Stavu systému). Pomůže zkušební e-mail
+s výpisem chyby; když hosting `mail()` odmítá, přepněte na SMTP.
 
 E-maily a exporty se odesílají samy, když web nebo administraci někdo používá (nejvýš jednou
 za minutu). Kdo chce e-maily přesně na čas i v noci, může v hostingu nastavit volání adresy

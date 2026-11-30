@@ -16,7 +16,7 @@ const MAIL: Record<SystemStatus['mail']['state'], { label: string; tone: Tone }>
   stalled: { label: 'Pomalé', tone: 'warning' },
   not_connected: { label: 'Nenastaveno', tone: 'neutral' },
 };
-const MODE: Record<SystemStatus['mail']['mode'], string> = { off: 'Nepropojeno – nic se neodesílá', simulation: 'Zkušební režim (testovací schránka)', smtp: 'Ostré odesílání (SMTP)' };
+const MODE: Record<SystemStatus['mail']['mode'], string> = { off: 'Nepropojeno – nic se neodesílá', simulation: 'Zkušební režim (testovací schránka)', smtp: 'Ostré odesílání (SMTP)', mail: 'Ostré odesílání (funkce mail() hostingu)' };
 
 /** U06/U07 as a read-only status page (Q12): API, database, mail and export workers, last web reservation. */
 export function SystemStatusPage() {

@@ -35,7 +35,7 @@ $page = static function (string $title, string $body, int $status = 200): void {
     '.err{color:#a01818;font-size:.9rem;margin:.25rem 0 0}.row{display:flex;gap:1rem}.row>div{flex:1}.row>div.port{flex:0 0 7rem}',
     'button{font:inherit;font-weight:600;color:#fff;background:#8c4a22;border:0;border-radius:6px;padding:.75rem 1.5rem;cursor:pointer}',
     'ul.checks{list-style:none;padding:0;margin:0}ul.checks li{padding:.5rem 0;border-bottom:1px solid #eee5d8}',
-    '.ok{color:#166c2e}.bad{color:#a01818}.box{background:#fff;border:1px solid #e2d8c8;border-radius:8px;padding:1rem 1.25rem}',
+    '.ok{color:#166c2e}.bad{color:#a01818}.warn{color:#8a5a00}.box{background:#fff;border:1px solid #e2d8c8;border-radius:8px;padding:1rem 1.25rem}',
     '.alert{border-left:4px solid #a01818;background:#fff;padding:.75rem 1rem;margin:0 0 1rem}',
     'code{background:#f1e9dc;padding:.1rem .3rem;border-radius:4px;word-break:break-all}pre{background:#f1e9dc;padding:1rem;overflow:auto;font-size:.85rem;white-space:pre-wrap}',
     'a{color:#8c4a22}</style></head><body><main>', $body, '</main></body></html>';
@@ -117,7 +117,7 @@ $checks[] = [
     'detail' => str_starts_with($path, '/install') ? 'V pořádku.' : 'Obsah složky www/ patří přímo do kořene webu (instalátor je na ' . $path . ').',
 ];
 $checksHtml = '<ul class="checks">' . implode('', array_map(
-    static fn(array $c): string => '<li><span class="' . ($c['ok'] ? 'ok">✓' : 'bad">✗') . '</span> <strong>' . $e($c['label']) . '</strong><br><span class="hint">' . $e($c['detail']) . '</span></li>',
+    static fn(array $c): string => '<li><span class="' . ($c['ok'] ? 'ok">✓' : (($c['optional'] ?? false) ? 'warn">!' : 'bad">✗')) . '</span> <strong>' . $e($c['label']) . '</strong><br><span class="hint">' . $e($c['detail']) . '</span></li>',
     $checks,
 )) . '</ul>';
 
@@ -160,7 +160,8 @@ if ($method === 'POST' && ($_POST['action'] ?? '') === 'install') {
                     ? '<li>Nahrajte web pro zákazníky (obsah složky <code>www/</code> z <code>bakery-website.zip</code>) do stejné složky.</li>'
                     : '<li>Nahrajte web pro zákazníky (obsah složky <code>www/</code> z <code>bakery-website.zip</code>) na <code>' . $e($web) . '</code> a v jeho souboru <code>config.js</code> vyplňte <code>apiUrl: \'' . $e($system) . '\'</code>.</li>')
                 . '<li>Přihlaste se do <a href="' . $e($system) . '/admin/">administrace</a>.</li>'
-                . '<li>V Nastavení vyplňte údaje pekárny a u e-mailů server SMTP (údaje dává hosting k e-mailové schránce).</li>'
+                . '<li>V Nastavení vyplňte údaje pekárny. E-maily zákazníkům zatím odchází funkcí mail() hostingu z adresy <code>' . $e(Installer::senderFor($web)) . '</code>'
+                . ' (změníte ji v Nastavení › E-maily › Odesílání, kde je i zkušební e-mail). Spolehlivější doručení dá server SMTP k vaší e-mailové schránce; adresa odesílatele má být na vaší doméně a doména mít záznam SPF, který hosting povoluje.</li>'
                 . '<li>Ukázkovou nabídku v Produktech upravte nebo smažte.</li></ol>'
                 . '<p class="hint">E-maily a exporty se odesílají samy při používání webu, cron není potřeba.</p>');
 
@@ -186,7 +187,7 @@ $field = static function (string $name, string $label, string $type, string $aut
 
 $page('Instalace', '<h1>Instalace pekárny</h1>'
     . ($alert !== '' ? '<p class="alert" role="alert">' . $alert . '</p>' : '')
-    . '<details' . ($method === 'POST' ? '' : ' open') . '><summary>Kontrola serveru: vše v pořádku</summary>' . $checksHtml . '</details>'
+    . '<details' . ($method === 'POST' ? '' : ' open') . '><summary>Kontrola serveru: ' . (in_array(false, array_column($checks, 'ok'), true) ? 'vše potřebné v pořádku, jedno upozornění' : 'vše v pořádku') . '</summary>' . $checksHtml . '</details>'
     . '<form method="post" novalidate><input type="hidden" name="action" value="install">'
     . '<fieldset><legend>Adresy</legend>'
     . $field('systemUrl', 'Adresa systému', 'url', 'url', 'Doména, na kterou nahráváte tento balíček (administrace a API), s https://.')

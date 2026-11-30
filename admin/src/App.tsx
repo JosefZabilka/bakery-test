@@ -40,6 +40,7 @@ export const routes: RouteObject[] = [
       { path: '/statistiky', lazy: guarded('stats.view', 'Statistiky objednávek', async () => (await import('./features/stats/StatsPage')).StatsPage) },
       { path: '/zpravy', lazy: guarded('messages.view', 'Zprávy', async () => (await import('./features/messages/MessagesPage')).MessagesPage) },
       { path: '/emaily', lazy: guarded('settings.manage', 'E-maily', async () => (await import('./features/emails/EmailsPage')).EmailsPage) },
+      { path: '/emaily/odesilani', lazy: guarded('settings.manage', 'E-maily', async () => (await import('./features/emails/SendingPage')).SendingPage) },
       { path: '/uzivatele', lazy: guarded('users.manage', 'Uživatelé a role', async () => (await import('./features/team/UsersPage')).UsersPage) },
       { path: '/stav-systemu', lazy: guarded('system.view', 'Stav systému', async () => (await import('./features/system/SystemStatusPage')).SystemStatusPage) },
       { path: '/bez-pristupu', element: <NoAccess area="Administrace" /> },

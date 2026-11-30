@@ -178,11 +178,25 @@ final class InstallTest extends TestCase
             self::assertDirectoryExists($dir . '/api/var', 'created on the way');
             self::assertFalse($byLabel['Zápis do složky media/']);
             self::assertFalse(Installer::allOk($checks));
+            self::assertArrayHasKey('Odesílání e-mailů bez SMTP (funkce mail())', $byLabel);
         } finally {
             @rmdir($dir . '/api/var');
             @rmdir($dir . '/api');
             @unlink($dir . '/blocker');
             @rmdir($dir);
         }
+    }
+
+    public function testNoMailFunctionOnlyWarns(): void
+    {
+        $ok = ['label' => 'PHP', 'ok' => true, 'detail' => ''];
+        self::assertTrue(Installer::allOk([$ok, ['label' => 'mail()', 'ok' => false, 'detail' => '', 'optional' => true]]), 'SMTP can be set in the admin later');
+        self::assertFalse(Installer::allOk([$ok, ['label' => 'media/', 'ok' => false, 'detail' => '']]));
+    }
+
+    public function testSenderIsOnTheWebsitesOwnDomain(): void
+    {
+        self::assertSame('objednavky@pekarna-novak.cz', Installer::senderFor('https://www.pekarna-novak.cz'));
+        self::assertSame('objednavky@obchod.pekarna.cz', Installer::senderFor('https://obchod.pekarna.cz'));
     }
 }

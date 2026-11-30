@@ -26,7 +26,7 @@ export const HOME_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Posílá se e-mail zákazníkům?',
-    a: 'Ano, potvrzení rezervace. Pro odesílání potřebujete e-mailovou schránku s přístupem přes SMTP. Tu má většina webhostingů v ceně.',
+    a: 'Ano, potvrzení rezervace. Odesílá je hosting přes funkci mail(), nic se nenastavuje. Spolehlivější je e-mailová schránka s přístupem přes SMTP, kterou má většina webhostingů v ceně.',
   },
   {
     q: 'Umí Preloaf rozvoz?',

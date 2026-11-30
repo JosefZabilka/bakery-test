@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 
-export type SendingMode = 'off' | 'simulation' | 'smtp';
+/** smtp = a real server, mail = the hosting's mail()/sendmail, simulation = Mailpit, off = nothing can send. */
+export type SendingMode = 'off' | 'simulation' | 'smtp' | 'mail';
 export type EmailTemplate = { key: string; name: string; trigger: string; mandatory: boolean; enabled: boolean; lastSentAt: string | null };
 export type EmailTemplatesResponse = { templates: EmailTemplate[]; allOptionalOff: boolean; sending: { mode: SendingMode; connected: boolean } };
 

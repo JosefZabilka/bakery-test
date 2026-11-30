@@ -108,6 +108,7 @@ final class InstallerTest extends DatabaseTestCase
         self::assertSame('Jana Nováková', Database::run($this->pdo, "SELECT name FROM staff_users WHERE email = 'jana@pekarna.example'")->fetchColumn());
         self::assertSame('https://pekarna.example', Database::run($this->pdo, "SELECT value FROM settings WHERE `key` = 'web_url'")->fetchColumn());
         self::assertSame('https://pekarna.example/admin', Database::run($this->pdo, "SELECT value FROM settings WHERE `key` = 'admin_url'")->fetchColumn());
+        self::assertSame('objednavky@pekarna.example', Database::run($this->pdo, "SELECT value FROM settings WHERE `key` = 'mail_from_email'")->fetchColumn(), 'mail() sender on the own domain, not the demo one');
         self::assertGreaterThan(0, (int) Database::run($this->pdo, 'SELECT COUNT(*) FROM products')->fetchColumn());
         self::assertSame(0, (int) Database::run($this->pdo, 'SELECT COUNT(*) FROM reservations')->fetchColumn(), 'no demo orders in production');
         self::assertSame(0, $installer->pendingMigrations());
@@ -126,6 +127,15 @@ final class InstallerTest extends DatabaseTestCase
         self::assertTrue($this->installer()->install($this->form())->ok);
 
         self::assertTrue($this->installer()->isOwner('jana@pekarna.example', 'heslo-od-instalace'));
+    }
+
+    public function testAReinstallKeepsARealSender(): void
+    {
+        $this->pdo->exec("INSERT INTO settings (`key`, `value`) VALUES ('mail_from_email', 'pekar@moje-pekarna.cz')");
+
+        self::assertTrue($this->installer()->install($this->form())->ok);
+
+        self::assertSame('pekar@moje-pekarna.cz', Database::run($this->pdo, "SELECT value FROM settings WHERE `key` = 'mail_from_email'")->fetchColumn());
     }
 
     public function testPendingMigrationsCountsFilesTheDatabaseLacks(): void
