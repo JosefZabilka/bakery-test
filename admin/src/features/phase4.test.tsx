@@ -62,6 +62,7 @@ describe('role-based navigation', () => {
       'E-maily',
       'Uživatelé a role',
       'Napojení na web',
+      'Průvodce nastavením',
       'Kategorie na webu',
       'Stav systému',
     ]);

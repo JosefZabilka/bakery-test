@@ -1,0 +1,76 @@
+/* Průvodce nastavením (T-1203 PG01–PG08, PGM01–PGM07): cards 836 + sticky TOC 280 on desktop, light only. */
+.page { display: flex; flex-direction: column; gap: 20px; }
+.actions { display: flex; gap: 8px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+.main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.aside { position: sticky; top: 80px; }
+/* Sections land under the 56 px top bar with a 24 px gap. */
+.section { scroll-margin-top: 80px; }
+.section:focus { outline: none; }
+.section:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.block { display: flex; flex-direction: column; gap: 6px; }
+.block h3, .block p { margin: 0; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: -12px; }
+.value { font: 400 13px/20px 'Fira Mono', ui-monospace, monospace; color: var(--text-primary); overflow-wrap: anywhere; }
+/* Unknown installation address (PG07): warning/fg placeholder in text and snippets. */
+.missing, .missingInCode { font: 400 13px/20px 'Fira Mono', ui-monospace, monospace; color: var(--warning-fg); overflow-wrap: anywhere; }
+/* Adresy této instalace: label 160 + value + copy. */
+.addresses { display: flex; flex-direction: column; margin: 0; }
+.addressRow { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border-default); }
+.addressRow:last-child { border-bottom: 0; }
+.addressRow dd { margin: 0; min-width: 0; }
+.addressCopy { justify-self: end; }
+/* Code never wraps; scrollbar 4 px (bg/muted track, border/strong thumb). Collapsed blocks show 8 lines. */
+.code pre { scrollbar-width: thin; scrollbar-color: var(--border-strong) var(--bg-muted); }
+.code pre::-webkit-scrollbar { height: 4px; }
+.code pre::-webkit-scrollbar-track { background: var(--bg-muted); border-radius: 2px; }
+.code pre::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+.codeMore { padding: 0 8px 8px; }
+.faq { display: flex; flex-direction: column; margin: 0; border: 1px solid var(--border-default); border-radius: 8px; }
+.faq > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-bottom: 1px solid var(--border-default); }
+.faq > div:last-child { border-bottom: 0; }
+.faq dd { margin: 0; }
+.linkPanel { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border-radius: 8px; background: var(--accent-subtle); }
+.linkPanel p { margin: 0; }
+.linkPanel > a { flex: none; }
+/* «Obsah průvodce»: items 36 high, active = accent/subtle + Body strong accent/text. */
+.toc { gap: 8px; }
+.toc h2 { margin: 0; }
+.toc ol { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.toc a { display: flex; align-items: center; min-height: 36px; padding: 8px; border-radius: 6px; color: var(--text-secondary); text-decoration: none; font: 400 14px/20px var(--font-sans); }
+.toc a:hover { background: var(--bg-subtle); color: var(--text-primary); }
+.toc a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.toc .tocActive { background: var(--accent-subtle); color: var(--accent-text); font-weight: 600; }
+.tocDimmed { opacity: 0.4; pointer-events: none; }
+/* Mobile TOC bar + bottom sheet (PGM02/03), hidden on desktop. */
+.mobileToc { display: none; }
+.mobileTocBar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border-default); border-radius: 8px; background: var(--bg-surface); color: var(--text-primary); font: 500 14px/20px var(--font-sans); text-align: left; cursor: pointer; }
+.mobileTocBar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobileTocBar svg { flex: none; color: var(--text-secondary); }
+.mobileTocBar:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.mobileTocBar:disabled { opacity: 0.4; cursor: default; }
+.sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; padding: 0; border: 0; border-radius: 16px 16px 0 0; background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-xl); }
+.sheet::backdrop { background: color-mix(in srgb, var(--overlay-scrim) 40%, transparent); }
+.sheetInner { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 24px; }
+.sheetHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.sheetClose { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.sheetClose:hover { background: var(--bg-subtle); }
+.sheetClose:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.sheet .toc a { min-height: 44px; }
+@media (max-width: 1199px) { .layout { grid-template-columns: minmax(0, 1fr) 240px; } }
+@media (max-width: 899px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .aside { display: none; }
+  .mobileToc { display: block; position: sticky; top: 56px; z-index: 10; margin: -8px 0 0; padding: 8px 0; background: var(--bg-page); }
+  .section { scroll-margin-top: 120px; }
+  .actions { width: 100%; }
+  .actions > button { flex: 1; }
+  .linkPanel { flex-direction: column; align-items: stretch; }
+}
+/* ≤ 767: 52 px mobile bar; label above value in the address rows. */
+@media (max-width: 767px) {
+  .mobileToc { top: 52px; }
+  .addressRow { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .addressRow dt { grid-column: 1 / -1; }
+}
+@media print { .aside, .mobileToc, .actions { display: none; } .layout { grid-template-columns: minmax(0, 1fr); } }

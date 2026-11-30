@@ -68,6 +68,7 @@ import content_copy from '@material-symbols/svg-400/outlined/content_copy.svg?ra
 import link from '@material-symbols/svg-400/outlined/link.svg?raw';
 import code from '@material-symbols/svg-400/outlined/code.svg?raw';
 import key from '@material-symbols/svg-400/outlined/key.svg?raw';
+import menu_book from '@material-symbols/svg-400/outlined/menu_book.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -141,6 +142,7 @@ export const icons = {
   link: pathOf(link),
   code: pathOf(code),
   key: pathOf(key),
+  menu_book: pathOf(menu_book),
 } as const;
 
 export type IconName = keyof typeof icons;

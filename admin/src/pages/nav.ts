@@ -23,6 +23,8 @@ export const NAV: NavEntry[] = [
   { section: 'NASTAVENÍ', to: '/emaily', icon: 'mail', label: 'E-maily', permission: 'settings.manage' },
   { section: 'NASTAVENÍ', to: '/uzivatele', icon: 'group', label: 'Uživatelé a role', permission: 'users.manage' },
   { section: 'NASTAVENÍ', to: '/napojeni-na-web', icon: 'link', label: 'Napojení na web', permission: 'web.manage' },
+  // Průvodce nastavením (T-1203/T-1204): the whole setup in steps + Markdown for AI, next to Napojení na web.
+  { section: 'NASTAVENÍ', to: '/pruvodce-nastavenim', icon: 'menu_book', label: 'Průvodce nastavením', permission: 'web.manage' },
   { section: 'NASTAVENÍ', to: '/kategorie-webu', icon: 'storefront', label: 'Kategorie na webu', permission: 'web.manage' },
   { section: 'NASTAVENÍ', to: '/stav-systemu', icon: 'monitor_heart', label: 'Stav systému', permission: 'system.view' },
 ];

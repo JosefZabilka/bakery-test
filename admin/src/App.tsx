@@ -31,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: '/produkty', lazy: async () => ({ Component: (await import('./features/products/ProductsPage')).ProductsPage }) },
       { path: '/produkty/kategorie', lazy: guarded('products.manage', 'Kategorie', async () => (await import('./features/categories/ProductCategoriesPage')).ProductCategoriesPage) },
       { path: '/napojeni-na-web', lazy: guarded('web.manage', 'Napojení na web', async () => (await import('./features/web-connection/WebConnectionPage')).WebConnectionPage) },
+      { path: '/pruvodce-nastavenim', lazy: guarded('web.manage', 'Průvodce nastavením', async () => (await import('./features/setup-guide/SetupGuidePage')).SetupGuidePage) },
       { path: '/kategorie-webu', lazy: async () => ({ Component: (await import('./features/categories/CategoriesPage')).CategoriesPage }) },
       { path: '/nastaveni', lazy: async () => ({ Component: (await import('./features/settings/SettingsMenuPage')).SettingsMenuPage }) },
       { path: '/nastaveni/pekarna', lazy: guarded('web.manage', 'Pekárna', async () => (await import('./features/settings/BakeryPage')).BakeryPage) },
