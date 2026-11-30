@@ -38,7 +38,7 @@ final class SettingsActions
 
     /**
      * «Odeslat zkušební e-mail» (NS10/NS11): sends right away, not through the outbox, and
-     * returns the raw SMTP error for the code box. The admin saves the form first.
+     * returns the raw SMTP / mail() error for the code box. The admin saves the form first.
      */
     public function testEmail(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
@@ -50,7 +50,7 @@ final class SettingsActions
         }
         $mode = $this->services->emailTemplates()->sendingMode();
         if ($mode === 'off') {
-            throw new ApiError(409, 'sending_not_set_up', 'Odesílání ještě není nastavené. Vyplňte server SMTP a uložte.');
+            throw new ApiError(409, 'sending_not_set_up', 'Odesílání ještě není nastavené. Hosting nemá funkci mail(): vyplňte server SMTP a uložte.');
         }
         $shop = $this->services->settings()->get('shop_name');
         $text = "Dobrý den,\n\ntento e-mail poslala administrace ({$shop}), aby ověřila nastavení odesílání. Když ho čtete, odesílání funguje.";
@@ -58,10 +58,14 @@ final class SettingsActions
         try {
             $this->services->mailer()->send(new EmailMessage('test', $to, null, 'Zkušební e-mail z administrace', $html, $text));
         } catch (\Throwable $e) {
-            $this->services->audit()->record($staff->userId, 'settings.test_email', 'settings', 'email', null, ['to' => $to, 'ok' => false], Json::ip($request));
-            throw new ApiError(502, 'smtp_failed', 'Zkušební e-mail se nepodařilo odeslat. Zkontrolujte server, port, přihlášení a zabezpečení.', [], ['detail' => mb_substr($e->getMessage(), 0, 500)]);
+            error_log(sprintf('[settings] test e-mail (%s) to %s failed: %s', $mode, $to, $e->getMessage()));
+            $this->services->audit()->record($staff->userId, 'settings.test_email', 'settings', 'email', null, ['to' => $to, 'mode' => $mode, 'ok' => false], Json::ip($request));
+            [$code, $message] = $mode === 'mail'
+                ? ['mail_failed', 'Zkušební e-mail se nepodařilo odeslat funkcí mail(). Hosting ji možná nepovoluje nebo odmítl adresu odesílatele. Zkuste server SMTP.']
+                : ['smtp_failed', 'Zkušební e-mail se nepodařilo odeslat. Zkontrolujte server, port, přihlášení a zabezpečení.'];
+            throw new ApiError(502, $code, $message, [], ['detail' => mb_substr($e->getMessage(), 0, 500)]);
         }
-        $this->services->audit()->record($staff->userId, 'settings.test_email', 'settings', 'email', null, ['to' => $to, 'ok' => true], Json::ip($request));
+        $this->services->audit()->record($staff->userId, 'settings.test_email', 'settings', 'email', null, ['to' => $to, 'mode' => $mode, 'ok' => true], Json::ip($request));
 
         return Json::respond($response, ['sent' => true, 'to' => $to, 'mode' => $mode]);
     }

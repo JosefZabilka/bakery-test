@@ -58,8 +58,10 @@ saves instantly (the admin's undo sends the old value back); 409 `template_manda
 Storage: setting `email_<key>_enabled` (E08 already read it in phase 3). The senders of E03/E04/E05 (phases 5–6)
 must call `EmailTemplates::enabled()`. `lastSentAt` comes from the outbox (E07 includes E07b).
 
-`sending.mode`: `off` = no `MAIL_HOST` (N07 "odesílání nepropojené": nothing is sent, mandatory e-mails wait
-in the outbox), `simulation` = local catcher (127.0.0.1/localhost/mailpit or `MAIL_SIMULATION=1`), `smtp` = real server.
+`sending.mode` (`MailServer::mode()`): `smtp` = real server, `mail` = no SMTP server (or «Funkce mail() hostingu»
+chosen): the hosting's PHP `mail()`, sendmail when `mail()` is disabled, `simulation` = local catcher
+(127.0.0.1/localhost/mailpit or `MAIL_SIMULATION=1`), `off` = no SMTP and neither `mail()` nor sendmail (N07
+"odesílání nepropojené": nothing is sent, mandatory e-mails wait in the outbox).
 
 ## Zprávy (G01/G02 as the e-mail log) – `messages.view`
 

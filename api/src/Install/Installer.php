@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bakery\Install;
 
+use Bakery\Mail\LocalMail;
 use Bakery\Support\Config;
 use Bakery\Support\Database;
 use Bakery\Support\DatabaseServer;
@@ -21,7 +22,7 @@ use Phinx\Wrapper\TextWrapper;
  * dbPort, dbName, dbUser, dbPass, ownerName, ownerEmail, ownerPassword, ownerPassword2. Without
  * systemUrl the system runs on webUrl.
  *
- * @phpstan-type Check array{label: string, ok: bool, detail: string}
+ * @phpstan-type Check array{label: string, ok: bool, detail: string, optional?: bool}
  */
 final class Installer
 {
@@ -29,6 +30,8 @@ final class Installer
     /** PHP extensions the API and its libraries need (composer check-platform-reqs + gd, sodium). */
     public const EXTENSIONS = ['pdo_mysql', 'mbstring', 'json', 'openssl', 'sodium', 'gd', 'zip', 'dom', 'xmlreader', 'fileinfo', 'iconv'];
     public const MIN_PASSWORD = 10;
+    /** mail_from_email of the demo data (A2SettingsSeeder). */
+    public const DEMO_SENDER = 'objednavky@pekarnaulipy.cz';
 
     public function __construct(private readonly string $apiDir, private readonly string $mediaDir) {}
 
@@ -48,7 +51,8 @@ final class Installer
     }
 
     /**
-     * Server checks shown before the form; any failing one blocks the install.
+     * Server checks shown before the form; any failing one blocks the install, except the
+     * optional ones (only a warning: e-mails can still go through SMTP set in the admin).
      *
      * @return list<Check>
      */
@@ -77,13 +81,36 @@ final class Installer
             ];
         }
 
+        $local = LocalMail::detect();
+        $checks[] = [
+            'label' => 'Odesílání e-mailů bez SMTP (funkce mail())',
+            'ok' => $local !== null,
+            'optional' => true,
+            'detail' => match ($local) {
+                'mail' => 'Funkce mail() je zapnutá: e-maily začnou chodit hned po instalaci. Server SMTP můžete nastavit později.',
+                'sendmail' => 'Funkce mail() je vypnutá, ale hosting má sendmail: e-maily začnou chodit hned po instalaci.',
+                default => 'Hosting nemá funkci mail() ani sendmail. Instalaci to nebrání, jen po ní vyplňte server SMTP v Nastavení › E-maily › Odesílání.',
+            },
+        ];
+
         return $checks;
     }
 
     /** @param list<Check> $checks */
     public static function allOk(array $checks): bool
     {
-        return array_filter($checks, static fn(array $c): bool => !$c['ok']) === [];
+        return array_filter($checks, static fn(array $c): bool => !$c['ok'] && !($c['optional'] ?? false)) === [];
+    }
+
+    /**
+     * Sender for e-mails sent by mail() right after the install: an address on the website's own
+     * domain (SPF and DMARC check the From domain; a foreign one lands in spam).
+     */
+    public static function senderFor(string $webUrl): string
+    {
+        $host = strtolower((string) parse_url($webUrl, PHP_URL_HOST));
+
+        return 'objednavky@' . (str_starts_with($host, 'www.') ? substr($host, 4) : $host);
     }
 
     /**
@@ -247,7 +274,7 @@ final class Installer
             'DB_NAME' => trim($in['dbName']),
             'DB_USER' => trim($in['dbUser']),
             'DB_PASS' => $in['dbPass'],
-            '# SMTP: empty MAIL_HOST = the server set in the admin (Nastavení › E-maily).' => null,
+            '# E-mail: empty MAIL_HOST = the admin decides (Nastavení › E-maily › Odesílání): its SMTP server, or the hosting\'s mail() while none is set.' => null,
             'MAIL_HOST' => '',
             'E08_DELAY_MINUTES' => '15',
             'ORDER_LINK_SECRET' => $secrets['ORDER_LINK_SECRET'],
@@ -332,6 +359,13 @@ final class Installer
             ON DUPLICATE KEY UPDATE `value` = ?, updated_at = UTC_TIMESTAMP()');
         $set->execute(['web_url', $config->get('WEB_URL'), $config->get('WEB_URL')]);
         $set->execute(['admin_url', $config->get('ADMIN_URL'), $config->get('ADMIN_URL')]);
+        // Without SMTP the first orders go out by mail(): give them a sender on the own domain
+        // instead of the demo bakery's (left alone when a reinstall finds a real one).
+        $from = Database::run($pdo, "SELECT `value` FROM settings WHERE `key` = 'mail_from_email'")->fetchColumn();
+        if ($from === false || in_array($from, ['', self::DEMO_SENDER], true)) {
+            $sender = self::senderFor($config->get('WEB_URL'));
+            $set->execute(['mail_from_email', $sender, $sender]);
+        }
 
         if (!$this->writeLock('install')) {
             return new InstallResult(false, 'Zámek api/var/install.lock nejde zapsat: povolte zápis do složky api/var/.');

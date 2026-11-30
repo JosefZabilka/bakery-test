@@ -1,0 +1,8 @@
+/* NS09–NS11 bits not in the shared settings styles. */
+.choices { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; border: 0; }
+.choice { display: flex; flex-direction: column; gap: 2px; }
+.tips { display: flex; flex-direction: column; gap: 10px; margin: 0; padding-left: 20px; color: var(--text-secondary); font: 400 14px/20px var(--font-sans); }
+.tips code { font: 400 13px/20px 'Fira Mono', ui-monospace, monospace; color: var(--text-primary); }
+.testButton { align-self: flex-start; }
+.result { display: flex; flex-direction: column; gap: 8px; }
+.code { margin: 0; padding: 10px 12px; max-height: 200px; overflow: auto; border: 1px solid var(--border-default); border-radius: 6px; background: var(--bg-subtle); color: var(--text-primary); font: 400 13px/20px 'Fira Mono', ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }

@@ -14,7 +14,7 @@ export const REQUIREMENTS = {
     { strong: 'PHP 8.3', before: '', after: ' nebo novější.' },
     { strong: 'MySQL 8', before: 'Databáze ', after: ' (funguje i 5.6 a 5.7) nebo MariaDB 10.3 a novější.' },
     { strong: '', before: 'Přístup k nahrávání souborů (FTP nebo správce souborů u hostingu).', after: '' },
-    { strong: 'SMTP', before: 'E-mailová schránka s přístupem přes ', after: ', ze které se budou odesílat potvrzení rezervací.' },
+    { strong: 'mail()', before: 'Pro potvrzení rezervací stačí funkce ', after: ' hostingu, spolehlivější je e-mailová schránka s přístupem přes SMTP.' },
   ],
   verified: 'Ověřeno na Apache s PHP 8.3 a databázích MySQL 8.4, 8.0, 5.7, 5.6 a MariaDB 10.3, 10.6, 11.4.',
 };
@@ -41,7 +41,7 @@ export const STEPS: { title: string; points: Point[]; tip: string } = {
     { title: 'Nahrajte web pro zákazníky.', text: 'Obsah složky www z bakery-website.zip nahrajte do složky webu. Na stejné doméně je to tatáž složka jako u systému.' },
     {
       title: 'Nastavte e-maily a nabídku.',
-      text: 'Přihlaste se do administrace, v Nastavení zadejte údaje SMTP schránky, aby zákazníci dostávali potvrzení. Pak přidejte pečivo a nastavte denní limity.',
+      text: 'Přihlaste se do administrace a v Nastavení › E-maily pošlete zkušební e-mail. Bez SMTP odchází přes hosting, údaje schránky můžete doplnit kdykoli. Pak přidejte pečivo a nastavte denní limity.',
     },
   ],
   tip: 'Po instalaci zkuste udělat testovací rezervaci na webu a zkontrolujte, že se objevila ve Výrobě a přišel e-mail.',
@@ -55,7 +55,10 @@ export const TROUBLE = {
       q: 'Nejde připojit databázi.',
       a: 'Překontrolujte jméno databáze, uživatele a heslo. U některých hostingů se jako server nepoužívá localhost. Správnou hodnotu najdete v administraci hostingu.',
     },
-    { q: 'Nechodí e-maily.', a: 'Zkontrolujte údaje SMTP: server, port, uživatele a heslo. Zkuste poslat zkušební e-mail na jinou adresu.' },
+    {
+      q: 'Nechodí e-maily.',
+      a: 'Pošlete zkušební e-mail, ukáže důvod. Odesílatel musí být na vaší doméně a doména mít záznam SPF. Když hosting funkci mail() odmítá, vyplňte SMTP: server, port, uživatele a heslo.',
+    },
     { q: 'Hosting nemá PHP 8.3.', a: 'Verzi PHP většinou přepnete v nastavení hostingu. Pokud to nejde, napište nám.' },
   ],
 };

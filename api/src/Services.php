@@ -413,7 +413,7 @@ final class Services
 
     public function emailTemplates(): EmailTemplates
     {
-        return new EmailTemplates($this->pdo(), $this->clock, $this->settings(), $this->config, $this->audit());
+        return new EmailTemplates($this->pdo(), $this->clock, $this->settings(), $this->audit(), $this->mailServer());
     }
 
     public function emailLog(): EmailLog

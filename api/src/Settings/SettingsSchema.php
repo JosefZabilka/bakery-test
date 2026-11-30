@@ -49,6 +49,8 @@ final class SettingsSchema
             'storefront_alt' => ['type' => 'string', 'group' => 'appearance', 'visibility' => 'public', 'default' => '', 'max' => 160, 'label' => 'Popis fotky'],
 
             // E-maily › Odesílání (NS09). The .env MAIL_* values win while MAIL_HOST is set there (dev, tests).
+            // mail_transport smtp = the server below (falls back to mail() while it's empty), mail = the hosting's mail().
+            'mail_transport' => ['type' => 'enum', 'group' => 'email', 'visibility' => 'admin', 'default' => 'smtp', 'values' => ['smtp', 'mail'], 'label' => 'Způsob odesílání'],
             'smtp_host' => ['type' => 'host', 'group' => 'email', 'visibility' => 'admin', 'default' => '', 'label' => 'Server SMTP'],
             'smtp_port' => ['type' => 'int', 'group' => 'email', 'visibility' => 'admin', 'default' => '587', 'min' => 1, 'max' => 65535, 'label' => 'Port'],
             'smtp_encryption' => ['type' => 'enum', 'group' => 'email', 'visibility' => 'admin', 'default' => 'starttls', 'values' => ['ssl', 'starttls', 'none'], 'label' => 'Zabezpečení'],

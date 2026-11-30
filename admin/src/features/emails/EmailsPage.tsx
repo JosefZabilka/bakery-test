@@ -3,13 +3,14 @@ import { ApiError } from '../../api/client';
 import { relativeMoment } from '../../lib/format';
 import { Alert } from '../../ui/Alert';
 import { Badge } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
+import { Button, ButtonLink } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { PageHeader } from '../../ui/PageHeader';
 import { Skeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { Toggle } from '../../ui/Toggle';
 import { useEmailTemplates, useToggleTemplate, type EmailTemplate } from './api';
+import { EmailTabs } from './EmailTabs';
 import styles from './EmailsPage.module.css';
 
 const HIGHLIGHT_MS = 6000;
@@ -59,6 +60,7 @@ export function EmailsPage() {
   return (
     <div className={styles.page}>
       <PageHeader title="E-maily" lead="Co a kdy pekárna posílá zákazníkům. Změna platí hned pro další odeslané e-maily." />
+      <EmailTabs value="sablony">
       {templates.isError ? (
         <div className={styles.errorRow}>
           <Alert title="E-maily se nepodařilo načíst">Zkontrolujte připojení k internetu a zkuste to znovu. Nastavení e-mailů se nezměnilo a e-maily se dál odesílají.</Alert>
@@ -74,9 +76,17 @@ export function EmailsPage() {
             Zákazníci nedostanou žádný e-mail, dokud odesílání nepropojíte.
           </Alert>
           <div className={styles.card}>
-            <EmptyState icon="mail" title="E-maily se zatím neodesílají">
-              Odesílání není propojené s poštovním serverem. Zákazníkům se teď nic neodesílá, ani potvrzení rezervace nebo odkaz pro ověření e-mailu. E-maily čekají ve frontě a
-              odejdou, jakmile správce webu nastaví odesílání (SMTP).
+            <EmptyState
+              icon="mail"
+              title="E-maily se zatím neodesílají"
+              action={
+                <ButtonLink to="/emaily/odesilani" variant="secondary">
+                  Nastavit odesílání
+                </ButtonLink>
+              }
+            >
+              Hosting nemá funkci mail() a server SMTP není vyplněný. Zákazníkům se teď nic neodesílá, ani potvrzení rezervace nebo odkaz pro ověření e-mailu. E-maily čekají ve frontě a
+              odejdou, jakmile v Odesílání vyplníte server SMTP.
             </EmptyState>
           </div>
         </>
@@ -144,6 +154,7 @@ export function EmailsPage() {
           <p className="t-small t-muted">Povinné e-maily potřebuje zákazník k účtu a rezervaci, proto nejdou vypnout.</p>
         </>
       ) : null}
+      </EmailTabs>
     </div>
   );
 }

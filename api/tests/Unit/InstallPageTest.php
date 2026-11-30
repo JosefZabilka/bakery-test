@@ -88,6 +88,20 @@ final class InstallPageTest extends TestCase
         self::assertStringContainsString('Rozšíření &lt;PHP&gt;', $html);
     }
 
+    public function testOptionalFailedCheckIsAWarningNotAnError(): void
+    {
+        $checks = [
+            ['label' => 'PHP 8.2+', 'ok' => true, 'detail' => 'V pořádku.'],
+            ['label' => 'Odesílání e-mailů bez SMTP', 'ok' => false, 'detail' => 'mail() chybí.', 'optional' => true],
+        ];
+        $html = View::checks($checks);
+        self::assertStringContainsString('<li class="check warn">', $html);
+        self::assertStringContainsString('Upozornění: </span>Odesílání e-mailů bez SMTP', $html);
+        self::assertStringNotContainsString('check bad', $html);
+        self::assertStringContainsString('vše potřebné v pořádku, jedno upozornění', View::checksSummary($checks, true));
+        self::assertStringContainsString('Kontrola serveru: vše v pořádku', View::checksSummary([$checks[0]], true));
+    }
+
     public function testCodeBoxAndLinksAreEscaped(): void
     {
         self::assertStringContainsString('<pre>&lt;b&gt;&#039;x&#039;</pre>', View::code("<b>'x'"));

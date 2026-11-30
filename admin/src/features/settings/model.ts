@@ -184,3 +184,77 @@ export function preUploadError(kind: 'logo' | 'storefront_photo', file: File): s
   if (file.size > PHOTO_MAX_BYTES) return 'Fotka může mít nejvýš 10 MB.';
   return null;
 }
+
+/** E-maily › Odesílání (NS09) as GET /admin/settings/email answers it; the password is never sent back. */
+export type EmailValues = {
+  mail_transport: 'smtp' | 'mail';
+  smtp_host: string;
+  smtp_port: number;
+  smtp_encryption: 'ssl' | 'starttls' | 'none';
+  smtp_user: string;
+  smtp_password: { set: boolean; readable: boolean };
+  mail_from_name: string;
+  mail_from_email: string;
+};
+export type SendingForm = { transport: 'smtp' | 'mail'; host: string; port: string; encryption: EmailValues['smtp_encryption']; user: string; password: string; fromName: string; fromEmail: string };
+export type SendingKey = keyof SendingForm;
+
+/**
+ * The form as the server sends today: «SMTP» without a server means the hosting's mail()
+ * (api MailServer), so that case shows «Funkce mail() hostingu» selected.
+ */
+export function sendingForm(v: EmailValues): SendingForm {
+  return {
+    transport: v.mail_transport === 'mail' || v.smtp_host.trim() === '' ? 'mail' : 'smtp',
+    host: v.smtp_host,
+    port: String(v.smtp_port || 587),
+    encryption: v.smtp_encryption,
+    user: v.smtp_user,
+    password: '',
+    fromName: v.mail_from_name,
+    fromEmail: v.mail_from_email,
+  };
+}
+
+const SENDING_KEYS: Record<Exclude<SendingKey, 'transport' | 'port'>, keyof EmailValues> = {
+  host: 'smtp_host',
+  encryption: 'smtp_encryption',
+  user: 'smtp_user',
+  password: 'smtp_password',
+  fromName: 'mail_from_name',
+  fromEmail: 'mail_from_email',
+};
+
+/** The partial PUT body: changed keys only, the password only when typed (empty = keep the stored one). */
+export function sendingChanges(form: SendingForm, saved: SendingForm): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  if (form.transport !== saved.transport) out.mail_transport = form.transport;
+  if (form.port !== saved.port) out.smtp_port = Number(form.port);
+  for (const [k, key] of Object.entries(SENDING_KEYS) as [keyof typeof SENDING_KEYS, keyof EmailValues][]) {
+    if (k === 'password' ? form.password !== '' : form[k] !== saved[k]) out[key] = form[k].trim();
+  }
+  return out;
+}
+
+export function validateSending(form: SendingForm): Partial<Record<SendingKey, string>> {
+  const errors: Partial<Record<SendingKey, string>> = {};
+  if (form.transport === 'smtp') {
+    if (!form.host.trim()) errors.host = 'Vyplňte server SMTP, nebo zvolte odesílání funkcí mail() hostingu.';
+    const port = Number(form.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) errors.port = 'Port je číslo od 1 do 65535, obvykle 465 nebo 587.';
+  }
+  if (!form.fromEmail.trim()) errors.fromEmail = 'Vyplňte e-mail, ze kterého se zprávy odesílají.';
+  else {
+    const email = emailError(form.fromEmail);
+    if (email) errors.fromEmail = email;
+  }
+  if (form.fromName.trim().length > 80) errors.fromName = 'Nejvýše 80 znaků.';
+  return errors;
+}
+
+const FREEMAIL = ['gmail.com', 'googlemail.com', 'seznam.cz', 'email.cz', 'post.cz', 'centrum.cz', 'atlas.cz', 'volny.cz', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'me.com', 'tiscali.cz'];
+
+/** A sender on a free mailbox (gmail.com, seznam.cz…): mail() from the hosting fails SPF/DMARC for it. */
+export function isFreemail(email: string): boolean {
+  return FREEMAIL.includes(email.trim().toLowerCase().split('@')[1] ?? '');
+}

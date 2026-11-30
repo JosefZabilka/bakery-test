@@ -70,7 +70,8 @@ subdomain of the website (cookies need the same site). Five steps (Czech guide f
    itself. Delete `install/` over FTP.
 4. Upload the contents of `www/` from `bakery-website.zip` to the website's root (the same folder
    when it shares the domain). System on a subdomain: set `apiUrl` in `config.js` to its address.
-5. Sign in at `/admin/` as the owner, fill in the bakery details and SMTP, make a test booking.
+5. Sign in at `/admin/` as the owner, fill in the bakery details, send a test e-mail (Nastavení › E-maily ›
+   Odesílání: SMTP, or the hosting's `mail()` with no setup), make a test booking.
 
 The website calls `<apiUrl>/api/v1` with credentials; the installer puts the website's origin
 into `ALLOWED_ORIGINS` and makes `MEDIA_URL` absolute when the website is on another host.

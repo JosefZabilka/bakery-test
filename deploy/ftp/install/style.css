@@ -94,6 +94,7 @@ h2{font:600 24px/30px var(--serif)}
 .check.ok svg{color:var(--ok)}
 .check.bad svg{color:var(--danger)}
 .check.bad .small{color:var(--danger)}
+.check.warn svg{color:var(--warn)}
 
 details.card{padding:20px 32px;gap:8px}
 details.card summary{display:flex;align-items:center;gap:12px;min-height:44px;margin:-10px 0;font-weight:600;cursor:pointer;list-style:none;border-radius:8px}

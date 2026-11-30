@@ -76,14 +76,18 @@ final class View
             . ($textHtml !== '' ? '<p class="alert-text">' . $textHtml . '</p>' : '') . '</div></div>';
     }
 
-    /** @param array<array{label:string, ok:bool, detail:string}> $checks */
+    /** @param array<array{label:string, ok:bool, detail:string, optional?:bool}> $checks */
     public static function checks(array $checks): string
     {
         return '<ul class="checks">' . implode('', array_map(
-            static fn(array $c): string => '<li class="check ' . ($c['ok'] ? 'ok' : 'bad') . '">'
-                . self::icon($c['ok'] ? 'check_circle' : 'error', 24)
-                . '<div><strong><span class="sr">' . ($c['ok'] ? 'Splněno: ' : 'Nesplněno: ') . '</span>' . self::e($c['label']) . '</strong>'
-                . '<span class="small">' . self::e($c['detail']) . '</span></div></li>',
+            static function (array $c): string {
+                $state = $c['ok'] ? 'ok' : (($c['optional'] ?? false) ? 'warn' : 'bad');
+
+                return '<li class="check ' . $state . '">'
+                    . self::icon(['ok' => 'check_circle', 'warn' => 'warning', 'bad' => 'error'][$state], 24)
+                    . '<div><strong><span class="sr">' . ['ok' => 'Splněno: ', 'warn' => 'Upozornění: ', 'bad' => 'Nesplněno: '][$state] . '</span>' . self::e($c['label']) . '</strong>'
+                    . '<span class="small">' . self::e($c['detail']) . '</span></div></li>';
+            },
             $checks,
         )) . '</ul>';
     }
@@ -91,12 +95,12 @@ final class View
     /**
      * Collapsed summary of passing server checks (open on the first visit).
      *
-     * @param array<array{label:string, ok:bool, detail:string}> $checks
+     * @param array<array{label:string, ok:bool, detail:string, optional?:bool}> $checks
      */
     public static function checksSummary(array $checks, bool $open): string
     {
         return '<details class="card"' . ($open ? ' open' : '') . '><summary>' . self::icon('check_circle', 24)
-            . '<span>Kontrola serveru: vše v pořádku</span>' . self::icon('expand_more', 24, 'chev') . '</summary>'
+            . '<span>Kontrola serveru: ' . (in_array(false, array_column($checks, 'ok'), true) ? 'vše potřebné v pořádku, jedno upozornění' : 'vše v pořádku') . '</span>' . self::icon('expand_more', 24, 'chev') . '</summary>'
             . self::checks($checks) . '</details>';
     }
 

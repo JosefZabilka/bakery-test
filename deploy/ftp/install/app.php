@@ -150,7 +150,8 @@ if ($method === 'POST' && ($_POST['action'] ?? '') === 'install') {
                         ? 'Nahrajte web pro zákazníky (obsah složky <code>www/</code> z&nbsp;<code>bakery-website.zip</code>) do stejné složky.'
                         : 'Nahrajte web pro zákazníky (obsah složky <code>www/</code> z&nbsp;<code>bakery-website.zip</code>) na <code class="long">' . $e($web) . '</code> a&nbsp;v&nbsp;jeho souboru <code>config.js</code> vyplňte <code class="long">apiUrl: \'' . $e($system) . '\'</code>.',
                     'Přihlaste se do <a href="' . $e($system) . '/admin/">administrace</a>.',
-                    'V&nbsp;Nastavení vyplňte údaje pekárny a&nbsp;u&nbsp;e-mailů server SMTP (údaje dává hosting k&nbsp;e-mailové schránce).',
+                    'V&nbsp;Nastavení vyplňte údaje pekárny. E-maily zákazníkům zatím odchází funkcí mail() hostingu z&nbsp;adresy <code class="long">' . $e(Installer::senderFor($web)) . '</code>'
+                        . ' (změníte ji v&nbsp;Nastavení › E-maily › Odesílání, kde je i&nbsp;zkušební e-mail). Spolehlivější doručení dá server SMTP k&nbsp;vaší e-mailové schránce; adresa odesílatele má být na vaší doméně a&nbsp;doména mít záznam SPF, který hosting povoluje.',
                     'Ukázkovou nabídku v&nbsp;Produktech upravte nebo smažte.',
                 ])
                 . $toAdmin($system . '/admin/')

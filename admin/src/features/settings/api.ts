@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { AppearanceValues, BakeryValues, GroupResponse } from './model';
+import type { AppearanceValues, BakeryValues, EmailValues, GroupResponse } from './model';
 
-type Groups = { bakery: BakeryValues; appearance: AppearanceValues };
+type Groups = { bakery: BakeryValues; appearance: AppearanceValues; email: EmailValues };
 export type SettingsGroup = keyof Groups;
 
 const keyOf = (group: SettingsGroup) => ['settings', group] as const;
@@ -17,15 +17,15 @@ function useStore<G extends SettingsGroup>(group: G) {
   const qc = useQueryClient();
   return (data: GroupResponse<Groups[G]>) => {
     qc.setQueryData(keyOf(group), data);
-    void qc.invalidateQueries({ queryKey: ['public'] });
+    void qc.invalidateQueries({ queryKey: group === 'email' ? ['emails'] : ['public'] });
   };
 }
 
-/** PUT /admin/settings/{group} with only the changed keys. */
+/** PUT /admin/settings/{group} with only the changed keys (email: the password goes as plain text, see sendingChanges). */
 export function useSaveSettings<G extends SettingsGroup>(group: G) {
   const store = useStore(group);
   return useMutation({
-    mutationFn: (values: Partial<Groups[G]>) => api.put<GroupResponse<Groups[G]>>(`/admin/settings/${group}`, { values }),
+    mutationFn: (values: G extends 'email' ? Record<string, string | number> : Partial<Groups[G]>) => api.put<GroupResponse<Groups[G]>>(`/admin/settings/${group}`, { values }),
     onSuccess: store,
   });
 }
@@ -51,4 +51,15 @@ type PublicSettings = { openingHours: { weekday: number; open: string; close: st
 /** Opening hours as the website shows them (same cache entry as the other /public/settings reads). */
 export function useOpeningHours() {
   return useQuery({ queryKey: ['public', 'settings'], queryFn: () => api.get<PublicSettings>('/public/settings'), staleTime: 60_000, select: (d) => d.openingHours });
+}
+
+export type TestEmailResult = { sent: true; to: string; mode: string };
+
+/** POST /admin/settings/email/test: sends now through the saved way; errors carry `extra.detail` (raw SMTP / mail() error). */
+export function useTestEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (to: string) => api.post<TestEmailResult>('/admin/settings/email/test', { to }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['emails', 'templates'] }),
+  });
 }
