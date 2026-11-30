@@ -290,9 +290,13 @@ export function ProductPanel({ product: initial, categories, openDays, onClose, 
           label="Kategorie"
           value={form.category}
           error={fields.category}
-          helper={product ? 'Určuje sekci v Co pečeme a filtr v Nabídce na webu.' : 'Chléb, Pečivo, Sladké nebo Vánočka – sekce v Co pečeme.'}
+          helper={categories.find((c) => c.slug === form.category)?.archived ? 'Kategorie je v archivu: produkt na webu není vidět.' : 'Určuje sekci v Co pečeme a filtr v Nabídce na webu.'}
           onChange={(e) => set('category', e.target.value)}
-          options={[{ value: '', label: 'Vyberte kategorii', disabled: true }, ...categories.map((c) => ({ value: c.slug, label: c.name }))]}
+          // Archived categories only for a product already in one (T-1193); new ones go to active categories.
+          options={[
+            { value: '', label: 'Vyberte kategorii', disabled: true },
+            ...categories.filter((c) => !c.archived || c.slug === initial?.category.slug).map((c) => ({ value: c.slug, label: c.archived ? `${c.name} (v archivu)` : c.name })),
+          ]}
         />
         <div className={styles.row2}>
           <Input label="Cena za kus" unit="Kč" inputMode="numeric" value={form.priceCzk} error={fields.priceCzk} onChange={(e) => set('priceCzk', e.target.value)} />

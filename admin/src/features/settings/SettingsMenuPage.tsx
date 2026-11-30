@@ -14,6 +14,7 @@ const SUBTITLES: Record<string, string> = {
   '/doruceni': 'Velké objednávky',
   '/emaily': 'Šablony a odesílání',
   '/uzivatele': 'Kdo má přístup',
+  '/napojeni-na-web': 'Návod, adresa webu a klíče',
   '/kategorie-webu': 'Fotky a texty kategorií',
   '/stav-systemu': 'Fronta e-mailů a exporty',
 };

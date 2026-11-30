@@ -89,7 +89,8 @@ export type CartLine = { productId: number; name?: string; requested: number; qt
 export type CartCheck = { lines: CartLine[]; items: { productId: number; qty: number }[]; pieces: number; totalCzk: number; changed: boolean };
 
 export type Photo = { src: string; thumb?: string; width: number | null; height: number | null; sources: { avif?: string; webp?: string; jpg?: string } | []; alt?: string };
-export type Category = { slug: string; name: string };
+/** `archived` only in the admin product list (Produkty tabs): hidden on the website with its products. */
+export type Category = { slug: string; name: string; archived?: boolean };
 
 export type Product = {
   id: number;

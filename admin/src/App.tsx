@@ -29,6 +29,8 @@ export const routes: RouteObject[] = [
       // P02: full screen over the shell (the shell keeps the sign-in check).
       { path: '/vyroba/dilna', lazy: guarded('production.manage', 'Výroba', async () => (await import('./features/production/WorkshopModePage')).WorkshopModePage) },
       { path: '/produkty', lazy: async () => ({ Component: (await import('./features/products/ProductsPage')).ProductsPage }) },
+      { path: '/produkty/kategorie', lazy: guarded('products.manage', 'Kategorie', async () => (await import('./features/categories/ProductCategoriesPage')).ProductCategoriesPage) },
+      { path: '/napojeni-na-web', lazy: guarded('web.manage', 'Napojení na web', async () => (await import('./features/web-connection/WebConnectionPage')).WebConnectionPage) },
       { path: '/kategorie-webu', lazy: async () => ({ Component: (await import('./features/categories/CategoriesPage')).CategoriesPage }) },
       { path: '/nastaveni', lazy: async () => ({ Component: (await import('./features/settings/SettingsMenuPage')).SettingsMenuPage }) },
       { path: '/nastaveni/pekarna', lazy: guarded('web.manage', 'Pekárna', async () => (await import('./features/settings/BakeryPage')).BakeryPage) },

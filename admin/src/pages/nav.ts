@@ -22,6 +22,7 @@ export const NAV: NavEntry[] = [
   { section: 'NASTAVENÍ', to: '/doruceni', icon: 'local_shipping', label: 'Doručení', permission: 'delivery.manage' },
   { section: 'NASTAVENÍ', to: '/emaily', icon: 'mail', label: 'E-maily', permission: 'settings.manage' },
   { section: 'NASTAVENÍ', to: '/uzivatele', icon: 'group', label: 'Uživatelé a role', permission: 'users.manage' },
+  { section: 'NASTAVENÍ', to: '/napojeni-na-web', icon: 'link', label: 'Napojení na web', permission: 'web.manage' },
   { section: 'NASTAVENÍ', to: '/kategorie-webu', icon: 'storefront', label: 'Kategorie na webu', permission: 'web.manage' },
   { section: 'NASTAVENÍ', to: '/stav-systemu', icon: 'monitor_heart', label: 'Stav systému', permission: 'system.view' },
 ];

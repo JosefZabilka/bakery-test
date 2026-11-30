@@ -1,0 +1,93 @@
+/* Napojení na web (T-1191 WN01–WN08, NS13–NS17): main column + right column 360 on desktop. */
+.page { display: flex; flex-direction: column; gap: 20px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.main, .aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.aside { position: sticky; top: 16px; }
+.card { display: flex; flex-direction: column; gap: 12px; padding: 20px 24px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; color: var(--text-primary); font: 400 14px/22px var(--font-sans); }
+.card p { margin: 0; }
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.loadError { display: flex; align-items: flex-start; gap: 12px; }
+.loadError > [role='alert'] { flex: 1; }
+.bannerAction { margin-top: 8px; }
+.card code, .steps code, .faq code, .links code, .facts code { font: 400 13px/20px 'Fira Mono', ui-monospace, monospace; color: var(--text-primary); overflow-wrap: anywhere; }
+.textLink { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.inlineLink { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.inlineLink:focus-visible, .textLink:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 2px; }
+.note { display: flex; gap: 8px; padding: 12px; border-radius: 8px; background: var(--bg-subtle); color: var(--text-secondary); font: 400 13px/20px var(--font-sans); }
+.note svg { flex: none; margin-top: 2px; }
+/* Situation choice cards (radio cards) */
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.modeCard { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-default); border-radius: 8px; background: var(--bg-surface); cursor: pointer; }
+.modeCard input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.modeCard:hover { border-color: var(--border-input); }
+.modeOn { border: 2px solid var(--accent-default); padding: 13px 15px; background: var(--accent-subtle); }
+.modeCard:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.explainer summary { color: var(--accent-text); cursor: pointer; font: 500 14px/20px var(--font-sans); }
+.explainer p { margin-top: 8px; }
+/* Steps: DS card with a 28 px number circle (accent/subtle + accent/text; done = success; skipped = muted). */
+.steps { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.step { scroll-margin-top: 16px; }
+.stepHead { display: flex; align-items: center; gap: 12px; }
+.stepNo { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-subtle); color: var(--accent-text); font: 600 14px/20px var(--font-sans); }
+.stepDone { background: var(--success-bg); color: var(--success-fg); }
+.stepSkipped { background: var(--bg-page); }
+.stepSkipped .stepNo { background: var(--bg-muted); color: var(--text-muted); }
+.stepSkipped h2 { color: var(--text-muted); }
+.stepBody { display: flex; flex-direction: column; gap: 12px; padding-left: 40px; }
+.list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 20px; }
+.code { margin: 0; border-radius: 8px; background: var(--bg-subtle); overflow: hidden; }
+.codeHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 0 16px; }
+.code pre { margin: 0; padding: 4px 16px 12px; overflow-x: auto; white-space: pre; }
+.links { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border-default); border-radius: 8px; }
+.links li { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border-default); }
+.links li:last-child { border-bottom: 0; }
+/* Test */
+.test { display: flex; flex-direction: column; gap: 12px; }
+.testForm { display: flex; align-items: flex-start; gap: 12px; }
+.testForm > :first-child { flex: 1; }
+.testForm > button { margin-top: 24px; }
+/* FAQ accordion: row 14/16, Body strong + chevron, divider; answer padding 0/16/16. */
+.faq { border: 1px solid var(--border-default); border-radius: 8px; }
+.faqItem { border-bottom: 1px solid var(--border-default); }
+.faqItem:last-child { border-bottom: 0; }
+.faqItem summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.faqItem summary::-webkit-details-marker { display: none; }
+.faqItem summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.faqItem[open] .faqIcon { transform: rotate(180deg); }
+.faqIcon { flex: none; color: var(--text-secondary); transition: transform 150ms; }
+.faqItem p { padding: 0 16px 16px; }
+/* Right column */
+.facts { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.fact { display: flex; flex-direction: column; gap: 2px; }
+.fact dd { margin: 0; overflow-wrap: anywhere; }
+.factValue { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.toc ol { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.toc a { color: var(--accent-text); text-decoration: none; font: 400 14px/20px var(--font-sans); }
+.toc a:hover { text-decoration: underline; }
+.tocSkipped a { color: var(--text-muted); }
+/* Klíče a domény */
+.keysLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.radios { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.radios legend { margin-bottom: 8px; padding: 0; }
+.fieldError { color: var(--danger-fg); font: 400 12px/16px var(--font-sans); }
+.keyList { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.keyRow { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-default); }
+.keyRow:last-child { border-bottom: 0; }
+.keyText { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.revoke { color: var(--danger-fg) !important; }
+.secret { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.secretValue { display: block; width: 100%; padding: 12px 16px; border-radius: 8px; background: var(--bg-subtle); font: 400 13px/20px 'Fira Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
+.dialogForm { display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 1199px) { .layout { grid-template-columns: minmax(0, 1fr) 300px; } .modes { grid-template-columns: minmax(0, 1fr); } }
+/* WNM01/WNM02: stacked, installation card on top, check button full width. */
+@media (max-width: 899px) {
+  .layout, .keysLayout { grid-template-columns: minmax(0, 1fr); }
+  .aside { position: static; order: -1; }
+  .aside > nav { display: none; }
+  .card { padding: 16px; }
+  .stepBody { padding-left: 0; }
+  .links li { grid-template-columns: minmax(0, 1fr) auto; }
+  .links li > span { grid-column: 1 / -1; }
+  .testForm { flex-direction: column; align-items: stretch; }
+  .testForm > button { margin-top: 0; width: 100%; }
+}

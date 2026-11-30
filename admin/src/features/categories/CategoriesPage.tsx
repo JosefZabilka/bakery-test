@@ -43,13 +43,13 @@ export function CategoriesPage() {
             Zkusit znovu
           </Button>
         </div>
-      ) : list.data.categories.length === 0 ? (
+      ) : list.data.categories.every((c) => c.archivedAt !== null) ? (
         <EmptyState icon="inventory_2" title="Zatím žádné kategorie">
-          Kategorie Chléb, Pečivo, Sladké a Vánočka přidá úvodní nastavení pekárny.
+          Kategorie přidáte v Produkty › Kategorie.
         </EmptyState>
       ) : (
         <ul className={styles.grid}>
-          {list.data.categories.map((c) => (
+          {list.data.categories.filter((c) => c.archivedAt === null).map((c) => (
             <li key={c.id} className={styles.card}>
               {c.photo ? <img src={c.photo.src} alt="" className={styles.photo} width={320} height={180} loading="lazy" /> : <span className={styles.noPhoto}>Bez fotky</span>}
               <div className={styles.body}>

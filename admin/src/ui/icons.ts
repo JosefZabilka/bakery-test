@@ -58,6 +58,16 @@ import shopping_cart from '@material-symbols/svg-400/outlined/shopping_cart.svg?
 import palette from '@material-symbols/svg-400/outlined/palette.svg?raw';
 import upload from '@material-symbols/svg-400/outlined/upload.svg?raw';
 import language from '@material-symbols/svg-400/outlined/language.svg?raw';
+import drag_indicator from '@material-symbols/svg-400/outlined/drag_indicator.svg?raw';
+import arrow_upward from '@material-symbols/svg-400/outlined/arrow_upward.svg?raw';
+import arrow_downward from '@material-symbols/svg-400/outlined/arrow_downward.svg?raw';
+import archive from '@material-symbols/svg-400/outlined/archive.svg?raw';
+import unarchive from '@material-symbols/svg-400/outlined/unarchive.svg?raw';
+import open_in_new from '@material-symbols/svg-400/outlined/open_in_new.svg?raw';
+import content_copy from '@material-symbols/svg-400/outlined/content_copy.svg?raw';
+import link from '@material-symbols/svg-400/outlined/link.svg?raw';
+import code from '@material-symbols/svg-400/outlined/code.svg?raw';
+import key from '@material-symbols/svg-400/outlined/key.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -121,6 +131,16 @@ export const icons = {
   backspace: pathOf(backspace),
   local_shipping: pathOf(local_shipping),
   shopping_cart: pathOf(shopping_cart),
+  drag_indicator: pathOf(drag_indicator),
+  arrow_upward: pathOf(arrow_upward),
+  arrow_downward: pathOf(arrow_downward),
+  archive: pathOf(archive),
+  unarchive: pathOf(unarchive),
+  open_in_new: pathOf(open_in_new),
+  content_copy: pathOf(content_copy),
+  link: pathOf(link),
+  code: pathOf(code),
+  key: pathOf(key),
 } as const;
 
 export type IconName = keyof typeof icons;

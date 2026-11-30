@@ -5,7 +5,7 @@ import { czk } from '../../lib/format';
 import { useOpenWeekdays } from '../../lib/shop';
 import { Alert } from '../../ui/Alert';
 import { Badge } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
+import { Button, ButtonLink } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icon';
@@ -53,7 +53,7 @@ export function ProductsPage() {
 
   const counts = all.data?.categories ?? list.data?.categories ?? [];
   const total = all.data?.total ?? list.data?.total ?? 0;
-  const tabs = [{ id: '', label: `Vše ${total}` }, ...counts.map((c) => ({ id: c.slug, label: `${c.name} ${c.count}` }))];
+  const tabs = [{ id: '', label: `Vše ${total}` }, ...counts.map((c) => ({ id: c.slug, label: `${c.name}${c.archived ? ' (archiv)' : ''} ${c.count}` }))];
 
   const setVisible = (p: Product, visible: boolean) => {
     setError(null);
@@ -106,9 +106,14 @@ export function ProductsPage() {
         title="Produkty"
         lead="Co zákazníci vidí v Nabídce a v sekcích Co pečeme. Změny se na webu ukážou do minuty."
         actions={
-          <Button icon="add" onClick={() => setPanel({ mode: 'new' })}>
-            Přidat produkt
-          </Button>
+          <>
+            <ButtonLink to="/produkty/kategorie" variant="secondary" icon="edit">
+              Kategorie
+            </ButtonLink>
+            <Button icon="add" onClick={() => setPanel({ mode: 'new' })}>
+              Přidat produkt
+            </Button>
+          </>
         }
       />
 

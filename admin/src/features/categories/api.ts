@@ -12,7 +12,15 @@ export type WebCategory = {
   facts: string[];
   tips: string[];
   photo: Photo | null;
+  /** Products visible on the website. */
   productCount: number;
+  /** Products that aren't deleted (also hidden ones): they block a plain delete. */
+  productTotal: number;
+  sort: number;
+  /** ISO time; null = active. Archived categories are hidden on the website with their products. */
+  archivedAt: string | null;
+  /** Active and at least one visible product. */
+  onWeb: boolean;
 };
 
 export type CategoryInput = { name: string; title: string | null; lead: string | null; facts: string[]; tips: string[]; photoAlt?: string | null };
@@ -29,6 +37,46 @@ function useCategoryWrite<V>(fn: (v: V) => Promise<{ category: WebCategory }>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['categories'] });
+      void qc.invalidateQueries({ queryKey: ['products'] });
+    },
+  });
+}
+
+/** Produkty › Kategorie (T-1193): structure of the catalogue, products.manage. */
+export type CategoryName = { name: string; slug?: string };
+export type DeleteChoice = { products: 'move'; moveTo: number } | { products: 'delete' } | Record<string, never>;
+export type DeleteResult = { deleted: number; products: number; movedTo: WebCategory | null };
+
+export const useCreateCategory = () => useCategoryWrite((input: CategoryName) => api.post<{ category: WebCategory }>('/admin/categories', input));
+export const useRenameCategory = () => useCategoryWrite(({ id, ...input }: Partial<CategoryName> & { id: number }) => api.patch<{ category: WebCategory }>(`/admin/categories/${id}`, input));
+export const useArchiveCategory = () =>
+  useCategoryWrite(({ id, archive }: { id: number; archive: boolean }) => api.post<{ category: WebCategory }>(`/admin/categories/${id}/${archive ? 'archive' : 'restore'}`));
+
+/** Sets the new order in the cache right away (the list moves at once), then saves; a failure refetches. */
+export function useReorderCategories() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => api.put<{ categories: WebCategory[] }>('/admin/categories/order', { ids }),
+    onMutate: (ids) => {
+      qc.setQueryData<{ categories: WebCategory[] }>(['categories', 'web'], (old) => {
+        if (!old) return old;
+        const byId = new Map(old.categories.map((c) => [c.id, c]));
+        const active = ids.map((id) => byId.get(id)).filter((c): c is WebCategory => Boolean(c)).map((c, i) => ({ ...c, sort: i + 1 }));
+        return { categories: [...active, ...old.categories.filter((c) => c.archivedAt !== null)] };
+      });
+    },
+    onSuccess: (data) => qc.setQueryData(['categories', 'web'], data),
+    onError: () => void qc.invalidateQueries({ queryKey: ['categories'] }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['products'] }),
+  });
+}
+
+export function useDeleteCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, choice }: { id: number; choice: DeleteChoice }) => api.delete<DeleteResult>(`/admin/categories/${id}`, choice),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['categories'] });
       void qc.invalidateQueries({ queryKey: ['products'] });

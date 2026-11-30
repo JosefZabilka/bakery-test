@@ -25,6 +25,10 @@ const category = (over: Partial<WebCategory> = {}): WebCategory => ({
   tips: [],
   photo: null,
   productCount: 6,
+  productTotal: 6,
+  sort: 1,
+  archivedAt: null,
+  onWeb: true,
   ...over,
 });
 
