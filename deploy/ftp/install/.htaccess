@@ -1,9 +1,14 @@
 # One-time browser installer (docs/install-ftp.md). Only index.php answers; app.php is included
-# by it. After the install it locks itself; delete this folder by FTP.
+# by it (markup in view.php + style.css, inlined). After the install it locks itself; delete this folder by FTP.
 DirectoryIndex index.php
 # The website's .htaccess turns DirectorySlash off; /install must still redirect to /install/.
 DirectorySlash On
 RewriteEngine On
 RewriteRule ^$ - [L]
 RewriteRule ^index\.php$ - [L]
+# The page's self-hosted fonts; everything else (app.php, view.php, style.css…) stays hidden.
+RewriteRule ^fonts/[a-z0-9-]+\.woff2$ - [L]
 RewriteRule ^ - [R=404,L]
+<IfModule mod_mime.c>
+  AddType font/woff2 .woff2
+</IfModule>

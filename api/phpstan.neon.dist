@@ -6,4 +6,6 @@ parameters:
         - public
         - tests
         - db
+        # Markup of the browser installer (loaded by tests/Unit/InstallPageTest.php).
+        - ../deploy/ftp/install/view.php
     tmpDir: .phpstan.cache
