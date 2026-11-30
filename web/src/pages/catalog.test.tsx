@@ -328,3 +328,45 @@ describe('Hledání desktop (W-D07)', () => {
     expect(field).toHaveFocus();
   });
 });
+
+describe('categories from the admin (T-1193)', () => {
+  const pageOf = (c: Category, extra: Partial<CategoryResponse> = {}): CategoryResponse => ({
+    category: c,
+    date: '2026-11-28',
+    bookable: true,
+    products: [{ ...card(9, 'Mazanec', { category: { slug: c.slug, name: c.name } }), nextAvailable: null }],
+    empty: false,
+    others: [],
+    offerCount: 3,
+    ...extra,
+  });
+
+  it('the menu lists the categories in the admin order, a new one included', async () => {
+    const user = userEvent.setup();
+    const kolace = cat('kolace-a-buchty', 'Koláče a buchty');
+    fakeApi({
+      ...base,
+      'GET /public/categories': () => ({ status: 200, body: { categories: [kolace, cat('chleb', 'Chléb'), cat('pecivo', 'Pečivo')] } }),
+      'GET /public/categories/kolace-a-buchty': () => ({ status: 200, body: pageOf(kolace) }),
+    });
+    renderAt('/co-peceme/kolace-a-buchty');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Koláče a buchty' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const menu = await screen.findByRole('navigation', { name: 'Hlavní menu' });
+    await waitFor(() => expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(expect.arrayContaining(['Koláče a buchty', 'Chléb', 'Pečivo'])));
+    const names = within(menu).getAllByRole('link').map((a) => a.textContent);
+    expect(names.indexOf('Koláče a buchty')).toBeLessThan(names.indexOf('Chléb'));
+    expect(within(menu).queryByRole('link', { name: 'Vánočka' })).toBeNull();
+  });
+
+  it('«teď nepečeme» falls back to a category that still exists', async () => {
+    fakeApi({
+      ...base,
+      'GET /public/categories/vanocka': () => ({ status: 200, body: pageOf(cat('vanocka', 'Vánočka'), { products: [], empty: true, others: [cat('kolace', 'Koláče')] }) }),
+    });
+    renderAt('/co-peceme/vanocka');
+    expect(await screen.findByRole('heading', { name: 'Vánočky teď nepečeme' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Koláče' })).toHaveAttribute('href', '/co-peceme/kolace');
+    expect(screen.queryByRole('link', { name: 'Sladké pečivo' })).toBeNull();
+  });
+});

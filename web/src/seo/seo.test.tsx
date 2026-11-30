@@ -42,6 +42,8 @@ const api = {
   'GET /public/settings': () => ({ status: 200, body: SETTINGS }),
   'GET /public/days': () => ({ status: 200, body: DAYS }),
   'GET /public/home': () => ({ status: 200, body: HOME }),
+  // A category added in the admin (T-1193) shows in the menu of every prerendered page.
+  'GET /public/categories': () => ({ status: 200, body: { categories: [...HOME.categories, cat('kolace', 'Koláče')] } }),
   'GET /public/products/kvaskovy': () => ({ status: 200, body: DETAIL }),
 };
 

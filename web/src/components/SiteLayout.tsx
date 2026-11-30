@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useMe } from '../account/api';
 import { loginPath } from '../account/returnTo';
-import { useDays, useSettings } from '../api/queries';
+import { useCategories, useDays, useSettings } from '../api/queries';
 import { cartPieces, useCart } from '../cart/cart';
 import { announcementSuffix } from '../delivery/model';
 import { announcement } from '../lib/announcement';
@@ -14,13 +14,6 @@ import { HeaderSearch } from '../search/HeaderSearch';
 import { categoryPath } from '../lib/paths';
 import styles from './SiteLayout.module.css';
 
-const CATEGORIES = [
-  { slug: 'chleb', label: 'Chléb' },
-  { slug: 'pecivo', label: 'Pečivo' },
-  { slug: 'sladke', label: 'Sladké' },
-  { slug: 'vanocka', label: 'Vánočka' },
-];
-
 function isAuthPage(pathname: string): boolean {
   return ['/prihlaseni', '/registrace', '/zapomenute-heslo', '/ucet/overeni-emailu', '/ucet/nove-heslo'].includes(pathname);
 }
@@ -29,6 +22,8 @@ export function SiteLayout() {
   const { pathname, hash, search } = useLocation();
   const settings = useSettings();
   const days = useDays();
+  // «Co pečeme» in the menu: the categories the website shows, in the admin's order (T-1193).
+  const categories = useCategories().data?.categories ?? [];
   const cart = useCart();
   const me = useMe();
   // Signed out (or not known yet, e.g. prerendered HTML): login, back to this page afterwards.
@@ -84,10 +79,10 @@ export function SiteLayout() {
                   <Icon name="chevron_right" size={24} />
                 </Link>
                 <ul className={styles.menuSubs}>
-                  {CATEGORIES.map((c) => (
+                  {categories.map((c) => (
                     <li key={c.slug}>
                       <Link to={categoryPath(c.slug)} className={styles.menuSub}>
-                        {c.label}
+                        {c.name}
                       </Link>
                     </li>
                   ))}

@@ -106,8 +106,11 @@ export function useHome() {
   return useQuery(homeQuery());
 }
 
+/** Categories the website shows, in the admin's order (menu «Co pečeme», search). Prerendered on every page. */
+export const categoriesQuery = () => queryOptions({ queryKey: ['categories'], queryFn: () => api.get<CategoriesResponse>('/public/categories'), staleTime: 5 * 60_000 });
+
 export function useCategories() {
-  return useQuery({ queryKey: ['categories'], queryFn: () => api.get<CategoriesResponse>('/public/categories'), staleTime: 5 * 60_000 });
+  return useQuery(categoriesQuery());
 }
 
 export const categoryQuery = (slug: string) =>

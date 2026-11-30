@@ -79,7 +79,8 @@ export type Day = {
 
 export type DaysResponse = { days: Day[]; firstBookable: string | null };
 
-export type CategorySlug = 'chleb' | 'pecivo' | 'sladke' | 'vanocka';
+/** Web address of a category; the owner adds and renames categories in the admin (T-1193), so any string. */
+export type CategorySlug = string;
 
 /** API photo: `thumb` = smallest width, WebP when it exists, else JPEG (≤ 160 px for lists, cart, profile), `alt` = the owner's description ('' = none). */
 export type Photo = { src: string; thumb?: string; width: number | null; height: number | null; sources: Record<string, string> | []; alt?: string };

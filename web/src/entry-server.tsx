@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { prerender } from 'react-dom/static';
 import { createStaticHandler, createStaticRouter, matchRoutes, StaticRouterProvider } from 'react-router';
 import { setApiOrigin } from './api/client';
-import { categoryQuery, daysQuery, homeQuery, productQuery, settingsQuery } from './api/queries';
+import { categoriesQuery, categoryQuery, daysQuery, homeQuery, productQuery, settingsQuery } from './api/queries';
 import { routes } from './App';
 import { HeadCollector, type PageHead } from './seo/head';
 
@@ -26,7 +26,8 @@ const PAGE_MODULES: Record<string, string> = {
 
 /** Queries a page shows on first render; the rest (stock of the Nabídka, search) stay live in the browser. */
 function queriesFor(pathname: string): FetchQueryOptions<unknown, Error, unknown, readonly unknown[]>[] {
-  const list: FetchQueryOptions<unknown, Error, unknown, readonly unknown[]>[] = [settingsQuery(), daysQuery()] as never;
+  // categoriesQuery: the menu's «Co pečeme» links on every page.
+  const list: FetchQueryOptions<unknown, Error, unknown, readonly unknown[]>[] = [settingsQuery(), daysQuery(), categoriesQuery()] as never;
   const ids = (matchRoutes(routes, pathname) ?? []).map((m) => m.route.path ?? (m.route.index ? '/' : ''));
   const params = matchRoutes(routes, pathname)?.at(-1)?.params ?? {};
   if (ids.includes('/')) list.push(homeQuery() as never);

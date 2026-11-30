@@ -21,8 +21,6 @@ import { Picture } from '../ui/Picture';
 import { NotFoundPage } from './NotFoundPage';
 import styles from './CategoryPage.module.css';
 
-const ORDER = ['chleb', 'pecivo', 'sladke', 'vanocka'];
-
 /** Day the category can be reserved for: the page's day when something is available, else the first «Znovu v …». */
 export function reserveDay(data: Pick<CategoryResponse, 'date' | 'products'>): string | null {
   if (data.products.some((p) => p.availability === 'available' || p.availability === 'last')) return data.date;
@@ -97,7 +95,10 @@ export function CategoryPage() {
   const shop = settings.data?.shop;
   const day = data ? reserveDay(data) : null;
   const listed = data?.products ?? [];
-  const others = data ? [...data.others].sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug)) : undefined;
+  // In the admin's order (the API sends them sorted).
+  const others = data?.others;
+  // «Teď nepečeme» suggests the copy's sister category, or the first one that exists now.
+  const fallback = others?.find((o) => o.slug === copy.fallback.slug) ? copy.fallback : others?.[0] ? { slug: others[0].slug, label: others[0].name } : null;
   const offerLink = `Celá nabídka${data && data.offerCount > 0 ? ` (${kinds(data.offerCount)})` : ''}`;
   const overline = data ? `Rezervace na ${dayWord(data.date, today, true)}` : 'Rezervace na zítřek';
   const name = category?.name ?? '';
@@ -190,9 +191,11 @@ export function CategoryPage() {
             <h3 className={styles.h3}>{copy.empty}</h3>
             <p className={styles.muted}>{`${copy.empty}. Do té doby si vyberte něco jiného z naší pece.`}</p>
             <div className={styles.emptyButtons}>
-              <ButtonLink to={`/co-peceme/${copy.fallback.slug}`} variant="secondary" fullWidth="mobile">
-                {copy.fallback.label}
-              </ButtonLink>
+              {fallback ? (
+                <ButtonLink to={`/co-peceme/${fallback.slug}`} variant="secondary" fullWidth="mobile">
+                  {fallback.label}
+                </ButtonLink>
+              ) : null}
               <ButtonLink to="/nabidka" variant="ghost" fullWidth="mobile">
                 Celá nabídka
               </ButtonLink>

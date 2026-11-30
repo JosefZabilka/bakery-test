@@ -25,8 +25,6 @@ import { ProductCard } from '../ui/ProductCard';
 import { EditBanner } from '../components/EditBanner';
 import styles from './OfferPage.module.css';
 
-const CATEGORY_ORDER = ['chleb', 'pecivo', 'sladke', 'vanocka'];
-
 /** Days shown as tabs: open and orderable (sold-out days stay, they show W-M05). */
 export function offerDays(days: Day[]): Day[] {
   return days.filter((d) => d.open && (d.bookable || d.soldOut));
@@ -76,7 +74,8 @@ export function OfferPage() {
   const categories = useMemo(() => {
     const seen = new Map<string, string>();
     (products.data?.products ?? []).forEach((p) => seen.set(p.category.slug, p.category.name));
-    return [...seen].sort((a, b) => CATEGORY_ORDER.indexOf(a[0]) - CATEGORY_ORDER.indexOf(b[0]));
+    // The API lists products by category order (admin › Kategorie), so first seen = first in order.
+    return [...seen];
   }, [products.data]);
 
   const shop = settings.data?.shop;
