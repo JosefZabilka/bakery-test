@@ -149,7 +149,7 @@ function hhmm(iso: string): string {
 type LoginProblem = { kind: 'wrong' } | { kind: 'locked'; until: string } | { kind: 'other'; message: string };
 
 export function LoginPage() {
-  usePageMeta('Přihlášení', { noindex: true, description: 'Přihlaste se a mějte své rezervace a oblíbené pečivo po ruce.' });
+  usePageMeta('Přihlášení', { noindex: true, description: 'Přihlaste se a mějte své rezervace po ruce.' });
   const me = useMe();
   const returnTo = useReturnTo();
   const location = useLocation();

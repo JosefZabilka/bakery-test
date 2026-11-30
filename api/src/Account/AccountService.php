@@ -6,7 +6,6 @@ namespace Bakery\Account;
 
 use Bakery\Audit\AuditLog;
 use Bakery\Catalog\Media;
-use Bakery\Catalog\ProductService;
 use Bakery\Http\ApiError;
 use Bakery\Pickup\PickupCalendar;
 use Bakery\Pickup\ShopService;
@@ -18,7 +17,7 @@ use Bakery\Support\Database;
 
 /**
  * The customer's profile (W-M26–W-M28, W-D08): contact and address, own reservations
- * (made under the account or with its e-mail, Q11), favourites and "Objednat znovu".
+ * (made under the account or with its e-mail, Q11) and "Objednat znovu".
  */
 final class AccountService
 {
@@ -32,7 +31,6 @@ final class AccountService
         private readonly PickupCalendar $calendar,
         private readonly ReservationRepository $repo,
         private readonly ReservationService $reservations,
-        private readonly ProductService $products,
         private readonly ShopService $shop,
         private readonly AuditLog $audit,
         private readonly Media $media,
@@ -174,32 +172,6 @@ final class AccountService
             'editState' => $row['fulfilment'] === 'delivery' && $view['cancelState'] === 'allowed' ? 'disabled' : $view['cancelState'],
             'editUntil' => $view['cancelUntil'],
         ];
-    }
-
-    /**
-     * GET /me/favourites: the customer's most ordered products (pieces in non-cancelled
-     * orders) that are on the web offer, as product cards for the first bookable day.
-     *
-     * @return array<string, mixed>
-     */
-    public function favourites(CustomerSession $customer, mixed $limit): array
-    {
-        $limit = self::positiveInt($limit, 2, 8);
-        $ids = array_values(array_map('intval', Database::run($this->pdo, 'SELECT i.product_id FROM reservation_items i
-            JOIN reservations r ON r.id = i.reservation_id
-            JOIN products p ON p.id = i.product_id AND p.deleted_at IS NULL AND p.visible_on_web = 1
-            WHERE (r.customer_id = ? OR r.customer_email = ?) AND r.status <> \'cancelled\'
-            GROUP BY i.product_id ORDER BY SUM(i.qty) DESC, MAX(r.pickup_date) DESC, i.product_id LIMIT ' . $limit, [
-            $customer->customerId, $customer->email,
-        ])->fetchAll(\PDO::FETCH_COLUMN)));
-        $date = $this->offerDate(null);
-        if ($ids === []) {
-            return ['date' => $date->format('Y-m-d'), 'products' => []];
-        }
-        // FIELD() keeps the order of the ranking; the ids are integers from the DB.
-        $cards = $this->products->offerWhere($date, 'p.id IN (' . Database::placeholders($ids) . ')', $ids, 'FIELD(p.id, ' . implode(', ', $ids) . ')');
-
-        return ['date' => $date->format('Y-m-d'), 'products' => $cards];
     }
 
     /**

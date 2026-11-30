@@ -158,11 +158,6 @@ final class CustomerActions
         return Json::respond($response, $this->services->account()->validateEdit(self::customer($request), (int) $args['number'], Json::body($request)));
     }
 
-    public function favourites(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
-    {
-        return Json::respond($response, $this->services->account()->favourites(self::customer($request), $request->getQueryParams()['limit'] ?? null));
-    }
-
     /** @param array{token: string, expiresAt: \DateTimeImmutable, accountId: int} $result */
     private function signedIn(ResponseInterface $response, array $result, int $status): ResponseInterface
     {

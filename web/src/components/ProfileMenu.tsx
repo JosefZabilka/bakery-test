@@ -9,7 +9,6 @@ import styles from './ProfileMenu.module.css';
 
 const ITEMS: { href: string; label: string; icon: IconName }[] = [
   { href: '/ucet', label: 'Objednávky', icon: 'receipt_long' },
-  { href: '/ucet#oblibene', label: 'Oblíbené', icon: 'favorite' },
   { href: '/ucet#kontakt', label: 'Kontakt a adresa', icon: 'person' },
 ];
 

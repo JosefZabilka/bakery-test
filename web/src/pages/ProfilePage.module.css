@@ -38,9 +38,6 @@ a.rowText:hover .strong { text-decoration: underline; }
 .editBtn { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: var(--radius); background: transparent; color: var(--accent-crust); cursor: pointer; }
 .editBtn:hover { background: var(--bg-sunken); }
 .pager { display: flex; justify-content: space-between; gap: 16px; }
-.favourites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-/* Mobile shows the top 2, desktop up to 4 (W-M26 / W-D08). */
-.favourites > :nth-child(n + 3) { display: none; }
 .toastArea { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: center; }
 .skelTitle, .skelLine, .skelCard { display: block; border-radius: var(--radius); background: var(--bg-sunken); animation: pulse 1.4s ease-in-out infinite; }
 .skelTitle { width: 220px; height: 35px; }
@@ -56,7 +53,5 @@ a.rowText:hover .strong { text-decoration: underline; }
   .section + .section { padding-top: 24px; }
   .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .row { flex-wrap: nowrap; }
-  .favourites { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
-  .favourites > :nth-child(n + 3) { display: block; }
   .toastArea { left: auto; right: 24px; bottom: 24px; }
 }
