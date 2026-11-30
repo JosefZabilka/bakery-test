@@ -12,6 +12,7 @@ import { bakingDaysLabel } from '../lib/bakingDays';
 import { dayAcc, dayShort, onDay } from '../lib/czechDays';
 import { formatCzk, formatDay, formatPieces, formatTime } from '../lib/format';
 import { photoProps } from '../lib/photo';
+import { Picture } from '../ui/Picture';
 import { productPath } from '../lib/paths';
 import { DESKTOP, useMediaQuery } from '../lib/useMediaQuery';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -38,7 +39,10 @@ function nextBakingNote(product: Product, date: string, days: Day[]): string | u
 
 export function OfferPage() {
   usePageMeta('Nabídka – rezervace pečiva k vyzvednutí', {
-    description: 'Vyberte den, zarezervujte kváskový chléb, pečivo a koláče a vyzvedněte si je v Pekárně U Lípy. Platíte až při vyzvednutí.',
+    description: 'Chléb, pečivo, sladké i vánočky na jednom místě. Zarezervujte si na zítřek a vyzvedněte čerstvé v pekárně na Lipové 12.',
+    ogTitle: 'Nabídka pekárny U Lípy',
+    ogDescription: 'Chléb, pečivo, sladké i vánočky. Zarezervujte si na zítřek a vyzvedněte čerstvé.',
+    image: { src: '/img/og-nabidka.jpg', width: 1200, height: 630, alt: 'Rezervace pečiva na zítřek v Pekárně U Lípy' },
   });
   const [params, setParams] = useSearchParams();
   const desktop = useMediaQuery(DESKTOP);
@@ -185,7 +189,7 @@ export function OfferPage() {
           </div>
         ) : allSoldOut && day ? (
           <div className={styles.empty}>
-            <img className={styles.emptyPhoto} src="/img/bread-bag-716.jpg" alt="" width={358} height={220} />
+            <Picture name="bread-bag" widths={[720, 1280]} sizes="(min-width: 1024px) 720px, 100vw" alt="" width={358} height={220} className={styles.emptyPhoto} />
             <h2 className={styles.h2}>{`Na ${dayAcc(day.date)} už je vyprodáno`}</h2>
             <p className={styles.muted}>
               {`Všechno pečivo na ${dayAcc(day.date, false)} je zarezervované.`}
@@ -224,9 +228,9 @@ export function OfferPage() {
                   unavailableNote={p.availability === 'not_baked' ? bakingDaysLabel(p.bakingDays) : selected ? nextBakingNote(p, selected, tabs) : undefined}
                   onAdd={() => {
                     if (selected) cart.setDate(selected);
-                    cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.src ?? null }, 1);
+                    cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.thumb ?? p.photo?.src ?? null }, 1);
                   }}
-                  onChangeQty={(qty) => cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.src ?? null }, qty)}
+                  onChangeQty={(qty) => cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.thumb ?? p.photo?.src ?? null }, qty)}
                 />
               );
             })}

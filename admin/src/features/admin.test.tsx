@@ -267,6 +267,25 @@ describe('Produkty (E11–E24)', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Kváskový chléb', category: 'chleb', priceCzk: 89, dailyLimit: null, bakingDays: [2, 3, 4, 5, 6], visibleOnWeb: true });
   });
 
+  it('edits the photo description (alt text on the website) of a product that has a photo', async () => {
+    const photo = { src: '/media/mock/v2/k-668.jpg', thumb: '/media/mock/v2/k-160.jpg', width: 668, height: 835, sources: [] as [], alt: 'Kváskový chléb: bochník' };
+    const calls = mockApi({
+      ...me,
+      'GET /public/settings': { status: 200, body: { openingHours: [2, 3, 4, 5, 6].map((weekday) => ({ weekday, open: '07:00', close: '18:00' })) } },
+      'GET /admin/products': { status: 200, body: productList([product({ photo })]) },
+      'PATCH /admin/products/1': (c) => ({ status: 200, body: { product: product({ photo: { ...photo, alt: (c.body as { photoAlt: string }).photoAlt } }) } }),
+    });
+    renderApp('/produkty');
+    await userEvent.click(await screen.findByRole('button', { name: 'Upravit Kváskový chléb' }));
+    const panel = await screen.findByRole('dialog');
+    const alt = within(panel).getByLabelText('Popis fotky');
+    expect(alt).toHaveValue('Kváskový chléb: bochník');
+    await userEvent.clear(alt);
+    await userEvent.type(alt, 'Kváskový chléb nakrojený na prkénku');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Uložit produkt' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({ photoAlt: 'Kváskový chléb nakrojený na prkénku' }));
+  });
+
   it('saves «Jen ve vybrané dny» and shows the E18 retry state when the server fails', async () => {
     const calls = mockApi({
       ...me,

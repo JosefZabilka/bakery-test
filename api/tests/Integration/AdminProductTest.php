@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bakery\Tests\Integration;
 
+use Bakery\Support\Database;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Psr7\UploadedFile;
@@ -34,6 +35,16 @@ final class AdminProductTest extends ShopTestCase
         self::assertFalse($updated['visibleOnWeb']);
         self::assertSame(85, $updated['priceCzk']);
         self::assertSame(2, $this->countRows("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'product' AND entity_id = '{$p['id']}'"));
+
+        $alt = $this->json($this->request('PATCH', "/api/v1/admin/products/{$p['id']}", ['photoAlt' => '  Žitný   chléb na prkénku ']));
+        self::assertSame('Žitný chléb na prkénku', Database::run($this->pdo, 'SELECT photo_alt FROM products WHERE id = ?', [$p['id']])->fetchColumn(), (string) json_encode($alt));
+        $long = $this->request('PATCH', "/api/v1/admin/products/{$p['id']}", ['photoAlt' => str_repeat('a', 201)]);
+        self::assertSame(['photoAlt' => 'Popis fotky může mít nejvýš 200 znaků.'], $this->json($long)['error']['fields']);
+        $this->request('PATCH', "/api/v1/admin/products/{$p['id']}", ['photoAlt' => '']);
+        self::assertNull(Database::run($this->pdo, 'SELECT photo_alt FROM products WHERE id = ?', [$p['id']])->fetchColumn());
+        $withAlt = $this->json($this->request('POST', '/api/v1/admin/products', ['name' => 'Bageta', 'category' => 'pecivo', 'priceCzk' => 30, 'dailyLimit' => null, 'bakingDays' => [5], 'photoAlt' => 'Bageta']))['product'];
+        self::assertSame('Bageta', Database::run($this->pdo, 'SELECT photo_alt FROM products WHERE id = ?', [$withAlt['id']])->fetchColumn());
+        $this->request('DELETE', "/api/v1/admin/products/{$withAlt['id']}");
 
         $list = $this->json($this->request('GET', '/api/v1/admin/products?category=chleb'));
         self::assertSame(['Kváskový chléb', 'Žitný chléb'], array_column($list['products'], 'name'));

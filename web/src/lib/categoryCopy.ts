@@ -15,6 +15,8 @@ export type CategoryCopy = {
   /** Category for the empty state's secondary button. */
   fallback: { slug: string; label: string };
   tips: { overline: string; title: string; photo: string; widths: number[]; alt: string };
+  /** Search / social copy (Eitri, T-1119); missing = the admin lead. */
+  meta?: { description: string; ogTitle: string; ogDescription: string };
 };
 
 export const CATEGORY_COPY: Record<string, CategoryCopy> = {
@@ -27,7 +29,12 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Chleby se nepodařilo načíst',
     empty: 'Chleba teď nepečeme',
     fallback: { slug: 'pecivo', label: 'Pečivo' },
-    tips: { overline: 'Z pekárny', title: 'Jak chleba skladovat', photo: 'flour', widths: [580], alt: 'Mouka a chléb na dřevěném stole' },
+    tips: { overline: 'Z pekárny', title: 'Jak chleba skladovat', photo: 'flour', widths: [640, 1280], alt: 'Dřevěná lžíce mouky mezi zrním, klasy pšenice a nakrájeným chlebem' },
+    meta: {
+      description: 'Kváskový, žitný, špaldový i chléb se semínky z naší pekárny v Brně. Zarezervujte si bochník na zítřek a vyzvedněte čerstvý.',
+      ogTitle: 'Chléb z vlastního kvasu',
+      ogDescription: 'Kváskový, žitný, špaldový a další. Zarezervujte si bochník a vyzvedněte čerstvý.',
+    },
   },
   pecivo: {
     name: 'Pečivo',
@@ -38,7 +45,12 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Pečivo se nepodařilo načíst',
     empty: 'Pečivo teď nepečeme',
     fallback: { slug: 'chleb', label: 'Chléb' },
-    tips: { overline: 'Pro firmy a oslavy', title: 'Pečivo na snídani pro víc lidí', photo: 'shop', widths: [640, 1280], alt: 'Bochníky a pečivo v regálu prodejny' },
+    tips: { overline: 'Pro firmy a oslavy', title: 'Pečivo na snídani pro víc lidí', photo: 'shop', widths: [640, 1280], alt: 'Dřevěné police plné chlebových bochníků a bochánků' },
+    meta: {
+      description: 'Rohlíky, kaiserky, bagety a celozrnné bulky z pekárny U Lípy. Zarezervujte si na zítřek a vyzvedněte čerstvé po ránu.',
+      ogTitle: 'Pečivo každé ráno čerstvé',
+      ogDescription: 'Rohlíky, kaiserky, bagety a bulky. Zarezervujte si na zítřek a vyzvedněte čerstvé.',
+    },
   },
   sladke: {
     name: 'Sladké',
@@ -49,7 +61,12 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Sladké se nepodařilo načíst',
     empty: 'Sladké teď nepečeme',
     fallback: { slug: 'pecivo', label: 'Pečivo' },
-    tips: { overline: 'Z pekárny', title: 'Croissanty jsou nejlepší ráno', photo: 'dough', widths: [640, 1280], alt: 'Pekař hněte těsto' },
+    tips: { overline: 'Z pekárny', title: 'Croissanty jsou nejlepší ráno', photo: 'dough', widths: [640, 1280], alt: 'Ruce v zástěře opřené o těsto na pomoučeném dřevěném stole' },
+    meta: {
+      description: 'Máslové croissanty, skořicové šneky a koláče z pekárny U Lípy v Brně. Zarezervujte si sladké k snídani a vyzvedněte čerstvé.',
+      ogTitle: 'Sladké z pravého másla',
+      ogDescription: 'Croissanty, skořicové šneky a koláče. Zarezervujte si a vyzvedněte čerstvé.',
+    },
   },
   vanocka: {
     name: 'Vánočka',
@@ -60,7 +77,12 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
     error: 'Vánočky se nepodařilo načíst',
     empty: 'Vánočky teď nepečeme',
     fallback: { slug: 'sladke', label: 'Sladké pečivo' },
-    tips: { overline: 'Před Vánoci', title: 'Vánočky na svátky', photo: 'dough', widths: [640, 1280], alt: 'Pekař hněte těsto' },
+    tips: { overline: 'Před Vánoci', title: 'Vánočky na svátky', photo: 'dough', widths: [640, 1280], alt: 'Ruce v zástěře opřené o těsto na pomoučeném dřevěném stole' },
+    meta: {
+      description: 'Vánočka s rozinkami, bez rozinek i mini vánočka. Objednejte včas na svátky a vyzvedněte čerstvou v pekárně U Lípy v Brně.',
+      ogTitle: 'Vánočka z pekárny U Lípy',
+      ogDescription: 'S rozinkami, bez rozinek i mini. Objednejte včas na svátky a vyzvedněte čerstvou.',
+    },
   },
 };
 
@@ -74,7 +96,7 @@ export const copyOf = (slug: string, name: string): CategoryCopy =>
     error: `${name} se nepodařilo načíst`,
     empty: `${name} teď nepečeme`,
     fallback: { slug: 'chleb', label: 'Chléb' },
-    tips: { overline: 'Z pekárny', title: 'Rady z pekárny', photo: 'flour', widths: [580], alt: '' },
+    tips: { overline: 'Z pekárny', title: 'Rady z pekárny', photo: 'flour', widths: [640, 1280], alt: '' },
   };
 
 const plural = new Intl.PluralRules('cs-CZ');

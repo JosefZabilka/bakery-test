@@ -20,6 +20,7 @@ use Bakery\Support\Database;
 final class ProductService
 {
     public const MAX_PRICE = 100_000;
+    public const MAX_ALT = 200;
     public const MAX_LIMIT = 10_000;
 
     public function __construct(
@@ -76,11 +77,11 @@ final class ProductService
         return Database::transaction($this->pdo, function () use ($data, $staff, $ip): array {
             $now = $this->clock->nowDb();
             $sort = (int) Database::run($this->pdo, 'SELECT COALESCE(MAX(sort), 0) + 1 FROM products WHERE category_id = ?', [$data['category_id']])->fetchColumn();
-            Database::run($this->pdo, 'INSERT INTO products (category_id, name, slug, description, allergens, weight_g, price_czk, default_daily_limit, visible_on_web, featured, sort, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            Database::run($this->pdo, 'INSERT INTO products (category_id, name, slug, description, allergens, weight_g, price_czk, default_daily_limit, visible_on_web, featured, photo_alt, sort, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
                 $data['category_id'], $data['name'], $this->uniqueSlug((string) $data['name'], null), $data['description'],
                 isset($data['allergens']) ? json_encode($data['allergens'], JSON_THROW_ON_ERROR) : null, $data['weight_g'],
-                $data['price_czk'], $data['default_daily_limit'], $data['visible_on_web'] ?? true ? 1 : 0, ($data['featured'] ?? false) ? 1 : 0, $sort, $now,
+                $data['price_czk'], $data['default_daily_limit'], $data['visible_on_web'] ?? true ? 1 : 0, ($data['featured'] ?? false) ? 1 : 0, $data['photo_alt'] ?? null, $sort, $now,
             ]);
             $id = (int) $this->pdo->lastInsertId();
             $this->setBakingDays($id, $data['baking_days'] ?? [2, 3, 4, 5, 6]);
@@ -109,7 +110,7 @@ final class ProductService
             }
             $sets = [];
             $params = [];
-            foreach (['category_id', 'name', 'description', 'allergens', 'weight_g', 'price_czk', 'default_daily_limit', 'visible_on_web', 'featured'] as $column) {
+            foreach (['category_id', 'name', 'description', 'allergens', 'weight_g', 'price_czk', 'default_daily_limit', 'visible_on_web', 'featured', 'photo_alt'] as $column) {
                 if (array_key_exists($column, $data)) {
                     $sets[] = "`{$column}` = ?";
                     $params[] = match (true) {
@@ -265,7 +266,7 @@ final class ProductService
                 'description' => $r['description'],
                 'weightG' => $r['weight_g'] === null ? null : (int) $r['weight_g'],
                 'priceCzk' => (int) $r['price_czk'],
-                'photo' => $this->media->photo(is_string($r['photo_path']) ? $r['photo_path'] : null, is_string($r['photo_variants']) ? $r['photo_variants'] : null),
+                'photo' => $this->media->photo(is_string($r['photo_path']) ? $r['photo_path'] : null, is_string($r['photo_variants']) ? $r['photo_variants'] : null, is_string($r['photo_alt'] ?? null) ? $r['photo_alt'] : null),
                 'bakingDays' => $days[$id] ?? [],
                 'featured' => (bool) ($r['featured'] ?? false),
                 'remaining' => $s['remaining'],
@@ -335,6 +336,13 @@ final class ProductService
             $data['description'] = is_string($description) && trim($description) !== '' ? trim($description) : null;
         } elseif ($create) {
             $data['description'] = null;
+        }
+        if (array_key_exists('photoAlt', $body)) {
+            $alt = $body['photoAlt'];
+            if ($alt !== null && (!is_string($alt) || mb_strlen(trim($alt)) > self::MAX_ALT)) {
+                $fields['photoAlt'] = 'Popis fotky může mít nejvýš 200 znaků.';
+            }
+            $data['photo_alt'] = is_string($alt) && trim($alt) !== '' ? trim(preg_replace('/\s+/u', ' ', $alt) ?? '') : null;
         }
         if (array_key_exists('weightG', $body)) {
             $weight = $body['weightG'];
@@ -463,7 +471,7 @@ final class ProductService
             'allergens' => Allergens::codes($r['allergens'] ?? null),
             'bakingDays' => $days[(int) $r['id']] ?? [],
             'bakesToday' => in_array($today, $days[(int) $r['id']] ?? [], true),
-            'photo' => $this->media->photo(is_string($r['photo_path']) ? $r['photo_path'] : null, is_string($r['photo_variants']) ? $r['photo_variants'] : null),
+            'photo' => $this->media->photo(is_string($r['photo_path']) ? $r['photo_path'] : null, is_string($r['photo_variants']) ? $r['photo_variants'] : null, is_string($r['photo_alt'] ?? null) ? $r['photo_alt'] : null),
             'deletedAt' => $r['deleted_at'] === null ? null : (new \DateTimeImmutable((string) $r['deleted_at'], new \DateTimeZone('UTC')))->setTimezone(PickupCalendar::tz())->format(DATE_ATOM),
             'stock' => isset($stock[(int) $r['id']]) ? [
                 'date' => $stockDate->format('Y-m-d'),

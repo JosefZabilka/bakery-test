@@ -36,7 +36,7 @@ function useContact() {
 
 /** W-M57 / W-D22 – adjusted to Phase 1 (no profile, no delivery; «Změna a zrušení» = Storno podmínky). */
 export function TermsPage() {
-  usePageMeta('Obchodní podmínky', { description: 'Jak funguje rezervace pečiva v Pekárně U Lípy: objednávka, platba při vyzvednutí, zrušení.' });
+  usePageMeta('Obchodní podmínky', { description: 'Pravidla rezervace, vyzvednutí a storna u pekárny U Lípy.' });
   const { shop, phone, mail } = useContact();
   return (
     <LegalPage
@@ -72,7 +72,7 @@ export function TermsPage() {
 
 /** W-M58 / W-D23 – adjusted to Phase 1 (no delivery address). */
 export function PrivacyPage() {
-  usePageMeta('Ochrana osobních údajů', { description: 'Jaké údaje Pekárna U Lípy u rezervací sbírá, proč a jak dlouho je uchovává.' });
+  usePageMeta('Ochrana osobních údajů', { description: 'Jak pekárna U Lípy zpracovává vaše osobní údaje při rezervaci.' });
   const { mail } = useContact();
   return (
     <LegalPage

@@ -45,8 +45,10 @@ export function CategoryPage() {
   const category = data?.category;
   const copy = copyOf(slug, category?.name ?? slug);
   usePageMeta(category ? (category.title ?? category.name) : 'Co pečeme', {
-    description: category?.lead ?? undefined,
-    image: category?.photo?.src,
+    description: copy.meta?.description ?? category?.lead ?? undefined,
+    ogTitle: copy.meta?.ogTitle,
+    ogDescription: copy.meta?.ogDescription,
+    image: category?.photo ? { src: category.photo.src, width: category.photo.width, height: category.photo.height, alt: category.photo.alt } : undefined,
     jsonLd: (origin) => (category ? [breadcrumbLd([{ name: 'Domů', path: '/' }, { name: category.name, path: categoryPath(category.slug) }], origin)] : []),
   });
 
@@ -253,7 +255,7 @@ function HeroPhoto({ data, className }: { data: CategoryResponse | undefined; cl
   const photo = data?.category.photo;
   return (
     <span className={`${styles.heroPhoto} ${className}`}>
-      {photo ? <img {...photoProps(photo)} sizes="(min-width: 1024px) 640px, 100vw" alt={`${data.category.name} z Pekárny U Lípy`} width={640} height={480} fetchPriority="high" /> : null}
+      {photo ? <img {...photoProps(photo)} sizes="(min-width: 1024px) 640px, 100vw" alt={photo.alt || `${data.category.name} z Pekárny U Lípy`} width={640} height={480} fetchPriority="high" /> : null}
     </span>
   );
 }

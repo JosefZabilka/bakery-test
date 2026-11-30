@@ -21,9 +21,9 @@ day is the first bookable, not sold-out day (same as `/public/products`). Produc
 |---|---|---|---|
 | GET | `/admin/categories` | `web.manage` | `categories[]` (public shape) |
 | GET | `/admin/categories/{id}` | `web.manage` | `category` |
-| PUT | `/admin/categories/{id}` | `web.manage` | `{name?, title?, lead?, facts?, tips?}`; missing keys stay. name 2–64, title ≤ 120, lead ≤ 400 (null clears), facts ≤ 5 rows of 1–120, tips ≤ 5 rows of 1–160 → `category`; 422 `fields` per key. Audit `category.update` |
+| PUT | `/admin/categories/{id}` | `web.manage` | `{name?, title?, lead?, facts?, tips?, photoAlt?}`; missing keys stay. photoAlt ≤ 200 (null clears). name 2–64, title ≤ 120, lead ≤ 400 (null clears), facts ≤ 5 rows of 1–120, tips ≤ 5 rows of 1–160 → `category`; 422 `fields` per key. Audit `category.update` |
 | POST | `/admin/categories/{id}/photo` | `web.manage` | multipart `photo` (+ `crop`), same rules and AVIF/WebP/JPEG 600/1200 variants as product photos → `category`. Audit `category.photo` |
-| PATCH/POST | `/admin/products…` | `products.manage` | now also `featured` (bool, Domů "Rezervace na zítřek") and `allergens` (list of EU numbers 1–14, `[]` = none, null = not filled in) |
+| PATCH/POST | `/admin/products…` | `products.manage` | now also `featured` (bool, Domů "Rezervace na zítřek"), `allergens` (list of EU numbers 1–14, `[]` = none, null = not filled in) and `photoAlt` (≤ 200, the photo's alt text; '' / null clears) |
 
 `web.manage` is the owner's (Majitel) only; Vedoucí prodejny gets 403.
 
@@ -35,3 +35,19 @@ day is the first bookable, not sold-out day (same as `/public/products`). Produc
 - Seeder `A6WebsiteMenuSeeder` (runs after A4, also on an existing DB: `vendor/bin/phinx seed:run -s A6WebsiteMenuSeeder`):
   category texts and photos, 17 products (Chléb 6, Pečivo 4, Sladké 4, Vánočka 3), descriptions, allergens,
   4 favourites, `home_in_store_also`. It only fills empty fields and missing slugs, so admin edits survive.
+
+## Photos and alt texts (task #1120)
+
+- Photo object: `{src, thumb, width, height, sources{avif, webp, jpg}, alt}`. `src` = largest JPEG, `thumb`
+  = smallest JPEG (160 px for seeded photos, 600 for uploads) for cart, search, profile and gallery
+  thumbnails, `height` follows `variants.ratio` (uploads 4:3, seeded products 4:5), `alt` = the owner's
+  description ('' = none or decorative). Old single-JPEG stand-ins keep `width`/`height` null.
+- Product detail `photos[]` = main photo + `products.gallery` ([{path, variants, alt}]).
+- Categories also have `tilePhoto` (4:5, Domů and «Další kategorie» tiles); null = tiles use `photo`, also as
+  soon as the category photo is an upload, so a demo tile never sits next to the bakery's own photo.
+- Migration `20261130000001`: `products.photo_alt`, `products.gallery`, `product_categories.photo_alt`,
+  `tile_photo_path`, `tile_photo_variants`.
+- Seeder `B1DemoPhotosSeeder` (after A6, also on upgrades): copies `db/seeds/mock-photos/v2` to
+  `MEDIA_DIR/mock/v2` and replaces only seeded stand-ins (`photo_path` `mock/…`) with the demo photos and
+  their alt texts; uploads and admin-edited alts stay. Products without a fitting photo yet (Rohlík tukový,
+  Tvarohový koláč, Vánočka bez rozinek, Mini vánočka, Makový koláč) show the text tile.

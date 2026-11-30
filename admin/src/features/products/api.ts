@@ -11,6 +11,8 @@ export type ProductInput = {
   visibleOnWeb: boolean;
   description?: string | null;
   weightG?: number | null;
+  /** Alt text of the photo on the website ('' or null = none). */
+  photoAlt?: string | null;
 };
 
 export function useProducts({ category = '', q = '', date }: { category?: string; q?: string; date?: string } = {}) {

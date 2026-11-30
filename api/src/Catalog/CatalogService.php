@@ -131,7 +131,7 @@ final class CatalogService
         return [
             'product' => $card + [
                 'allergens' => Allergens::describe($row['allergens'] ?? null),
-                'photos' => $card['photo'] === null ? [] : [$card['photo']],
+                'photos' => $card['photo'] === null ? [] : [$card['photo'], ...$this->media->gallery(is_string($row['gallery'] ?? null) ? $row['gallery'] : null)],
             ],
             'category' => $card['category'],
             'requestedDate' => $wanted->format('Y-m-d'),
@@ -226,7 +226,7 @@ final class CatalogService
     }
 
     /**
-     * PUT /admin/categories/{id}: name, title, lead, facts[], tips[]; missing keys stay as they are.
+     * PUT /admin/categories/{id}: name, title, lead, facts[], tips[], photoAlt; missing keys stay as they are.
      *
      * @param array<string, mixed> $body
      * @return array<string, mixed>
@@ -381,7 +381,12 @@ final class CatalogService
             'lead' => $r['lead'] ?? null,
             'facts' => self::stringList($r['facts_json'] ?? null),
             'tips' => self::stringList($r['tips_json'] ?? null),
-            'photo' => $this->media->photo(is_string($r['photo_path'] ?? null) ? $r['photo_path'] : null, is_string($r['photo_variants'] ?? null) ? $r['photo_variants'] : null),
+            'photo' => $this->media->photo(is_string($r['photo_path'] ?? null) ? $r['photo_path'] : null, is_string($r['photo_variants'] ?? null) ? $r['photo_variants'] : null, is_string($r['photo_alt'] ?? null) ? $r['photo_alt'] : null),
+            // Domů / «Další kategorie» tile (4:5, seeded demo only); null = the tiles use `photo`,
+            // also once the bakery uploaded its own category photo (no stale demo tile next to it).
+            'tilePhoto' => is_string($r['photo_path'] ?? null) && str_starts_with($r['photo_path'], 'mock/')
+                ? $this->media->photo(is_string($r['tile_photo_path'] ?? null) ? $r['tile_photo_path'] : null, is_string($r['tile_photo_variants'] ?? null) ? $r['tile_photo_variants'] : null)
+                : null,
             'productCount' => (int) ($r['product_count'] ?? 0),
         ];
     }
@@ -418,6 +423,13 @@ final class CatalogService
                 }
                 $data[$key] = $text($value);
             }
+        }
+        if (array_key_exists('photoAlt', $body)) {
+            $alt = $body['photoAlt'];
+            if ($alt !== null && (!is_string($alt) || mb_strlen(trim($alt)) > ProductService::MAX_ALT)) {
+                $fields['photoAlt'] = 'Popis fotky může mít nejvýš 200 znaků.';
+            }
+            $data['photo_alt'] = $text($alt);
         }
         foreach (['facts' => ['facts_json', self::FACTS_MAX, 120, 'Fakta'], 'tips' => ['tips_json', self::TIPS_MAX, 160, 'Tipy']] as $key => [$column, $count, $max, $label]) {
             if (!array_key_exists($key, $body)) {

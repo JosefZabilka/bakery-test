@@ -98,6 +98,31 @@ final class CatalogTest extends ShopTestCase
         self::assertSame(404, $this->request('GET', '/api/v1/public/products/neexistuje')->getStatusCode());
     }
 
+    public function testPhotoAltGalleryThumbsAndCategoryTile(): void
+    {
+        $variants = '{"widths":[160,400,668],"formats":["avif","webp","jpg"],"ratio":[4,5]}';
+        $gallery = json_encode([['path' => 'mock/v2/k-2', 'variants' => ['widths' => [160, 400, 668], 'formats' => ['jpg'], 'ratio' => [4, 5]], 'alt' => 'Kváskový chléb: krajíce']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        Database::run($this->pdo, 'UPDATE products SET photo_path = ?, photo_variants = ?, photo_alt = ?, gallery = ? WHERE id = ?', ['mock/v2/k', $variants, 'Kváskový chléb: bochník', $gallery, $this->bread]);
+        Database::run($this->pdo, "UPDATE product_categories SET photo_path = 'mock/v2/kategorie-chleb-4x3', photo_variants = ?, photo_alt = 'Pekař s chlebem',
+            tile_photo_path = 'mock/v2/kategorie-chleb-4x5', tile_photo_variants = ? WHERE slug = 'chleb'", ['{"widths":[160,640,1137],"formats":["jpg"],"ratio":[4,3]}', $variants]);
+
+        $page = $this->get('/api/v1/public/products/' . $this->slug($this->bread));
+        self::assertSame(['Kváskový chléb: bochník', 'Kváskový chléb: krajíce'], array_column($page['product']['photos'], 'alt'), 'main photo first, then the gallery');
+        self::assertSame([668, 835], [$page['product']['photos'][0]['width'], $page['product']['photos'][0]['height']]);
+        self::assertSame('/media/mock/v2/k-160.jpg', $page['product']['photo']['thumb']);
+
+        $chleb = $this->get('/api/v1/public/categories/chleb')['category'];
+        self::assertSame('Pekař s chlebem', $chleb['photo']['alt']);
+        self::assertSame([1137, 853], [$chleb['photo']['width'], $chleb['photo']['height']]);
+        self::assertSame('/media/mock/v2/kategorie-chleb-4x5-400.jpg', explode(' ', $chleb['tilePhoto']['sources']['jpg'])[2] ?? null);
+        $home = array_column($this->get('/api/v1/public/home')['categories'], null, 'slug');
+        self::assertSame('/media/mock/v2/kategorie-chleb-4x5-668.jpg', $home['chleb']['tilePhoto']['src']);
+
+        // Once the bakery uploads its own category photo, the demo tile goes (tiles use the new photo).
+        Database::run($this->pdo, "UPDATE product_categories SET photo_path = 'categories/1-abcd', photo_variants = NULL WHERE slug = 'chleb'");
+        self::assertNull($this->get('/api/v1/public/categories/chleb')['category']['tilePhoto']);
+    }
+
     public function testSearchIgnoresDiacriticsAndCaseAndRanksNameMatchesFirst(): void
     {
         self::assertSame(['Kváskový chléb'], array_column($this->get('/api/v1/public/search?q=kvaskovy')['results'], 'name'));

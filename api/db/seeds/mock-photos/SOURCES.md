@@ -20,3 +20,24 @@
 | kolac | 1867459 | https://pixabay.com/photos/breads-pastries-croissants-1867459/ | danish pastry cheese | landscape, 265 KB |
 | bread-bag | 6954991 | https://pixabay.com/photos/bun-loaf-baked-goods-pastries-food-6954991/ | bread paper bag | landscape, 229 KB |
 | storefront | 1868925 | https://pixabay.com/photos/bakery-breads-assorted-assortment-1868925/ | bakery storefront | landscape, 344 KB |
+
+## v2/ – demo photos with variants (task #1120)
+
+Bragi's crops (T-1118) of the photos above: products 4:5, categories 4:3 hero + 4:5 tile, each at
+160 px, 400 px (640 px for 4:3) and the full crop width, as AVIF, WebP and JPEG. Seeded by
+`B1DemoPhotosSeeder` together with the Czech alt texts.
+
+| File | Source |
+|---|---|
+| kvaskovy-chleb, kvaskovy-chleb-2 | bread-bag |
+| kvaskovy-chleb-3, psenicny-chleb | hero-bread |
+| zitny-chleb-s-kminem, kategorie-chleb-4x3 | baker |
+| chleb-se-seminky, kategorie-chleb-4x5 | rye |
+| spaldovy-chleb | spelt |
+| toustovy-chleb | crumb |
+| kaiserka, kategorie-pecivo-4x5 | rolls |
+| bageta, kategorie-pecivo-4x3 | baguette |
+| celozrnna-bulka | seeded |
+| maslovy-croissant, kategorie-sladke-4x3 | croissant |
+| skoricovy-snek, kategorie-sladke-4x5 | cinnamon-roll |
+| vanocka-s-rozinkami, kategorie-vanocka-4x3, kategorie-vanocka-4x5 | vanocka |

@@ -50,7 +50,7 @@ describe('Kategorie na webu (Q8)', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Přidat tip' }));
     await userEvent.click(within(panel).getByRole('button', { name: 'Uložit kategorii' }));
 
-    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ name: 'Chléb', title: 'Chléb z kvásku', lead: 'Kváskový chléb   z žitné mouky.', facts: ['Kvásek od roku 1998', 'Bez droždí'], tips: [] }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ name: 'Chléb', title: 'Chléb z kvásku', lead: 'Kváskový chléb   z žitné mouky.', facts: ['Kvásek od roku 1998', 'Bez droždí'], tips: [], photoAlt: null }));
     expect(await screen.findByText('Chléb uložena. Na webu bude do minuty.')).toBeInTheDocument();
   });
 

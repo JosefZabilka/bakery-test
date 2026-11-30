@@ -149,7 +149,7 @@ function hhmm(iso: string): string {
 type LoginProblem = { kind: 'wrong' } | { kind: 'locked'; until: string } | { kind: 'other'; message: string };
 
 export function LoginPage() {
-  usePageMeta('Přihlášení', { noindex: true });
+  usePageMeta('Přihlášení', { noindex: true, description: 'Přihlaste se a mějte své rezervace a oblíbené pečivo po ruce.' });
   const me = useMe();
   const returnTo = useReturnTo();
   const location = useLocation();
@@ -274,7 +274,7 @@ export function LoginPage() {
 // WA-M05 / WA-M06 Zapomenuté heslo
 
 export function ForgotPasswordPage() {
-  usePageMeta('Zapomenuté heslo', { noindex: true });
+  usePageMeta('Zapomenuté heslo', { noindex: true, description: 'Pošleme vám odkaz na nastavení nového hesla.' });
   const location = useLocation();
   const returnTo = useReturnTo();
   const [email, setEmail] = useState(() => (location.state as { email?: string } | null)?.email ?? '');
@@ -379,7 +379,7 @@ export function registerSummary(values: RegisterFields, errors: RegisterErrors):
 }
 
 export function RegisterPage() {
-  usePageMeta('Vytvořit účet', { noindex: true });
+  usePageMeta('Vytvořit účet', { noindex: true, description: 'Vytvořte si účet a rezervujte si pečivo na pár kliknutí.' });
   const me = useMe();
   const returnTo = useReturnTo();
   const queryClient = useQueryClient();

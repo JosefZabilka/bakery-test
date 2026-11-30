@@ -3,7 +3,7 @@ import { usePageMeta } from '../lib/usePageMeta';
 import styles from './LegalPages.module.css';
 
 export function NotFoundPage() {
-  usePageMeta('Stránka nenalezena', { noindex: true });
+  usePageMeta('Stránka nenalezena', { noindex: true, description: 'Tuto stránku jsme nenašli. Vraťte se na nabídku a vyberte si čerstvé pečivo.' });
   return (
     <div className={styles.page}>
       <div className={styles.hero}>

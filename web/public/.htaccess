@@ -33,10 +33,21 @@ RewriteRule ^(hledat|kosik|vyzvednuti|kontakt|potvrzeni|o/[^/]+|prihlaseni|regis
   <ElseIf "%{REQUEST_URI} =~ m#\.html$# || %{REQUEST_URI} =~ m#^/[^.]*$# || %{REQUEST_URI} == '/config.js'">
     Header set Cache-Control "no-cache"
   </ElseIf>
+  # Photos, video and icons (not hashed): a week, then revalidated.
+  <ElseIf "%{REQUEST_URI} =~ m#^/(img|video)/# || %{REQUEST_URI} =~ m#\.(png|ico|svg|webmanifest)$#">
+    Header set Cache-Control "public, max-age=604800"
+  </ElseIf>
   # Guest order links carry a secret token (phase 1): no referrer, no caching, no indexing.
   <If "%{THE_REQUEST} =~ m#^\S+ /o/#">
     Header set Referrer-Policy "no-referrer"
     Header set Cache-Control "no-store"
     Header set X-Robots-Tag "noindex, nofollow"
   </If>
+</IfModule>
+
+# Types older Apache setups don't know (AVIF photos, the hero video, the web app manifest).
+<IfModule mod_mime.c>
+  AddType image/avif .avif
+  AddType video/mp4 .mp4
+  AddType application/manifest+json .webmanifest
 </IfModule>

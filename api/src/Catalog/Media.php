@@ -15,23 +15,28 @@ final class Media
     }
 
     /**
-     * Photo object for the API: uploaded photos have AVIF/WebP/JPEG at 600 and 1200 px;
-     * seeded stand-ins (mock/…) are a single JPEG.
+     * Photo object for the API: uploaded photos have AVIF/WebP/JPEG at 600 and 1200 px (4:3);
+     * seeded demo photos (mock/v2/…) carry their own widths and `ratio` [w, h]; older seeded
+     * stand-ins (mock/*.jpg) are a single JPEG. `thumb` is the smallest JPEG (lists, cart, profile),
+     * `alt` the owner's description of the photo ('' = decorative or not filled in yet).
      *
      * @return array<string, mixed>|null
      */
-    public function photo(?string $path, ?string $variantsJson): ?array
+    public function photo(?string $path, ?string $variantsJson, ?string $alt = null): ?array
     {
         if ($path === null || $path === '') {
             return null;
         }
+        $alt = trim((string) $alt);
         $variants = $variantsJson === null ? null : json_decode($variantsJson, true);
-        if (!is_array($variants) || !is_array($variants['widths'] ?? null) || !is_array($variants['formats'] ?? null)) {
-            return ['src' => $this->url($path), 'width' => null, 'height' => null, 'sources' => []];
+        if (!is_array($variants) || !is_array($variants['widths'] ?? null) || !is_array($variants['formats'] ?? null) || $variants['widths'] === []) {
+            return ['src' => $this->url($path), 'thumb' => $this->url($path), 'width' => null, 'height' => null, 'sources' => [], 'alt' => $alt];
         }
         $widths = array_map('intval', $variants['widths']);
         sort($widths);
         $largest = (int) end($widths);
+        $ratio = $variants['ratio'] ?? [4, 3];
+        [$rw, $rh] = is_array($ratio) && count($ratio) === 2 && (int) $ratio[0] > 0 && (int) $ratio[1] > 0 ? [(int) $ratio[0], (int) $ratio[1]] : [4, 3];
         $sources = [];
         foreach ($variants['formats'] as $format) {
             $sources[(string) $format] = implode(', ', array_map(fn(int $w): string => $this->url("{$path}-{$w}.{$format}") . " {$w}w", $widths));
@@ -39,9 +44,36 @@ final class Media
 
         return [
             'src' => $this->url("{$path}-{$largest}.jpg"),
+            'thumb' => $this->url("{$path}-{$widths[0]}.jpg"),
             'width' => $largest,
-            'height' => intdiv($largest * 3, 4),
+            'height' => (int) round($largest * $rh / $rw),
             'sources' => $sources,
+            'alt' => $alt,
         ];
+    }
+
+    /**
+     * Extra product photos (products.gallery JSON: [{path, variants, alt}]) as API photo objects.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function gallery(?string $json): array
+    {
+        $items = $json === null ? null : json_decode($json, true);
+        if (!is_array($items)) {
+            return [];
+        }
+        $out = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !is_string($item['path'] ?? null)) {
+                continue;
+            }
+            $photo = $this->photo($item['path'], isset($item['variants']) ? (json_encode($item['variants']) ?: null) : null, is_string($item['alt'] ?? null) ? $item['alt'] : null);
+            if ($photo !== null) {
+                $out[] = $photo;
+            }
+        }
+
+        return $out;
     }
 }

@@ -4,7 +4,12 @@ import { createContext } from 'react';
 // build-time prerender writes exactly what usePageMeta later keeps in sync in the browser.
 
 export const SITE_NAME = 'Pekárna U Lípy';
-export const DEFAULT_IMAGE = '/img/hero-1280.jpg';
+/** Default share image (Figma OG-01, 1200 × 630): Domů and every page without its own. */
+export const DEFAULT_IMAGE = '/img/og-default.jpg';
+export const DEFAULT_IMAGE_SIZE = { width: 1200, height: 630 } as const;
+export const DEFAULT_IMAGE_ALT = 'Pekárna U Lípy, Lipová 12, Brno – chléb, rohlíky a koláče z naší pece';
+/** Social title and text when a page has no own (Eitri, T-1119). */
+export const DEFAULT_OG_TITLE = 'Pekárna U Lípy – čerstvý chléb a pečivo v Brně';
 
 export type JsonLd = Record<string, unknown>;
 
@@ -17,6 +22,13 @@ export type PageHead = {
   canonicalPath: string | null;
   /** Share image: absolute URL or a site path. */
   image: string;
+  /** og:image:width / height (when known) and og:image:alt. */
+  imageWidth?: number | null;
+  imageHeight?: number | null;
+  imageAlt?: string | null;
+  /** Shorter social title / text (og:title, og:description); default = title / description. */
+  ogTitle?: string;
+  ogDescription?: string | null;
   ogType: 'website' | 'product' | 'article';
   jsonLd: JsonLd[];
 };
@@ -62,15 +74,30 @@ export function headTags(head: PageHead, origin: string): string {
     const url = absoluteUrl(origin, head.canonicalPath);
     tags.push(`<link rel="canonical" href="${escapeHtml(url)}" />`, `<meta property="og:url" content="${escapeHtml(url)}" />`);
   }
+  const og = ogValues(head);
   tags.push(
     `<meta property="og:type" content="${head.ogType}" />`,
-    `<meta property="og:title" content="${escapeHtml(head.title)}" />`,
-    ...(head.description ? [`<meta property="og:description" content="${escapeHtml(head.description)}" />`] : []),
+    `<meta property="og:title" content="${escapeHtml(og.title)}" />`,
+    ...(og.description ? [`<meta property="og:description" content="${escapeHtml(og.description)}" />`] : []),
     `<meta property="og:image" content="${escapeHtml(image)}" />`,
+    ...(og.width && og.height ? [`<meta property="og:image:width" content="${og.width}" />`, `<meta property="og:image:height" content="${og.height}" />`] : []),
+    ...(og.alt ? [`<meta property="og:image:alt" content="${escapeHtml(og.alt)}" />`] : []),
     '<meta name="twitter:card" content="summary_large_image" />',
   );
   for (const ld of head.jsonLd) tags.push(`<script type="application/ld+json" data-page-ld>${jsonForScript(ld)}</script>`);
   return tags.join('\n    ');
+}
+
+/** Open Graph values of a page: own social title/text, image size and alt (the default image's when it is used). */
+export function ogValues(head: PageHead): { title: string; description: string | null; width: number | null; height: number | null; alt: string | null } {
+  const isDefault = head.image === DEFAULT_IMAGE;
+  return {
+    title: head.ogTitle ?? head.title,
+    description: head.ogDescription ?? head.description,
+    width: isDefault ? DEFAULT_IMAGE_SIZE.width : (head.imageWidth ?? null),
+    height: isDefault ? DEFAULT_IMAGE_SIZE.height : (head.imageHeight ?? null),
+    alt: isDefault ? DEFAULT_IMAGE_ALT : head.imageAlt || null,
+  };
 }
 
 function setMeta(attr: 'name' | 'property', key: string, content: string | null) {
@@ -110,9 +137,13 @@ export function applyHead(head: PageHead): void {
   } else canonical?.remove();
   setMeta('property', 'og:url', head.canonicalPath ? absoluteUrl(origin, head.canonicalPath) : null);
   setMeta('property', 'og:type', head.ogType);
-  setMeta('property', 'og:title', head.title);
-  setMeta('property', 'og:description', head.description);
+  const og = ogValues(head);
+  setMeta('property', 'og:title', og.title);
+  setMeta('property', 'og:description', og.description);
   setMeta('property', 'og:image', absoluteUrl(origin, head.image));
+  setMeta('property', 'og:image:width', og.width && og.height ? String(og.width) : null);
+  setMeta('property', 'og:image:height', og.width && og.height ? String(og.height) : null);
+  setMeta('property', 'og:image:alt', og.alt);
   document.head.querySelectorAll('script[data-page-ld]').forEach((s) => s.remove());
   for (const ld of head.jsonLd) {
     const script = document.createElement('script');
