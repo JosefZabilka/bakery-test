@@ -109,7 +109,8 @@ final class CatalogTest extends ShopTestCase
         $page = $this->get('/api/v1/public/products/' . $this->slug($this->bread));
         self::assertSame(['Kváskový chléb: bochník', 'Kváskový chléb: krajíce'], array_column($page['product']['photos'], 'alt'), 'main photo first, then the gallery');
         self::assertSame([668, 835], [$page['product']['photos'][0]['width'], $page['product']['photos'][0]['height']]);
-        self::assertSame('/media/mock/v2/k-160.jpg', $page['product']['photo']['thumb']);
+        self::assertSame('/media/mock/v2/k-160.webp', $page['product']['photo']['thumb']);
+        self::assertSame('/media/mock/v2/k-2-160.jpg', $page['product']['photos'][1]['thumb'], 'JPEG-only gallery photo keeps a JPEG thumb');
 
         $chleb = $this->get('/api/v1/public/categories/chleb')['category'];
         self::assertSame('Pekař s chlebem', $chleb['photo']['alt']);

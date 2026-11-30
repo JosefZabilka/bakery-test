@@ -17,7 +17,8 @@ final class Media
     /**
      * Photo object for the API: uploaded photos have AVIF/WebP/JPEG at 600 and 1200 px (4:3);
      * seeded demo photos (mock/v2/…) carry their own widths and `ratio` [w, h]; older seeded
-     * stand-ins (mock/*.jpg) are a single JPEG. `thumb` is the smallest JPEG (lists, cart, profile),
+     * stand-ins (mock/*.jpg) are a single JPEG. `thumb` is the smallest width as WebP when it exists, else
+     * JPEG (search, gallery thumbnails, cart, profile),
      * `alt` the owner's description of the photo ('' = decorative or not filled in yet).
      *
      * @return array<string, mixed>|null
@@ -42,9 +43,11 @@ final class Media
             $sources[(string) $format] = implode(', ', array_map(fn(int $w): string => $this->url("{$path}-{$w}.{$format}") . " {$w}w", $widths));
         }
 
+        $thumbFormat = in_array('webp', $variants['formats'], true) ? 'webp' : 'jpg';
+
         return [
             'src' => $this->url("{$path}-{$largest}.jpg"),
-            'thumb' => $this->url("{$path}-{$widths[0]}.jpg"),
+            'thumb' => $this->url("{$path}-{$widths[0]}.{$thumbFormat}"),
             'width' => $largest,
             'height' => (int) round($largest * $rh / $rw),
             'sources' => $sources,

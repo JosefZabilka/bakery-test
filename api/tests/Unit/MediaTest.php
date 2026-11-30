@@ -15,7 +15,7 @@ final class MediaTest extends TestCase
         $photo = $media->photo('products/7-abcd', '{"widths":[600,1200],"formats":["avif","webp","jpg"]}', '  Chléb na prkénku ');
         self::assertNotNull($photo);
         self::assertSame('/media/products/7-abcd-1200.jpg', $photo['src']);
-        self::assertSame('/media/products/7-abcd-600.jpg', $photo['thumb']);
+        self::assertSame('/media/products/7-abcd-600.webp', $photo['thumb'], 'thumb = WebP when the variants have it');
         self::assertSame([1200, 900], [$photo['width'], $photo['height']]);
         self::assertSame('/media/products/7-abcd-600.webp 600w, /media/products/7-abcd-1200.webp 1200w', $photo['sources']['webp']);
         self::assertSame('Chléb na prkénku', $photo['alt']);
@@ -26,7 +26,9 @@ final class MediaTest extends TestCase
         $photo = (new Media('/tmp', 'https://system.test/media'))->photo('mock/v2/bageta', '{"widths":[400,160,636],"formats":["webp","jpg"],"ratio":[4,5]}');
         self::assertNotNull($photo);
         self::assertSame('https://system.test/media/mock/v2/bageta-636.jpg', $photo['src']);
-        self::assertSame('https://system.test/media/mock/v2/bageta-160.jpg', $photo['thumb']);
+        self::assertSame('https://system.test/media/mock/v2/bageta-160.webp', $photo['thumb']);
+        $jpegOnly = (new Media('/tmp', '/media'))->photo('mock/v2/k', '{"widths":[160,668],"formats":["jpg"]}');
+        self::assertSame('/media/mock/v2/k-160.jpg', $jpegOnly['thumb'] ?? null, 'no WebP variant = JPEG thumb');
         self::assertSame([636, 795], [$photo['width'], $photo['height']]);
         self::assertSame(['webp', 'jpg'], array_keys($photo['sources']));
         self::assertSame('', $photo['alt']);
