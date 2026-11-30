@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { cartPieces, cartTotal, useCart } from '../cart/cart';
-import { formatCzk, formatDay, formatPieces } from '../lib/format';
 import { usePageMeta } from '../lib/usePageMeta';
 import { SearchPanel } from '../search/SearchPanel';
 import { rememberSearch } from '../search/recent';
 import { useDebounced } from '../search/useDebounced';
+import { CartBar } from '../ui/CartBar';
 import { Icon } from '../ui/Icon';
 import styles from './SearchPage.module.css';
 
@@ -66,19 +66,7 @@ export function SearchPage() {
         <h1 className="visually-hidden">Hledání</h1>
         <SearchPanel query={query} variant="page" onPick={setValue} />
       </main>
-      {pieces > 0 ? (
-        <Link to="/kosik" className={styles.cartBar} aria-label={`Do košíku: ${formatPieces(pieces)}, ${formatCzk(cartTotal(state))}`}>
-          <span className={styles.cartBarText}>
-            <strong>
-              {formatPieces(pieces)} · {formatCzk(cartTotal(state))}
-            </strong>
-            {state.date ? <span>Vyzvednutí {formatDay(state.date)}</span> : null}
-          </span>
-          <span className={styles.cartBarBtn}>
-            <Icon name="cart" size={20} /> Do košíku
-          </span>
-        </Link>
-      ) : null}
+      <CartBar count={pieces} totalCzk={cartTotal(state)} date={state.date} href="/kosik" />
     </div>
   );
 }

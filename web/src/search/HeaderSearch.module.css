@@ -6,7 +6,7 @@
 .field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text-ink); font: 400 14px/21px var(--font-sans); outline: none; }
 .field input::placeholder { color: var(--text-muted); }
 .field input::-webkit-search-cancel-button { display: none; }
-.scrim { position: fixed; z-index: 59; left: 0; right: 0; bottom: 0; top: 116px; padding: 0; border: 0; background: rgb(27 21 17 / 0.3); cursor: default; }
-.dropdown { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; width: 560px; max-height: calc(100vh - 140px); overflow-y: auto; border: 1px solid var(--line-default); border-radius: var(--radius); background: var(--bg-surface); box-shadow: 0 8px 24px rgb(26 18 13 / 0.16); }
+.scrim { position: fixed; z-index: 59; left: 0; right: 0; bottom: 0; top: var(--header-h); padding: 0; border: 0; background: rgb(27 21 17 / 0.3); cursor: default; }
+.dropdown { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; width: 560px; max-height: calc(100vh - var(--header-h) - 24px); overflow-y: auto; border: 1px solid var(--line-default); border-radius: var(--radius); background: var(--bg-surface); box-shadow: 0 8px 24px rgb(26 18 13 / 0.16); }
 .field input:focus-visible { box-shadow: none; }
 .loading { margin: 0; padding: 16px 20px; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }

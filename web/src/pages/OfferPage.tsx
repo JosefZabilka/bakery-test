@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { useDays, useProducts, useSettings } from '../api/queries';
 import type { Day, Product } from '../api/types';
 import { cart, cartPieces, cartTotal, qtyOf, useCart } from '../cart/cart';
@@ -10,7 +10,7 @@ import { CartSidebar } from '../components/CartSidebar';
 import { DayTabs } from '../components/DayTabs';
 import { bakingDaysLabel } from '../lib/bakingDays';
 import { dayAcc, dayShort, onDay } from '../lib/czechDays';
-import { formatCzk, formatDay, formatPieces, formatTime } from '../lib/format';
+import { formatDay, formatTime } from '../lib/format';
 import { photoProps } from '../lib/photo';
 import { Picture } from '../ui/Picture';
 import { productPath } from '../lib/paths';
@@ -19,6 +19,7 @@ import { usePageMeta } from '../lib/usePageMeta';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { CartBar } from '../ui/CartBar';
 import { Icon } from '../ui/Icon';
 import { ProductCard } from '../ui/ProductCard';
 import { EditBanner } from '../components/EditBanner';
@@ -103,161 +104,154 @@ export function OfferPage() {
   const pieces = cartPieces(state);
 
   return (
-    <div className={styles.layout}>
-      <div className={styles.offer}>
-        <EditBanner />
-        <div className={styles.head}>
-          <div className={styles.title}>
-            <h1 className={styles.h1}>Nabídka</h1>
-            <p className={styles.intro}>Vyberte den vyzvednutí. Kolik kusů zbývá, závisí na dni.</p>
-            {desktop && day && !allSoldOut && shop && !loadError ? (
-              <div className={styles.deadlineDesktop}>
-                <CancelDeadline cancelUntil={day.cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} lead={deadlineLead} />
-              </div>
-            ) : null}
-          </div>
-          <div className={styles.tabsSlot}>{tabs.length > 0 ? <DayTabs days={tabs} selected={selected} onSelect={selectDay} label="Den vyzvednutí" /> : null}</div>
-        </div>
-        <div className={styles.deadlineMobile}>
-          {!desktop && day && !allSoldOut && shop && !loadError ? <CancelDeadline cancelUntil={day.cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} lead={deadlineLead} /> : null}
-        </div>
-
-        {categories.length > 1 ? (
-          <div className={styles.chips} role="group" aria-label="Kategorie">
-            <Chip selected={category === null} onClick={() => setParam('kategorie', null)}>
-              Vše
-            </Chip>
-            {categories.map(([slug, name]) => (
-              <Chip key={slug} selected={category === slug} onClick={() => setParam('kategorie', slug)}>
-                {name}
-              </Chip>
-            ))}
-          </div>
-        ) : null}
-
-        {changes ? (
-          <div className={styles.notice}>
-            <CartChanges date={changes.date} lines={changes.lines} />
-            <Button variant="ghost" size="M" onClick={dismissChanges}>
-              Rozumím
-            </Button>
-          </div>
-        ) : null}
-        {changeError ? (
-          <div className={styles.notice}>
-            <Alert type="error" title={changeError} />
-          </div>
-        ) : null}
-
-        {loadError ? (
-          <div className={styles.error}>
-            <Alert type="error" title="Nabídku se nepodařilo načíst">
-              Jste možná offline. Košík máte uložený v telefonu, nic se neztratilo.
-            </Alert>
-            <Button
-              variant="secondary"
-              icon="refresh"
-              fullWidth
-              loading={products.isFetching || days.isFetching}
-              onClick={() => {
-                void days.refetch();
-                void products.refetch();
-              }}
-            >
-              Zkusit znovu
-            </Button>
-            <div className={styles.grid} aria-hidden="true">
-              <span className={styles.skeletonPhoto} />
-              <span className={styles.skeletonPhoto} />
+    <>
+      <div className={styles.layout}>
+        <div className={styles.offer}>
+          <EditBanner />
+          <div className={styles.head}>
+            <div className={styles.title}>
+              <h1 className={styles.h1}>Nabídka</h1>
+              <p className={styles.intro}>Vyberte den vyzvednutí. Kolik kusů zbývá, závisí na dni.</p>
+              {desktop && day && !allSoldOut && shop && !loadError ? (
+                <div className={styles.deadlineDesktop}>
+                  <CancelDeadline cancelUntil={day.cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} lead={deadlineLead} />
+                </div>
+              ) : null}
             </div>
+            <div className={styles.tabsSlot}>{tabs.length > 0 ? <DayTabs days={tabs} selected={selected} onSelect={selectDay} label="Den vyzvednutí" /> : null}</div>
           </div>
-        ) : days.data && tabs.length === 0 ? (
-          <div className={styles.empty}>
-            <h2 className={styles.h2}>Teď nejde nic objednat</h2>
-            <p className={styles.muted}>V nejbližších dnech máme zavřeno. Zavolejte nám, rádi poradíme.</p>
-            {shop ? (
-              <a className={styles.callLink} href={shop.phoneHref}>
-                <Icon name="call" size={20} /> Zavolat {shop.phone}
-              </a>
-            ) : null}
+          <div className={styles.deadlineMobile}>
+            {!desktop && day && !allSoldOut && shop && !loadError ? <CancelDeadline cancelUntil={day.cancelUntil} phone={shop.phone} phoneHref={shop.phoneHref} lead={deadlineLead} /> : null}
           </div>
-        ) : products.isPending || days.isPending ? (
-          <div className={styles.grid} aria-busy="true" aria-label="Načítáme nabídku">
-            {Array.from({ length: 6 }, (_, i) => (
-              <SkeletonCard key={i} visible={slow} />
-            ))}
-          </div>
-        ) : allSoldOut && day ? (
-          <div className={styles.empty}>
-            <Picture name="bread-bag" widths={[720, 1280]} sizes="(min-width: 1024px) 720px, 100vw" alt="" width={358} height={220} className={styles.emptyPhoto} />
-            <h2 className={styles.h2}>{`Na ${dayAcc(day.date)} už je vyprodáno`}</h2>
-            <p className={styles.muted}>
-              {`Všechno pečivo na ${dayAcc(day.date, false)} je zarezervované.`}
-              {nextFree ? ` Na ${dayAcc(nextFree.date)} je zatím volno, nebo se ${onDay(day.date)} zastavte po ${openingFrom(settings.data?.openingHours, day.weekday)} – něco necháváme i do prodejny.` : ''}
-            </p>
-            {nextFree ? (
-              <Button icon="calendar_add_on" fullWidth onClick={() => selectDay(nextFree.date)}>
-                {`Vybrat ${dayAcc(nextFree.date)}`}
+
+          {categories.length > 1 ? (
+            <div className={styles.chips} role="group" aria-label="Kategorie">
+              <Chip selected={category === null} onClick={() => setParam('kategorie', null)}>
+                Vše
+              </Chip>
+              {categories.map(([slug, name]) => (
+                <Chip key={slug} selected={category === slug} onClick={() => setParam('kategorie', slug)}>
+                  {name}
+                </Chip>
+              ))}
+            </div>
+          ) : products.isPending && !loadError && !(days.data && tabs.length === 0) ? (
+            // Keeps the chips' row while the products load, so the grid doesn't jump down when they arrive.
+            <div className={styles.chips} aria-hidden="true" />
+          ) : null}
+
+          {changes ? (
+            <div className={styles.notice}>
+              <CartChanges date={changes.date} lines={changes.lines} />
+              <Button variant="ghost" size="M" onClick={dismissChanges}>
+                Rozumím
               </Button>
-            ) : null}
-            {shop ? (
-              <a className={styles.callLink} href={shop.phoneHref}>
-                <Icon name="call" size={20} /> Zavolat {shop.phone}
-              </a>
-            ) : null}
-          </div>
-        ) : (
-          <div className={styles.grid}>
-            {list.map((p, index) => {
-              const inCart = qtyOf(state, p.id);
-              const photo = photoProps(p.photo);
-              return (
-                <ProductCard
-                  key={p.id}
-                  name={p.name}
-                  note={productNote(p)}
-                  priceCzk={p.priceCzk}
-                  photoUrl={photo.src}
-                  photoSrcSet={photo.srcSet}
-                  remaining={p.remaining}
-                  inCart={inCart}
-                  availability={p.availability}
-                  headingLevel={2}
-                  priority={index < 3}
-                  href={productPath(p.slug)}
-                  unavailableNote={p.availability === 'not_baked' ? bakingDaysLabel(p.bakingDays) : selected ? nextBakingNote(p, selected, tabs) : undefined}
-                  onAdd={() => {
-                    if (selected) cart.setDate(selected);
-                    cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.thumb ?? p.photo?.src ?? null }, 1);
-                  }}
-                  onChangeQty={(qty) => cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.thumb ?? p.photo?.src ?? null }, qty)}
-                />
-              );
-            })}
-          </div>
-        )}
+            </div>
+          ) : null}
+          {changeError ? (
+            <div className={styles.notice}>
+              <Alert type="error" title={changeError} />
+            </div>
+          ) : null}
+
+          {loadError ? (
+            <div className={styles.error}>
+              <Alert type="error" title="Nabídku se nepodařilo načíst">
+                Jste možná offline. Košík máte uložený v telefonu, nic se neztratilo.
+              </Alert>
+              <Button
+                variant="secondary"
+                icon="refresh"
+                fullWidth
+                loading={products.isFetching || days.isFetching}
+                onClick={() => {
+                  void days.refetch();
+                  void products.refetch();
+                }}
+              >
+                Zkusit znovu
+              </Button>
+              <div className={styles.grid} aria-hidden="true">
+                <span className={styles.skeletonPhoto} />
+                <span className={styles.skeletonPhoto} />
+              </div>
+            </div>
+          ) : days.data && tabs.length === 0 ? (
+            <div className={styles.empty}>
+              <h2 className={styles.h2}>Teď nejde nic objednat</h2>
+              <p className={styles.muted}>V nejbližších dnech máme zavřeno. Zavolejte nám, rádi poradíme.</p>
+              {shop ? (
+                <a className={styles.callLink} href={shop.phoneHref}>
+                  <Icon name="call" size={20} /> Zavolat {shop.phone}
+                </a>
+              ) : null}
+            </div>
+          ) : products.isPending || days.isPending ? (
+            <div className={styles.grid} aria-busy="true" aria-label="Načítáme nabídku">
+              {Array.from({ length: 6 }, (_, i) => (
+                <SkeletonCard key={i} visible={slow} />
+              ))}
+            </div>
+          ) : allSoldOut && day ? (
+            <div className={styles.empty}>
+              <Picture name="bread-bag" widths={[720, 1280]} sizes="(min-width: 1024px) 720px, 100vw" alt="" width={358} height={220} className={styles.emptyPhoto} />
+              <h2 className={styles.h2}>{`Na ${dayAcc(day.date)} už je vyprodáno`}</h2>
+              <p className={styles.muted}>
+                {`Všechno pečivo na ${dayAcc(day.date, false)} je zarezervované.`}
+                {nextFree ? ` Na ${dayAcc(nextFree.date)} je zatím volno, nebo se ${onDay(day.date)} zastavte po ${openingFrom(settings.data?.openingHours, day.weekday)} – něco necháváme i do prodejny.` : ''}
+              </p>
+              {nextFree ? (
+                <Button icon="calendar_add_on" fullWidth onClick={() => selectDay(nextFree.date)}>
+                  {`Vybrat ${dayAcc(nextFree.date)}`}
+                </Button>
+              ) : null}
+              {shop ? (
+                <a className={styles.callLink} href={shop.phoneHref}>
+                  <Icon name="call" size={20} /> Zavolat {shop.phone}
+                </a>
+              ) : null}
+            </div>
+          ) : (
+            <div className={styles.grid}>
+              {list.map((p, index) => {
+                const inCart = qtyOf(state, p.id);
+                const photo = photoProps(p.photo);
+                return (
+                  <ProductCard
+                    key={p.id}
+                    name={p.name}
+                    note={productNote(p)}
+                    priceCzk={p.priceCzk}
+                    photoUrl={photo.src}
+                    photoSrcSet={photo.srcSet}
+                    remaining={p.remaining}
+                    inCart={inCart}
+                    availability={p.availability}
+                    headingLevel={2}
+                    priority={index < 3}
+                    href={productPath(p.slug)}
+                    unavailableNote={p.availability === 'not_baked' ? bakingDaysLabel(p.bakingDays) : selected ? nextBakingNote(p, selected, tabs) : undefined}
+                    onAdd={() => {
+                      if (selected) cart.setDate(selected);
+                      cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.thumb ?? p.photo?.src ?? null }, 1);
+                    }}
+                    onChangeQty={(qty) => cart.setQty({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.thumb ?? p.photo?.src ?? null }, qty)}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {desktop ? (
+          <aside className={styles.sidebar} aria-label="Košík" id="kosik">
+            <CartSidebar day={day ?? null} shop={shop ?? null} productsById={new Map((products.data?.products ?? []).map((p) => [p.id, p]))} />
+          </aside>
+        ) : null}
       </div>
-
-      {desktop ? (
-        <aside className={styles.sidebar} aria-label="Košík" id="kosik">
-          <CartSidebar day={day ?? null} shop={shop ?? null} productsById={new Map((products.data?.products ?? []).map((p) => [p.id, p]))} />
-        </aside>
-      ) : null}
-
-      {pieces > 0 ? (
-        <Link to="/kosik" className={styles.cartBar} aria-label={`Do košíku: ${formatPieces(pieces)}, ${formatCzk(cartTotal(state))}`}>
-          <span className={styles.cartBarText}>
-            <strong>
-              {formatPieces(pieces)} · {formatCzk(cartTotal(state))}
-            </strong>
-            {state.date ? <span>Vyzvednutí {formatDay(state.date)}</span> : null}
-          </span>
-          <span className={styles.cartBarBtn}>
-            <Icon name="cart" size={20} /> Do košíku
-          </span>
-        </Link>
-      ) : null}
-    </div>
+      {/* In the flow after the layout, sticky to the bottom (mobile; the desktop has the sidebar). */}
+      <CartBar count={pieces} totalCzk={cartTotal(state)} date={state.date} href="/kosik" className={styles.cartBar} />
+    </>
   );
 }
 

@@ -1,4 +1,5 @@
-.header { position: relative; background: var(--bg-paper); }
+/* Sticky at every width; everything that opens from it (menu, search scrim) sits right under it. */
+.header { position: sticky; top: 0; z-index: 40; background: var(--bg-paper); }
 .announcement { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; margin: 0; padding: 6px var(--page-margin); background: var(--bg-rye); color: var(--text-on-dark); font: 400 14px/21px var(--font-sans); text-align: center; }
 .long { display: none; }
 .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 0 4px; border-bottom: 1px solid var(--line-default); }

@@ -1,8 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import { availability } from './availability';
 import { Button } from './Button';
+import { CartBar } from './CartBar';
 import { Input, PasswordInput } from './Input';
 import { ProductCard } from './ProductCard';
 import { Stepper } from './Stepper';
@@ -74,5 +76,16 @@ describe('web UI kit', () => {
     render(<Toast message="x" actionLabel="Vrátit" onAction={onAction} onClose={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Vrátit' }));
     expect(onAction).toHaveBeenCalled();
+  });
+});
+
+describe('CartBar', () => {
+  it('is hidden with an empty cart and links to the cart with count, total and pickup day', () => {
+    const { container, rerender } = render(<CartBar count={0} totalCzk={0} date={null} href="/kosik" />, { wrapper: MemoryRouter });
+    expect(container).toBeEmptyDOMElement();
+    rerender(<CartBar count={2} totalCzk={178} date="2026-12-01" href="/kosik" />);
+    const link = screen.getByRole('link', { name: /Do košíku: 2\skusy, 178\sKč/ });
+    expect(link).toHaveAttribute('href', '/kosik');
+    expect(link).toHaveTextContent(/Vyzvednutí út 1\.\s12\./);
   });
 });
