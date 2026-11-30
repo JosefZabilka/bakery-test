@@ -2,6 +2,7 @@
 .page { display: flex; flex-direction: column; gap: 20px; }
 .back { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 0; border-radius: 6px; color: var(--accent-text); text-decoration: none; font: 500 14px/20px var(--font-sans); }
 .back:hover { text-decoration: underline; }
+.inlineLink { color: var(--accent-text); text-underline-offset: 2px; }
 .loadError { display: flex; align-items: flex-start; gap: 12px; }
 .loadError > [role='alert'] { flex: 1; }
 .emptyBox { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }

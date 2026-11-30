@@ -242,5 +242,6 @@ describe('Produkty › Kategorie (T-1191)', () => {
     renderApp('/produkty');
     await userEvent.click(await screen.findByRole('link', { name: 'Kategorie' }));
     expect(await screen.findByRole('heading', { name: 'Kategorie', level: 1 })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Drobečková navigace' })).getByText('Kategorie')).toBeInTheDocument();
   });
 });

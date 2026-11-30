@@ -387,7 +387,11 @@ export function ProductCategoriesPage() {
 
       {canTexts && loaded && !empty ? (
         <p className="t-small t-muted">
-          Nadpis, úvodní text a fotku kategorie na webu upravíte v <Link to="/kategorie-webu">Kategorie na webu</Link>.
+          Nadpis, úvodní text a fotku kategorie na webu upravíte v{' '}
+          <Link to="/kategorie-webu" className={styles.inlineLink}>
+            Kategorie na webu
+          </Link>
+          .
         </p>
       ) : null}
 

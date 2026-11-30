@@ -24,6 +24,7 @@ export function crumbs(pathname: string): string[] {
     return ['Provoz', 'Rezervace'];
   }
   if (area === 'zakaznici' && sub) return ['Provoz', 'Zákazníci', 'Zákazník'];
+  if (area === 'produkty' && sub === 'kategorie') return ['Provoz', 'Produkty', 'Kategorie'];
   if (area === 'kategorie-webu') return ['Nastavení', 'Kategorie na webu'];
   if (area === 'nastaveni') {
     const page = NAV.find((n) => n.to === `/nastaveni/${sub ?? ''}`);
