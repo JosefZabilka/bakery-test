@@ -23,11 +23,12 @@ const DAY = [
   ['18:00', 'Uzávěrka objednávek na zítřek. Podle nich mícháme těsto.'],
   ['20:00', 'Zakládáme kvas na další den.'],
 ];
+/** Team cards (copy T-1162, photos and alt texts T-1164: Pixabay stand-ins, 4:5 crops in /img/tym-<id>-<w>). */
 const TEAM = [
-  ['Pavel', 'majitel, stará se o kvas'],
-  ['Ondřej', 'ranní směna od 4:30'],
-  ['Marta', 'sladké pečivo a vánočky'],
-  ['Lenka', 'prodejna a objednávky'],
+  { id: 'ondrej', name: 'Ondřej', role: 'Pekař, ranní směna', line: 'Zatápí v\u00a0peci od\u00a04:30 a\u00a0ví, kdy je chleba přesně hotový.', alt: 'Pekař v\u00a0bílém tričku drží v\u00a0ruce bochník kváskového chleba, kolem se práší mouka.' },
+  { id: 'marta', name: 'Marta', role: 'Pekařka, ranní směna', line: 'Od\u00a04:30 válí těsto na koláče, rohlíky a\u00a0vánočky.', alt: 'Pekařka v\u00a0zástěře stojí u\u00a0stolu posypaného moukou, před ní leží vypracované těsto.' },
+  { id: 'lenka', name: 'Lenka', role: 'Prodejna a\u00a0objednávky', line: 'Poradí s\u00a0výběrem a\u00a0připraví rezervované pečivo k\u00a0vyzvednutí.', alt: 'Police v\u00a0prodejně plné čerstvých bochníků chleba a\u00a0pečiva.' },
+  { id: 'pavel', name: 'Pavel', role: 'Majitel, kvas a\u00a0recepty', line: 'Stará se o\u00a0kvas, který v\u00a0pekárně žije od\u00a0prvního dne.', alt: 'Kynoucí kváskový chléb v\u00a0ošatce na dřevěném stole.' },
 ];
 
 /** «Objednávky na sobotu 28. 11. přijímáme do dnešních 18:00.» from the same calendar as the Nabídka. */
@@ -104,23 +105,25 @@ export function AboutPage() {
       </section>
 
       <section className={styles.team} aria-labelledby="tym-title">
-        <Picture name="baker" widths={[640, 1280]} sizes="(min-width: 1024px) 50vw, 100vw" alt="Pekař drží bochník s popraskanou kůrkou, kolem se vznáší mouka" width={720} height={480} className={styles.teamPhoto} />
-        <div className={styles.people}>
-          <div className={styles.head}>
-            <p className={`t-overline ${styles.crust}`}>Kdo u nás peče</p>
-            <h2 id="tym-title" className={styles.h2}>
-              Čtyři lidé a jedna pec
-            </h2>
-          </div>
-          <ul className={styles.peopleList}>
-            {TEAM.map(([name, role]) => (
-              <li key={name}>
-                <span className={styles.name}>{name}</span>
-                <span className={styles.role}>{role}</span>
-              </li>
-            ))}
-          </ul>
+        <div className={styles.head}>
+          <p className={`t-overline ${styles.crust}`}>Kdo u nás peče</p>
+          <h2 id="tym-title" className={styles.h2}>
+            Čtyři lidé a jedna pec
+          </h2>
+          <p className={styles.teamIntro}>Ráno zatápí dva pekaři, přes den vás obslouží Lenka a{'\u00a0'}Pavel dohlíží na kvas. Takhle to u{'\u00a0'}nás chodí.</p>
         </div>
+        <ul className={styles.teamGrid}>
+          {TEAM.map((p) => (
+            <li key={p.id} className={styles.card}>
+              <Picture name={`tym-${p.id}`} widths={[400, 680]} sizes="(min-width: 1024px) 302px, (min-width: 600px) 50vw, 112px" alt={p.alt} width={680} height={850} className={styles.cardPhoto} />
+              <div className={styles.cardText}>
+                <h3 className={styles.name}>{p.name}</h3>
+                <p className={styles.role}>{p.role}</p>
+                <p className={styles.line}>{p.line}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className={styles.cta} aria-labelledby="cta-title">

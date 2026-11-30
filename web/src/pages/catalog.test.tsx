@@ -271,6 +271,22 @@ describe('O nás (W-M02)', () => {
     expect(screen.getByRole('link', { name: 'Vybrat pečivo' })).toHaveAttribute('href', '/nabidka');
     expect(deadlineSentence([day('2026-12-01', 2)], '2026-11-27')).toMatch(/Objednávky na úterý 1\.\s12\. přijímáme do 18:00 den předem\./);
   });
+
+  it('team section: four cards with name, role, line and a Czech photo alt in 4:5', async () => {
+    fakeApi(base);
+    renderAt('/o-nas');
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Čtyři lidé a jedna pec' })).closest('section')!;
+    const cards = within(section).getAllByRole('listitem');
+    expect(cards.map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual(['Ondřej', 'Marta', 'Lenka', 'Pavel']);
+    for (const card of cards) {
+      const img = within(card).getByRole('img');
+      expect(img.getAttribute('alt')).toMatch(/^[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ].{20,}\.$/);
+      expect([img.getAttribute('width'), img.getAttribute('height')]).toEqual(['680', '850']);
+      expect(img).toHaveAttribute('loading', 'lazy');
+    }
+    expect(within(cards[0]!).getByText(/od\s4:30/)).toBeInTheDocument();
+    expect(within(section).queryByText('ranní směna od 4:30')).toBeNull();
+  });
 });
 
 describe('Hledání desktop (W-D07)', () => {

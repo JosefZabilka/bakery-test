@@ -29,4 +29,7 @@ are visible in the clips.
 - `public/img/*`: Pixabay stand-ins (Pixabay Content License), list with ids in
   `../api/db/seeds/mock-photos/SOURCES.md`; `og-*.jpg` are the share images (Figma OG-01–03) built from
   `hero`, `shop` and `oven`.
+- `public/img/tym-*`: O nás team cards, 4:5 crops (T-1164) of Pixabay 4840960 (Ondřej), 1868396 (Marta),
+  8128550 (Lenka), 7956320 (Pavel); Pixabay Content License, no attribution required. Demo only: a real
+  bakery replaces them with its own portraits cropped to 4:5 (files `tym-<id>-400|680.avif|webp|jpg`).
 - Product and category demo photos: `../api/db/seeds/mock-photos/v2/` (crops of the same Pixabay files).
