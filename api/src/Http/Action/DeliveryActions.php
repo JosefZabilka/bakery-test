@@ -12,7 +12,7 @@ use Bakery\Services;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
-/** Phase 6 delivery: website rules/address/slots, admin «Doručení» settings, requests and steps. */
+/** Phase 6 delivery: website rules/areas/slots, admin «Doručení» settings, requests and steps. */
 final class DeliveryActions
 {
     public function __construct(private readonly Services $services) {}
@@ -20,11 +20,6 @@ final class DeliveryActions
     public function rules(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         return Json::respond($response, ['delivery' => $this->services->delivery()->publicRules()]);
-    }
-
-    public function checkAddress(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
-    {
-        return Json::respond($response, $this->services->delivery()->checkAddress(Json::body($request), Json::ip($request)));
     }
 
     public function slots(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

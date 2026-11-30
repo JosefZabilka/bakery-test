@@ -263,7 +263,6 @@ final class Services
             $this->reservationRepository(),
             $this->reservationEmails(),
             $this->audit(),
-            new RateLimiter($this->pdo(), $this->clock),
         );
     }
 

@@ -43,7 +43,7 @@ final class DeliveryWebTest extends DeliveryTestCase
 
         // A later delivery elsewhere does not overwrite the saved address.
         $this->reserveDelivery(['delivery' => [
-            'address' => ['street' => 'Národní 1', 'city' => 'Praha 1', 'postcode' => '110 00'],
+            'areaId' => $this->areaId('11000'), 'street' => 'Národní', 'houseNumber' => '1',
             'slotId' => $this->slotId(self::SAT, '10:00'),
         ]]);
         self::assertSame('Lipová 12', $this->getJson('/api/v1/me')['customer']['address']['street']);
@@ -54,11 +54,5 @@ final class DeliveryWebTest extends DeliveryTestCase
     {
         $this->reserveDelivery();
         self::assertSame(0, (int) $this->value('SELECT COUNT(*) FROM customer_addresses'));
-    }
-
-    public function testTooFarSaysFromTheBakery(): void
-    {
-        $far = $this->json($this->request('POST', '/api/v1/public/delivery/check-address', ['street' => 'Plzeňská 3', 'city' => 'Praha 5', 'postcode' => '150 00']));
-        self::assertSame('Vozíme do 5 km od pekárny. Objednávku si můžete vyzvednout v prodejně.', $far['message']);
     }
 }

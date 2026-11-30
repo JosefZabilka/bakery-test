@@ -19,7 +19,8 @@ final class DeliveryAdminTest extends DeliveryTestCase
 
         $pending = $this->getJson('/api/v1/admin/delivery-requests');
         self::assertSame([1, 0, 0], array_values($pending['counts']));
-        self::assertSame([$r['number'], 'Lipová 12', 3.5, 599, false], [
+        // New requests have no distance (T-1176); older ones keep theirs.
+        self::assertSame([$r['number'], 'Lipová 12', null, 599, false], [
             $pending['requests'][0]['number'], $pending['requests'][0]['address']['street'], $pending['requests'][0]['distanceKm'],
             $pending['requests'][0]['payableCzk'], $pending['requests'][0]['overdue'],
         ]);
@@ -178,25 +179,29 @@ final class DeliveryAdminTest extends DeliveryTestCase
         $s = $this->getJson('/api/v1/admin/settings/delivery');
         self::assertSame([true, 500, 1000, 1], [$s['settings']['enabled'], $s['settings']['minOrderCzk'], $s['settings']['freeFromCzk'], $s['pendingRequests']]);
         self::assertCount(3, $s['slots']);
-        self::assertCount(3, $s['zones']);
-        self::assertContains(5, $s['options']['areaKm']);
+        self::assertSame(
+            [['postcode' => '11000', 'city' => 'Praha 1'], ['postcode' => '12000', 'city' => 'Praha 2'], ['postcode' => '15000', 'city' => 'Praha 5']],
+            array_map(static fn(array $z): array => ['postcode' => $z['postcode'], 'city' => $z['city']], $s['zones'])
+        );
+        self::assertArrayNotHasKey('areaKm', $s['options']);
+        self::assertArrayNotHasKey('areaKm', $s['settings']);
 
         $errors = $this->send('PUT', '/api/v1/admin/settings/delivery', [
-            'minOrderCzk' => 25000, 'windowMinutes' => 300, 'areaKm' => 7, 'pausedMessage' => str_repeat('x', 161),
+            'minOrderCzk' => 25000, 'windowMinutes' => 300, 'pausedMessage' => str_repeat('x', 161),
             'orderDeadline' => ['daysBefore' => 1, 'time' => '25:00'], 'replyWithinHours' => 0,
         ], 422)['error']['fields'];
-        self::assertSame(['minOrderCzk', 'areaKm', 'orderDeadline.time', 'windowMinutes', 'replyWithinHours', 'pausedMessage'], array_keys($errors));
+        self::assertSame(['minOrderCzk', 'orderDeadline.time', 'windowMinutes', 'replyWithinHours', 'pausedMessage'], array_keys($errors));
         // «Zdarma od» must stay above the minimum (merged with the stored value).
         self::assertArrayHasKey('freeFromCzk', $this->send('PUT', '/api/v1/admin/settings/delivery', ['minOrderCzk' => 1000], 422)['error']['fields']);
         // D17: «Do kdy» in the past.
         self::assertArrayHasKey('pausedUntil', $this->send('PUT', '/api/v1/admin/settings/delivery', ['paused' => true, 'pausedUntil' => '2026-11-26'], 422)['error']['fields']);
 
         $saved = $this->send('PUT', '/api/v1/admin/settings/delivery', [
-            'minOrderCzk' => 1500, 'feeCzk' => 79, 'freeFromCzk' => null, 'areaKm' => 10, 'windowMinutes' => 60,
+            'minOrderCzk' => 1500, 'feeCzk' => 79, 'freeFromCzk' => null, 'windowMinutes' => 60,
             'paused' => true, 'pausedUntil' => '2026-11-30', 'pausedMessage' => '  Auto je   v servisu. ',
         ], 200);
-        self::assertSame([1500, 79, null, 10, 60, true, '2026-11-30', 'Auto je v servisu.'], [
-            $saved['settings']['minOrderCzk'], $saved['settings']['feeCzk'], $saved['settings']['freeFromCzk'], $saved['settings']['areaKm'],
+        self::assertSame([1500, 79, null, 60, true, '2026-11-30', 'Auto je v servisu.'], [
+            $saved['settings']['minOrderCzk'], $saved['settings']['feeCzk'], $saved['settings']['freeFromCzk'],
             $saved['settings']['windowMinutes'], $saved['settings']['paused'], $saved['settings']['pausedUntil'], $saved['settings']['pausedMessage'],
         ]);
         // Paused through Mon 30. 11.: the test shop delivers only on Sat/Sun, so it is on again on Sat 5. 12.
@@ -206,15 +211,13 @@ final class DeliveryAdminTest extends DeliveryTestCase
         $undo = $this->send('PUT', '/api/v1/admin/settings/delivery', ['paused' => false], 200);
         self::assertSame([false, 1500], [$undo['pausedActive'], $undo['settings']['minOrderCzk']]);
         self::assertSame(2, $this->countRows("SELECT COUNT(*) FROM audit_log WHERE action = 'settings.delivery'"));
-        // 10 km now covers 150 00 too.
-        self::assertCount(3, $this->getJson('/api/v1/public/delivery')['delivery']['area']);
     }
 
     public function testWeekStatsAndTheRestartDayIsARealDeliveryDay(): void
     {
         $accepted = $this->idOf($this->reserveDelivery()['number']);
         $declined = $this->idOf($this->reserveDelivery(['customer' => ['name' => 'Eva Bílá', 'email' => 'eva@example.cz'], 'delivery' => [
-            'address' => ['street' => 'Lipová 3', 'city' => 'Praha 2', 'postcode' => '120 00'], 'slotId' => $this->slotId(self::SAT, '10:00'),
+            'areaId' => $this->areaId('12000'), 'street' => 'Lipová', 'houseNumber' => '3', 'slotId' => $this->slotId(self::SAT, '10:00'),
         ]])['number']);
         $this->reserveDelivery(['date' => self::SUN, 'customer' => ['name' => 'Petr Malý', 'email' => 'petr@example.cz']]);
         $this->loginOwner();
@@ -248,15 +251,32 @@ final class DeliveryAdminTest extends DeliveryTestCase
 
         $saved = $this->send('PUT', '/api/v1/admin/settings/delivery', [
             'slots' => [['id' => $keep['id'], 'weekday' => 6, 'start' => '09:00', 'end' => '10:00', 'capacity' => 4], ['weekday' => 5, 'start' => '14:00', 'end' => '15:00', 'capacity' => 1]],
-            'zones' => [['postcode' => '110 00', 'street' => '', 'city' => 'Praha 1', 'distanceKm' => 1.5], ['postcode' => '12000', 'street' => 'Lipová 99', 'city' => 'Praha 2', 'distanceKm' => 3]],
+            // Old clients may still send street/distanceKm: ignored.
+            'zones' => [['id' => $s['zones'][1]['id'], 'postcode' => '120 00', 'city' => ' Praha  2 – Vinohrady ', 'street' => 'Lipová', 'distanceKm' => 3], ['postcode' => '61600', 'city' => 'Brno-Žabovřesky']],
         ], 200);
         self::assertSame([[$keep['id'], 4], [null, 1]], array_map(static fn(array $x): array => [$x['id'] === $keep['id'] ? $x['id'] : null, $x['capacity']], array_reverse($saved['slots'])));
         self::assertSame(2, $this->countRows('SELECT COUNT(*) FROM delivery_slots WHERE deleted_at IS NOT NULL'), 'removed slots are soft-deleted');
-        self::assertEquals([['11000', null, 1.5], ['12000', 'Lipová', 3.0]], array_map(static fn(array $z): array => [$z['postcode'], $z['street'], $z['distanceKm']], $saved['zones']));
-        $dupe = $this->send('PUT', '/api/v1/admin/settings/delivery', ['zones' => [
-            ['postcode' => '11000', 'city' => 'Praha', 'distanceKm' => 1], ['postcode' => '110 00', 'city' => 'Praha', 'distanceKm' => 2],
-        ]], 422);
-        self::assertArrayHasKey('zones.1', $dupe['error']['fields']);
+        self::assertSame(
+            [[$s['zones'][1]['id'], '12000', 'Praha 2 – Vinohrady'], [null, '61600', 'Brno-Žabovřesky']],
+            array_map(static fn(array $z): array => [$z['id'] === $s['zones'][1]['id'] ? $z['id'] : null, $z['postcode'], $z['city']], $saved['zones'])
+        );
+        self::assertSame(['id', 'postcode', 'city'], array_keys($saved['zones'][0]));
+        self::assertSame(2, $this->countRows('SELECT COUNT(*) FROM delivery_zones'), 'rows left out are deleted');
+
+        // Same PSČ + Obec ignoring case and diacritics: refused on the later row; PSČ needs 5 digits; Obec is required.
+        $errors = $this->send('PUT', '/api/v1/admin/settings/delivery', ['zones' => [
+            ['postcode' => '61600', 'city' => 'Brno-Žabovřesky'], ['postcode' => '616 00', 'city' => 'brno-zabovresky'],
+            ['postcode' => '6160', 'city' => 'Brno'], ['postcode' => '60200', 'city' => '  '], ['postcode' => '60200', 'city' => str_repeat('x', 81)],
+        ]], 422)['error']['fields'];
+        self::assertSame([
+            'zones.1.city' => 'Tuhle obec s PSČ už máte.', 'zones.2.postcode' => 'PSČ má 5 číslic.', 'zones.3.city' => 'Doplňte obec.',
+            'zones.4.city' => 'Obec může mít nejvýš 80 znaků.',
+        ], $errors);
+        // The same town with another PSČ is another row.
+        $twice = $this->send('PUT', '/api/v1/admin/settings/delivery', ['zones' => [['postcode' => '61600', 'city' => 'Brno'], ['postcode' => '60200', 'city' => 'Brno']]], 200);
+        self::assertCount(2, $twice['zones']);
+        // An empty list is allowed (the website then offers pickup only).
+        self::assertSame([], $this->send('PUT', '/api/v1/admin/settings/delivery', ['zones' => []], 200)['zones']);
     }
 
     public function testCustomerCannotEditADeliveryOrderButCanCancelIt(): void

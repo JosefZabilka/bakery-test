@@ -7,10 +7,10 @@ namespace Bakery\Tests\Integration;
 use Bakery\Support\Database;
 
 /**
- * The test shop with delivery on: minimum 500 Kč, fee 99 Kč, free from 1 000 Kč, area 5 km,
- * order by 18:00 the day before. Slots on Saturday 9–10 (2 places) and 10–11 (1 place) and on
- * Sunday 9–10. Area list: 110 00 whole (2 km), Lipová in 120 00 (3.5 km), 150 00 whole (9 km,
- * outside the radius). Rohlík costs 5 Kč, so 100 rolls = the minimum.
+ * The test shop with delivery on: minimum 500 Kč, fee 99 Kč, free from 1 000 Kč, order by 18:00
+ * the day before. Slots on Saturday 9–10 (2 places) and 10–11 (1 place) and on Sunday 9–10.
+ * «Kam vozíme»: 110 00 Praha 1, 120 00 Praha 2, 150 00 Praha 5. Rohlík costs 5 Kč, so 100 rolls
+ * = the minimum.
  */
 abstract class DeliveryTestCase extends AdminPhase4TestCase
 {
@@ -21,7 +21,7 @@ abstract class DeliveryTestCase extends AdminPhase4TestCase
         parent::setUp();
         foreach ([
             'delivery_enabled' => '1', 'delivery_min_order_czk' => '500', 'delivery_fee_czk' => '99', 'delivery_free_from_czk' => '1000',
-            'delivery_area_km' => '5', 'delivery_order_days_before' => '1', 'delivery_order_time' => '18:00', 'delivery_window_minutes' => '30',
+            'delivery_order_days_before' => '1', 'delivery_order_time' => '18:00', 'delivery_window_minutes' => '30',
             'delivery_reply_hours' => '2', 'delivery_cancel_days_before' => '1', 'delivery_cancel_time' => '12:00',
             // 100 rolls would be a large order by pieces; keep the large-order rules out of these tests.
             'large_order_min_qty' => '1000', 'large_order_min_total_czk' => '5000',
@@ -29,8 +29,14 @@ abstract class DeliveryTestCase extends AdminPhase4TestCase
             $this->setSetting($key, $value);
         }
         $this->pdo->exec("INSERT INTO delivery_slots (weekday, start_time, end_time, capacity) VALUES (6, '09:00', '10:00', 2), (6, '10:00', '11:00', 1), (7, '09:00', '10:00', 2)");
-        $this->pdo->exec("INSERT INTO delivery_zones (postcode, street, city, distance_km, created_at) VALUES
-            ('11000', NULL, 'Praha 1', 2.0, UTC_TIMESTAMP()), ('12000', 'Lipová', 'Praha 2', 3.5, UTC_TIMESTAMP()), ('15000', NULL, 'Praha 5', 9.0, UTC_TIMESTAMP())");
+        $this->pdo->exec("INSERT INTO delivery_zones (postcode, city, created_at) VALUES
+            ('11000', 'Praha 1', UTC_TIMESTAMP()), ('12000', 'Praha 2', UTC_TIMESTAMP()), ('15000', 'Praha 5', UTC_TIMESTAMP())");
+    }
+
+    /** Id of the «Kam vozíme» row with this PSČ. */
+    protected function areaId(string $postcode = '12000'): int
+    {
+        return (int) Database::run($this->pdo, 'SELECT id FROM delivery_zones WHERE postcode = ? ORDER BY id LIMIT 1', [$postcode])->fetchColumn();
     }
 
     protected function setSetting(string $key, string $value): void
@@ -60,7 +66,9 @@ abstract class DeliveryTestCase extends AdminPhase4TestCase
             'items' => [['productId' => $this->roll, 'qty' => $rolls]],
             'customer' => ['name' => 'Jana Nováková', 'email' => 'jana@example.cz', 'phone' => '601 234 567'],
             'delivery' => [
-                'address' => ['street' => 'Lipová 12', 'city' => 'Praha 2', 'postcode' => '120 00'],
+                'areaId' => $this->areaId('12000'),
+                'street' => 'Lipová',
+                'houseNumber' => '12',
                 'note' => 'Zvonek Nováková, 2. patro',
                 'slotId' => $this->slotId($date),
             ],

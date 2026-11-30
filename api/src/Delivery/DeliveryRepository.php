@@ -7,10 +7,9 @@ namespace Bakery\Delivery;
 use Bakery\Pickup\PickupCalendar;
 use Bakery\Reservations\ReservationRepository;
 use Bakery\Support\Database;
-use Bakery\Support\DatabaseServer;
 
 /**
- * Reads of the delivery tables: slots with their load, the area list and the requests
+ * Reads of the delivery tables: slots with their load, the area list (PSČ + Obec) and the requests
  * (one query per kind for lists, no N+1).
  *
  * @phpstan-type Slot array{id: int, weekday: int, start: string, end: string, capacity: int, used: int, free: int}
@@ -96,40 +95,46 @@ final class DeliveryRepository
         ], Database::all($this->pdo, 'SELECT id, weekday, start_time, end_time, capacity FROM delivery_slots WHERE deleted_at IS NULL ORDER BY weekday, start_time'));
     }
 
-    /** @return list<array{id: int, postcode: string, street: string|null, city: string, distanceKm: float}> */
-    public function zones(): array
+    /**
+     * «Kam vozíme» (T-1176): PSČ + Obec rows. The website gets them sorted by town (Czech
+     * collation of the column, so «Ch» comes after «H»), then PSČ; the admin keeps its own order.
+     *
+     * @return list<array{id: int, postcode: string, city: string}>
+     */
+    public function areas(bool $byTown = true): array
     {
-        return array_map(static fn(array $r): array => [
-            'id' => (int) $r['id'], 'postcode' => (string) $r['postcode'], 'street' => $r['street'] === null ? null : (string) $r['street'],
-            'city' => (string) $r['city'], 'distanceKm' => (float) $r['distance_km'],
-        ], Database::all($this->pdo, 'SELECT id, postcode, street, city, distance_km FROM delivery_zones ORDER BY distance_km, postcode, street'));
+        return array_map(
+            static fn(array $r): array => ['id' => (int) $r['id'], 'postcode' => (string) $r['postcode'], 'city' => (string) $r['city']],
+            Database::all($this->pdo, 'SELECT id, postcode, city FROM delivery_zones ORDER BY ' . ($byTown ? 'city, postcode, id' : 'id'))
+        );
+    }
+
+    /** @return array{id: int, postcode: string, city: string}|null */
+    public function area(int $id): ?array
+    {
+        $row = Database::run($this->pdo, 'SELECT id, postcode, city FROM delivery_zones WHERE id = ?', [$id])->fetch();
+
+        return is_array($row) ? ['id' => (int) $row['id'], 'postcode' => (string) $row['postcode'], 'city' => (string) $row['city']] : null;
+    }
+
+    public function areaCount(): int
+    {
+        return (int) Database::run($this->pdo, 'SELECT COUNT(*) FROM delivery_zones')->fetchColumn();
     }
 
     /**
-     * The zone an address falls into: a street entry of the postcode wins over the whole
-     * postcode. Streets match without case and diacritics, house numbers ignored.
-     *
-     * @return array{id: int, postcode: string, street: string|null, city: string, distanceKm: float}|null
+     * Duplicate key of an area: PSČ digits + town without case, diacritics and extra spaces
+     * («Brno-Žabovřesky» = «brno-zabovresky»). No intl needed (shared hosting may lack it).
      */
-    public function zoneFor(string $street, string $postcode): ?array
+    public static function areaKey(string $postcode, string $city): string
     {
-        $name = self::streetName($street);
-        $ai = DatabaseServer::SEARCH_COLLATION;
-        $row = Database::run($this->pdo, "SELECT id, postcode, street, city, distance_km FROM delivery_zones
-            WHERE postcode = ? AND (street IS NULL OR street COLLATE {$ai} = ?)
-            ORDER BY street IS NULL, distance_km LIMIT 1", [$postcode, $name])->fetch();
-        if (!is_array($row)) {
-            return null;
-        }
+        $town = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $city)));
+        $town = strtr($town, [
+            'á' => 'a', 'ä' => 'a', 'č' => 'c', 'ď' => 'd', 'é' => 'e', 'ě' => 'e', 'ë' => 'e', 'í' => 'i', 'ĺ' => 'l', 'ľ' => 'l', 'ň' => 'n',
+            'ó' => 'o', 'ô' => 'o', 'ö' => 'o', 'ŕ' => 'r', 'ř' => 'r', 'š' => 's', 'ť' => 't', 'ú' => 'u', 'ů' => 'u', 'ü' => 'u', 'ý' => 'y', 'ž' => 'z',
+        ]);
 
-        return ['id' => (int) $row['id'], 'postcode' => (string) $row['postcode'], 'street' => $row['street'] === null ? null : (string) $row['street'],
-            'city' => (string) $row['city'], 'distanceKm' => (float) $row['distance_km']];
-    }
-
-    /** "Lipová 12/3a" → "Lipová". */
-    public static function streetName(string $street): string
-    {
-        return trim((string) preg_replace('/[\s,]*\d+[\p{L}\d\/\-]*\s*$/u', '', trim($street)));
+        return (string) preg_replace('/\s/', '', $postcode) . '|' . $town;
     }
 
     /** @return Request|null */

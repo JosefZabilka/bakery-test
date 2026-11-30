@@ -72,7 +72,6 @@ final class AppFactory
             $delivery = static fn(): DeliveryActions => new DeliveryActions($services);
             $v1->group('/public', function (RouteCollectorProxy $g) use ($shop, $delivery): void {
                 $g->get('/delivery', static fn($rq, $rs) => $delivery()->rules($rq, $rs));
-                $g->post('/delivery/check-address', static fn($rq, $rs) => $delivery()->checkAddress($rq, $rs));
                 $g->get('/delivery-slots', static fn($rq, $rs) => $delivery()->slots($rq, $rs));
                 $g->get('/settings', static fn($rq, $rs) => $shop()->settings($rq, $rs));
                 $g->get('/days', static fn($rq, $rs) => $shop()->days($rq, $rs));

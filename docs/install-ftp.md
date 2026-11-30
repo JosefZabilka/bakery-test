@@ -82,12 +82,13 @@ Když se e-mail nepodaří odeslat, neztratí se. Zůstane ve frontě, odešle s
 - **Rezervace.** Zákazníci objednávají na webu, vy je vidíte v administraci v části **Rezervace**.
 - **Výroba.** Část **Výroba** ukazuje, co je potřeba upéct.
 - **Prodej na prodejně.** Když si někdo koupí pečivo přímo v obchodě, zapíšete to v **Prodej na prodejně**. Mají ho vidět všichni, kdo píšou rezervace.
+- **Doručení.** V části **Doručení** zapnete rozvoz a nastavíte, od jaké částky vozíte, kolik stojí doprava a v jakých časech. V kartě **Kam vozíme** vyplníte obce s PSČ, kam vozíte (stejná obec s jiným PSČ je další řádek). Zákazník si v košíku jednu z nich vybere a dopíše ulici a číslo domu. Dokud je seznam prázdný, web doručení nenabízí a zákazníci si objednávku jen vyzvednou.
 - **Dílna.** Aplikace pro pekaře na `https://vase-adresa.cz/dilna/`. U každé položky je jedno tlačítko pro další krok (k upečení, upečeno, zabaleno). Je-li v objednávce víc kusů stejného druhu, pomůže tlačítko **Vše upečeno**. Stav celé objednávky se z položek spočítá sám. Kdo má do Dílny přístup, nastavíte v **Nastavení › Uživatelé a role**.
 
 ## Nová verze později
 
 1. Nahrajte obsah složky `www/` z nového `bakery-system.zip` přes staré soubory. Vaše nastavení a nahrané fotky se nepřepíšou.
-2. Otevřete `https://vase-adresa.cz/install/`. Pokud nová verze mění databázi, přihlaste se e-mailem a heslem majitele a potvrďte **Aktualizovat databázi**. Vaše data i nabídka zůstanou. Složku `install/` pak zase smažte.
+2. Otevřete `https://vase-adresa.cz/install/`. Pokud nová verze mění databázi, přihlaste se e-mailem a heslem majitele a potvrďte **Aktualizovat databázi**. Vaše data i nabídka zůstanou. Složku `install/` pak zase smažte. Pokud jste v **Kam vozíme** dřív měli i ulice a vzdálenosti, zůstanou tam obce s PSČ a řádky, které se lišily jen ulicí, se spojí do jednoho.
 3. Stejně nahrajte nový `bakery-website.zip`. Na subdoméně si předem uschovejte svůj `config.js`, nebo v novém znovu doplňte `apiUrl`.
 
 ## Když se něco nedaří

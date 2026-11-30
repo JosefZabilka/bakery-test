@@ -14,11 +14,10 @@ use Bakery\Reservations\ReservationEmails;
 use Bakery\Reservations\ReservationRepository;
 use Bakery\Support\Clock;
 use Bakery\Support\Database;
-use Bakery\Support\RateLimiter;
 use Bakery\Support\Settings;
 
 /**
- * Delivery requests (phase 6): the website's rules, address check and slots, the checks of a
+ * Delivery requests (phase 6): the website's rules, area list and slots, the checks of a
  * delivery reservation (called inside its transaction) and the staff steps Přijmout /
  * Odmítnout, jen osobně / Na cestě / Doručeno with E03, E07, E05 and E08.
  *
@@ -26,9 +25,6 @@ use Bakery\Support\Settings;
  */
 final class DeliveryService
 {
-    public const CHECK_RATE_MAX = 30;
-    public const CHECK_RATE_WINDOW = 600;
-
     public function __construct(
         private readonly \PDO $pdo,
         private readonly Clock $clock,
@@ -38,7 +34,6 @@ final class DeliveryService
         private readonly ReservationRepository $reservations,
         private readonly ReservationEmails $emails,
         private readonly AuditLog $audit,
-        private readonly RateLimiter $rateLimiter,
     ) {}
 
     public function rules(): DeliveryRules
@@ -49,57 +44,24 @@ final class DeliveryService
     // Website -----------------------------------------------------------------
 
     /**
-     * GET /public/delivery (also `delivery` of /public/settings).
+     * GET /public/delivery (also `delivery` of /public/settings, without `area`).
      *
      * @return array<string, mixed>
      */
     public function publicRules(): array
     {
-        $rules = $this->rules();
-        $area = array_values(array_filter($this->repo->zones(), static fn(array $z): bool => $z['distanceKm'] <= $rules->areaKm));
+        $area = $this->repo->areas();
 
-        return $rules->publicArray($this->calendar->today(), $this->repo->deliversOn($this->calendar)) + [
-            // Where we deliver (Q18): postcodes/streets within the radius, no geocoding.
-            'area' => array_map(static fn(array $z): array => ['postcode' => $z['postcode'], 'street' => $z['street'], 'city' => $z['city']], $area),
+        return $this->publicArray(count($area)) + [
+            // «Kam vozíme» (T-1176): the cart's area dropdown, sorted by town, then PSČ.
+            'area' => $area,
         ];
     }
 
-    /**
-     * POST /public/delivery/check-address {street, city, postcode}.
-     *
-     * @param array<string, mixed> $body
-     * @return array<string, mixed>
-     */
-    public function checkAddress(array $body, string $ip): array
+    /** @return array<string, mixed> */
+    private function publicArray(?int $areaCount = null): array
     {
-        $this->rateLimiter->hit('delivery-check:' . $ip, self::CHECK_RATE_MAX, self::CHECK_RATE_WINDOW);
-        $fields = [];
-        $address = \Bakery\Account\AccountService::address($body, $fields);
-        unset($fields['address.note']);
-        if ($fields !== [] || $address === null) {
-            throw ApiError::validation(array_combine(array_map(static fn(string $k): string => substr($k, 8), array_keys($fields)), $fields));
-        }
-
-        return $this->area($address['street'], $address['postcode']);
-    }
-
-    /**
-     * @return array{inArea: bool, reason: string|null, distanceKm: float|null, city: string|null, message: string|null}
-     */
-    public function area(string $street, string $postcode): array
-    {
-        $rules = $this->rules();
-        $zone = $this->repo->zoneFor($street, $postcode);
-        if ($zone === null) {
-            return ['inArea' => false, 'reason' => 'not_listed', 'distanceKm' => null, 'city' => null,
-                'message' => 'Na tuto adresu zatím nevozíme. Objednávku si můžete vyzvednout v prodejně.'];
-        }
-        if ($zone['distanceKm'] > $rules->areaKm) {
-            return ['inArea' => false, 'reason' => 'too_far', 'distanceKm' => $zone['distanceKm'], 'city' => $zone['city'],
-                'message' => 'Vozíme do ' . $rules->areaKm . ' km od pekárny. Objednávku si můžete vyzvednout v prodejně.'];
-        }
-
-        return ['inArea' => true, 'reason' => null, 'distanceKm' => $zone['distanceKm'], 'city' => $zone['city'], 'message' => null];
+        return $this->rules()->publicArray($this->calendar->today(), $this->repo->deliversOn($this->calendar), $areaCount ?? $this->repo->areaCount());
     }
 
     /**
@@ -165,7 +127,7 @@ final class DeliveryService
             'deadline_passed' => ['delivery_deadline_passed', 'Doručení na tento den už objednat nejde. Vyberte prosím pozdější den nebo vyzvednutí.'],
             default => ['delivery_day_unavailable', 'Na tento den nevozíme. Vyberte prosím jiný den.'],
         };
-        throw new ApiError(409, $code, $message, [], ['reason' => $reason, 'delivery' => $this->rules()->publicArray($this->calendar->today(), $this->repo->deliversOn($this->calendar))]);
+        throw new ApiError(409, $code, $message, [], ['reason' => $reason, 'delivery' => $this->publicArray()]);
     }
 
     /**
@@ -189,15 +151,16 @@ final class DeliveryService
     }
 
     /**
-     * Area and minimum, on the checked cart. Returns the zone and the fee.
+     * Area and minimum, on the checked cart. The area must be on «Kam vozíme» now (it may have
+     * been removed since the page loaded). Returns the area (PSČ + Obec for the request) and the fee.
      *
-     * @return array{zone: array{id: int, distanceKm: float}, feeCzk: int}
+     * @return array{zone: array{id: int, postcode: string, city: string}, feeCzk: int}
      */
     public function assertOrder(DeliveryInput $input, CartCheck $check): array
     {
-        $area = $this->area($input->street, $input->postcode);
-        if (!$area['inArea']) {
-            throw new ApiError(422, 'out_of_area', (string) $area['message'], ['delivery.address.postcode' => (string) $area['message']], ['area' => $area]);
+        $area = $this->repo->area($input->areaId);
+        if ($area === null) {
+            throw new ApiError(422, 'out_of_area', DeliveryInput::NO_AREA, ['delivery.areaId' => DeliveryInput::NO_AREA], ['area' => $this->repo->areas()]);
         }
         $rules = $this->rules();
         $total = $check->totalCzk();
@@ -207,10 +170,8 @@ final class DeliveryService
                 'minOrderCzk' => $rules->minOrderCzk, 'missingCzk' => $missing, 'cart' => $check->toArray(),
             ]);
         }
-        $zone = $this->repo->zoneFor($input->street, $input->postcode);
-        \assert($zone !== null);
 
-        return ['zone' => ['id' => $zone['id'], 'distanceKm' => $zone['distanceKm']], 'feeCzk' => $rules->feeFor($total)];
+        return ['zone' => $area, 'feeCzk' => $rules->feeFor($total)];
     }
 
     /**
@@ -229,13 +190,13 @@ final class DeliveryService
 
     /**
      * @param array{id: int, start: string, end: string} $slot
-     * @param array{zone: array{id: int, distanceKm: float}, feeCzk: int} $order
+     * @param array{zone: array{id: int, postcode: string, city: string}, feeCzk: int} $order
      */
     public function createRequest(int $reservationId, \DateTimeImmutable $date, DeliveryInput $input, array $slot, array $order, string $nowDb): void
     {
         Database::run($this->pdo, 'INSERT INTO delivery_requests (reservation_id, street, city, postcode, zone_id, distance_km, note, slot_id, delivery_date,
-                slot_start, slot_end, fee_czk, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?)', [
-            $reservationId, $input->street, $input->city, $input->postcode, $order['zone']['id'], $order['zone']['distanceKm'], $input->note,
+                slot_start, slot_end, fee_czk, status, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, \'pending\', ?)', [
+            $reservationId, $input->street, $order['zone']['city'], $order['zone']['postcode'], $order['zone']['id'], $input->note,
             $slot['id'], $date->format('Y-m-d'), $slot['start'], $slot['end'], $order['feeCzk'], $nowDb,
         ]);
     }

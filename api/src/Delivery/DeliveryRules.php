@@ -9,16 +9,15 @@ use Bakery\Support\Settings;
 
 /**
  * Delivery rules from the settings keys `delivery_*` (D11–D19). Neutral defaults match the
- * Figma values (1 500 Kč minimum, 99 Kč fee, free from 3 000 Kč, 5 km, order by 18:00 the day
- * before, delivered within 60 min of the slot's start, reply within 2 h).
+ * Figma values (1 500 Kč minimum, 99 Kč fee, free from 3 000 Kč, order by 18:00 the day before,
+ * delivered within 60 min of the slot's start, reply within 2 h). Where we deliver is the «Kam vozíme»
+ * list of PSČ + Obec (T-1176), not a radius: the old `delivery_area_km` setting is ignored.
  *
  * A pause («Doručení dočasně nedostupné») covers every delivery day up to and including
  * `pausedUntil` (null = «Do odvolání»); from the day after, delivery is on again by itself.
  */
 final class DeliveryRules
 {
-    /** Radius dropdown of «Kam vozíme» (km). */
-    public const AREA_OPTIONS = [2, 3, 5, 8, 10, 15, 20, 30];
     public const MIN_ORDER_MAX = 20000;
     public const FEE_MAX = 2000;
     public const WINDOW_MIN = 15;
@@ -32,7 +31,6 @@ final class DeliveryRules
         'delivery_min_order_czk' => '1500',
         'delivery_fee_czk' => '99',
         'delivery_free_from_czk' => '3000',
-        'delivery_area_km' => '5',
         'delivery_order_days_before' => '1',
         'delivery_order_time' => '18:00',
         'delivery_window_minutes' => '60',
@@ -49,7 +47,6 @@ final class DeliveryRules
         public readonly int $minOrderCzk,
         public readonly int $feeCzk,
         public readonly ?int $freeFromCzk,
-        public readonly int $areaKm,
         public readonly int $orderDaysBefore,
         public readonly string $orderTime,
         public readonly int $windowMinutes,
@@ -73,7 +70,6 @@ final class DeliveryRules
             $int('delivery_min_order_czk'),
             $int('delivery_fee_czk'),
             $freeFrom === '' || !is_numeric($freeFrom) ? null : (int) $freeFrom,
-            $int('delivery_area_km'),
             $int('delivery_order_days_before'),
             $get('delivery_order_time'),
             $int('delivery_window_minutes'),
@@ -148,7 +144,6 @@ final class DeliveryRules
             'minOrderCzk' => $this->minOrderCzk,
             'feeCzk' => $this->feeCzk,
             'freeFromCzk' => $this->freeFromCzk,
-            'areaKm' => $this->areaKm,
             'orderDeadline' => ['daysBefore' => $this->orderDaysBefore, 'time' => $this->orderTime],
             'windowMinutes' => $this->windowMinutes,
             'replyWithinHours' => $this->replyHours,
@@ -162,21 +157,24 @@ final class DeliveryRules
     /**
      * What the website shows (meter, band, step 2, announcement bar).
      *
+     * `areaCount` = rows of «Kam vozíme»: with none, the website treats delivery like switched off
+     * (no band, no «Doručení od» in the top bar) and shows the option disabled in the cart.
+     *
      * @param (callable(\DateTimeImmutable): bool)|null $deliversOn see resumesOn()
      * @return array<string, mixed>
      */
-    public function publicArray(\DateTimeImmutable $today, ?callable $deliversOn = null): array
+    public function publicArray(\DateTimeImmutable $today, ?callable $deliversOn = null, int $areaCount = 0): array
     {
         $pausedNow = $this->enabled && $this->pausedOn($today);
 
         return [
             'enabled' => $this->enabled,
-            // Can a request be sent at all right now (on, not paused today)?
-            'available' => $this->enabled && !$pausedNow,
+            // Can a request be sent at all right now (on, not paused today, somewhere to deliver to)?
+            'available' => $this->enabled && !$pausedNow && $areaCount > 0,
+            'areaCount' => $areaCount,
             'minOrderCzk' => $this->minOrderCzk,
             'feeCzk' => $this->feeCzk,
             'freeFromCzk' => $this->freeFromCzk,
-            'areaKm' => $this->areaKm,
             'orderDeadline' => ['daysBefore' => $this->orderDaysBefore, 'time' => $this->orderTime],
             'windowMinutes' => $this->windowMinutes,
             'replyWithinHours' => $this->replyHours,

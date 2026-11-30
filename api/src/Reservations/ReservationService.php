@@ -97,7 +97,7 @@ final class ReservationService
                     Database::run($this->pdo, 'INSERT INTO customer_addresses (account_id, street, city, postcode, note, is_default, created_at)
                         SELECT a.id, ?, ?, ?, ?, 1, ? FROM customer_accounts a
                         WHERE a.customer_id = ? AND NOT EXISTS (SELECT 1 FROM customer_addresses x WHERE x.account_id = a.id)', [
-                        $request->street, $request->city, $request->postcode, $request->note, $now, $accountCustomerId,
+                        $request->street, $order['zone']['city'], $order['zone']['postcode'], $request->note, $now, $accountCustomerId,
                     ]);
                 }
             }

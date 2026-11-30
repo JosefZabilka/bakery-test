@@ -14,7 +14,7 @@ use Bakery\Support\Database;
 use Bakery\Support\Settings;
 
 /**
- * Admin «Doručení» (D11–D19): rules, pause, delivery slots and the area list. PUT takes any
+ * Admin «Doručení» (D11–D19): rules, pause, delivery slots and «Kam vozíme» (PSČ + Obec, T-1176). PUT takes any
  * subset of the fields (the pause toast's «Vrátit» sends just the pause back); every rule is
  * validated against the merged values, so «zdarma od» must stay above the minimum.
  */
@@ -50,13 +50,12 @@ final class DeliverySettingsService
             'pausedActive' => $rules->pausedOn($today),
             'resumesOn' => $rules->resumesOn($today, $this->repo->deliversOn($this->calendar)),
             'slots' => $this->repo->allSlots(),
-            'zones' => $this->repo->zones(),
+            'zones' => $this->repo->areas(false),
             // D13: «2 žádosti o doručení čekají na odpověď» + «Otevřít žádosti».
             'pendingRequests' => $this->repo->pendingCount(),
             // D11 «Tento týden».
             'week' => $this->repo->weekStats($today),
             'options' => [
-                'areaKm' => DeliveryRules::AREA_OPTIONS,
                 'minOrderCzk' => ['min' => 0, 'max' => DeliveryRules::MIN_ORDER_MAX],
                 'feeCzk' => ['min' => 0, 'max' => DeliveryRules::FEE_MAX],
                 'windowMinutes' => ['min' => DeliveryRules::WINDOW_MIN, 'max' => DeliveryRules::WINDOW_MAX],
@@ -110,7 +109,7 @@ final class DeliverySettingsService
     /** @return array<string, mixed> */
     private function snapshot(): array
     {
-        return ['settings' => $this->rules()->toArray(), 'slots' => $this->repo->allSlots(), 'zones' => $this->repo->zones()];
+        return ['settings' => $this->rules()->toArray(), 'slots' => $this->repo->allSlots(), 'zones' => $this->repo->areas(false)];
     }
 
     /**
@@ -156,13 +155,6 @@ final class DeliverySettingsService
                 $fields['freeFromCzk'] = 'Zadejte částku v Kč, nebo nechte prázdné (doprava se platí vždy).';
             } else {
                 $out['delivery_free_from_czk'] = (string) $v;
-            }
-        }
-        if (array_key_exists('areaKm', $body)) {
-            if (!in_array($body['areaKm'], DeliveryRules::AREA_OPTIONS, true)) {
-                $fields['areaKm'] = 'Vyberte vzdálenost ze seznamu.';
-            } else {
-                $out['delivery_area_km'] = (string) $body['areaKm'];
             }
         }
         foreach (['orderDeadline' => 'delivery_order', 'cancelDeadline' => 'delivery_cancel'] as $field => $prefix) {
@@ -273,13 +265,16 @@ final class DeliverySettingsService
     }
 
     /**
+     * «Kam vozíme» rows {id?, postcode, city}. PSČ «61600» or «616 00»; the same PSČ + Obec twice
+     * (case and diacritics ignored) is refused on the later row. Old fields (street, distanceKm) are ignored.
+     *
      * @param array<string, string> $fields
-     * @return list<array{id: int|null, postcode: string, street: string|null, city: string, distanceKm: float}>
+     * @return list<array{id: int|null, postcode: string, city: string}>
      */
     private function parseZones(mixed $value, array &$fields): array
     {
         if (!is_array($value) || !array_is_list($value) || count($value) > self::MAX_ZONES) {
-            $fields['zones'] = 'Seznam míst je neplatný (nejvýš 500 řádků).';
+            $fields['zones'] = 'Seznam obcí je neplatný (nejvýš 500 řádků).';
 
             return [];
         }
@@ -288,29 +283,30 @@ final class DeliverySettingsService
         foreach ($value as $i => $z) {
             $z = is_array($z) ? $z : [];
             $id = $z['id'] ?? null;
-            $postcode = is_string($z['postcode'] ?? null) ? (preg_replace('/\s/', '', $z['postcode']) ?? '') : '';
-            $street = is_string($z['street'] ?? null) ? DeliveryRepository::streetName(preg_replace('/\s+/u', ' ', $z['street']) ?? '') : '';
-            $city = is_string($z['city'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $z['city']) ?? '') : '';
-            $km = $z['distanceKm'] ?? null;
+            $postcode = is_string($z['postcode'] ?? null) ? (string) preg_replace('/\s/u', '', $z['postcode']) : '';
+            $city = is_string($z['city'] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', $z['city'])) : '';
             if ($id !== null && (!is_int($id) || $id <= 0)) {
                 $fields["zones.{$i}"] = 'Neplatný řádek.';
-            } elseif (preg_match('/^\d{5}$/', $postcode) !== 1) {
-                $fields["zones.{$i}.postcode"] = 'Zadejte PSČ ve tvaru 110 00.';
-            } elseif (mb_strlen($street) > 160) {
-                $fields["zones.{$i}.street"] = 'Ulice je příliš dlouhá.';
-            } elseif (mb_strlen($city) < 2 || mb_strlen($city) > 80) {
-                $fields["zones.{$i}.city"] = 'Vyplňte obec nebo část obce.';
-            } elseif ((!is_int($km) && !is_float($km)) || $km < 0 || $km > 100) {
-                $fields["zones.{$i}.distanceKm"] = 'Vzdálenost od prodejny je 0 až 100 km.';
-            } else {
-                $key = $postcode . '|' . mb_strtolower($street);
-                if (isset($seen[$key])) {
-                    $fields["zones.{$i}"] = 'Toto místo už v seznamu je.';
-                    continue;
-                }
-                $seen[$key] = true;
-                $out[] = ['id' => $id, 'postcode' => $postcode, 'street' => $street === '' ? null : $street, 'city' => $city, 'distanceKm' => round((float) $km, 1)];
+                continue;
             }
+            if (preg_match('/^\d{5}$/', $postcode) !== 1) {
+                $fields["zones.{$i}.postcode"] = 'PSČ má 5 číslic.';
+            }
+            if ($city === '') {
+                $fields["zones.{$i}.city"] = 'Doplňte obec.';
+            } elseif (mb_strlen($city) > 80) {
+                $fields["zones.{$i}.city"] = 'Obec může mít nejvýš 80 znaků.';
+            }
+            if (isset($fields["zones.{$i}.postcode"]) || isset($fields["zones.{$i}.city"])) {
+                continue;
+            }
+            $key = DeliveryRepository::areaKey($postcode, $city);
+            if (isset($seen[$key])) {
+                $fields["zones.{$i}.city"] = 'Tuhle obec s PSČ už máte.';
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = ['id' => $id, 'postcode' => $postcode, 'city' => $city];
         }
 
         return $out;
@@ -341,24 +337,21 @@ final class DeliverySettingsService
         Database::run($this->pdo, 'UPDATE delivery_slots SET deleted_at = ? WHERE deleted_at IS NULL AND id NOT IN (' . Database::placeholders([0, ...$keep]) . ')', [$now, 0, ...$keep]);
     }
 
-    /** @param list<array{id: int|null, postcode: string, street: string|null, city: string, distanceKm: float}> $zones */
+    /** @param list<array{id: int|null, postcode: string, city: string}> $zones */
     private function saveZones(array $zones, string $now): void
     {
         $keep = [];
         foreach ($zones as $z) {
             $updated = $z['id'] !== null && Database::run($this->pdo, 'SELECT 1 FROM delivery_zones WHERE id = ?', [$z['id']])->fetchColumn() !== false;
             if ($updated) {
-                Database::run($this->pdo, 'UPDATE delivery_zones SET postcode = ?, street = ?, city = ?, distance_km = ? WHERE id = ?', [
-                    $z['postcode'], $z['street'], $z['city'], $z['distanceKm'], $z['id'],
-                ]);
+                Database::run($this->pdo, 'UPDATE delivery_zones SET postcode = ?, city = ? WHERE id = ?', [$z['postcode'], $z['city'], $z['id']]);
                 $keep[] = (int) $z['id'];
             } else {
-                Database::run($this->pdo, 'INSERT INTO delivery_zones (postcode, street, city, distance_km, created_at) VALUES (?, ?, ?, ?, ?)', [
-                    $z['postcode'], $z['street'], $z['city'], $z['distanceKm'], $now,
-                ]);
+                Database::run($this->pdo, 'INSERT INTO delivery_zones (postcode, city, created_at) VALUES (?, ?, ?)', [$z['postcode'], $z['city'], $now]);
                 $keep[] = (int) $this->pdo->lastInsertId();
             }
         }
+        // Requests keep their own copy of the address; zone_id of a removed row becomes NULL (FK).
         Database::run($this->pdo, 'DELETE FROM delivery_zones WHERE id NOT IN (' . Database::placeholders([0, ...$keep]) . ')', [0, ...$keep]);
     }
 }

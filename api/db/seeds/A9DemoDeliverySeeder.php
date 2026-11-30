@@ -9,7 +9,7 @@ use Phinx\Seed\AbstractSeed;
 
 /**
  * Phase 6 demo (dev only): delivery switched on with the Figma values, 1-hour slots Út–Pá
- * 9–17 and So 8–11 (2 deliveries each), and the area list around Lipová 12 (Praha 2).
+ * 9–17 and So 8–11 (2 deliveries each), and «Kam vozíme» (PSČ + Obec) around Lipová 12 (Praha 2).
  * Runs only while there are no slots, so saved admin changes survive a re-seed.
  */
 final class A9DemoDeliverySeeder extends AbstractSeed
@@ -48,17 +48,17 @@ final class A9DemoDeliverySeeder extends AbstractSeed
             foreach ($slots as [$weekday, $start, $end]) {
                 Database::run($pdo, 'INSERT INTO delivery_slots (weekday, start_time, end_time, capacity) VALUES (?, ?, ?, 2)', [$weekday, $start, $end]);
             }
-            $zones = [
-                ['12000', null, 'Praha 2 – Vinohrady', 1.5],
-                ['12800', null, 'Praha 2 – Nové Město', 2.5],
-                ['11000', null, 'Praha 1', 3.0],
-                ['13000', null, 'Praha 3 – Žižkov', 3.5],
-                ['10100', 'Francouzská', 'Praha 10 – Vršovice', 4.0],
-                ['14000', null, 'Praha 4 – Nusle', 5.5],
-                ['15000', null, 'Praha 5', 8.0],
+            // «Kam vozíme» (T-1176): PSČ + Obec, the website offers them sorted by town.
+            $areas = [
+                ['12000', 'Praha 2 – Vinohrady'],
+                ['12800', 'Praha 2 – Nové Město'],
+                ['11000', 'Praha 1'],
+                ['13000', 'Praha 3 – Žižkov'],
+                ['10100', 'Praha 10 – Vršovice'],
+                ['14000', 'Praha 4 – Nusle'],
             ];
-            foreach ($zones as [$postcode, $street, $city, $km]) {
-                Database::run($pdo, 'INSERT INTO delivery_zones (postcode, street, city, distance_km, created_at) VALUES (?, ?, ?, ?, ?)', [$postcode, $street, $city, $km, $now]);
+            foreach ($areas as [$postcode, $city]) {
+                Database::run($pdo, 'INSERT INTO delivery_zones (postcode, city, created_at) VALUES (?, ?, ?)', [$postcode, $city, $now]);
             }
         });
     }

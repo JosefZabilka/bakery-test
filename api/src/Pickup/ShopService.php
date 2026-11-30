@@ -45,9 +45,21 @@ final class ShopService
                 'largeRule' => ['daysBefore' => $rules->largeSelfCancelDaysBefore, 'time' => $rules->largeSelfCancelTime],
                 'largeOrder' => ['minQty' => $rules->largeOrderMinQty, 'minTotalCzk' => $rules->largeOrderMinTotalCzk],
             ],
-            'delivery' => DeliveryRules::fromSettings($this->settings)->publicArray($this->calendar->today(), (new DeliveryRepository($this->pdo))->deliversOn($this->calendar)),
+            'delivery' => $this->deliveryBlock(),
             'now' => $this->clock->local()->format(DATE_ATOM),
         ];
+    }
+
+    /**
+     * The `delivery` block of /public/settings (no area list; `areaCount` tells whether there is one).
+     *
+     * @return array<string, mixed>
+     */
+    private function deliveryBlock(): array
+    {
+        $repo = new DeliveryRepository($this->pdo);
+
+        return DeliveryRules::fromSettings($this->settings)->publicArray($this->calendar->today(), $repo->deliversOn($this->calendar), $repo->areaCount());
     }
 
     /** @return array{days: list<array<string, mixed>>, firstBookable: string|null} */

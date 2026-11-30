@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Bakery\Tests\Integration;
 
 /**
- * Website side of phase 6: rules + pause, area check (Q18 list, no geocoding), 1-hour slots
+ * Website side of phase 6: rules + pause, «Kam vozíme» (PSČ + Obec, T-1176), 1-hour slots
  * with capacity (Q19) and the checks of a delivery reservation (minimum, fee, deadline, area).
  */
 final class DeliveryRulesTest extends DeliveryTestCase
@@ -15,32 +15,50 @@ final class DeliveryRulesTest extends DeliveryTestCase
         $d = $this->getJson('/api/v1/public/delivery')['delivery'];
         self::assertTrue($d['enabled']);
         self::assertTrue($d['available']);
-        self::assertSame([500, 99, 1000, 5, 30, 2], [$d['minOrderCzk'], $d['feeCzk'], $d['freeFromCzk'], $d['areaKm'], $d['windowMinutes'], $d['replyWithinHours']]);
+        self::assertSame([500, 99, 1000, 3, 30, 2], [$d['minOrderCzk'], $d['feeCzk'], $d['freeFromCzk'], $d['areaCount'], $d['windowMinutes'], $d['replyWithinHours']]);
+        self::assertArrayNotHasKey('areaKm', $d);
         self::assertSame(['daysBefore' => 1, 'time' => '18:00'], $d['orderDeadline']);
         self::assertSame(['active' => false, 'until' => null, 'resumesOn' => null, 'message' => null], $d['paused']);
-        self::assertSame(['11000', '12000'], array_column($d['area'], 'postcode'), 'only places within the radius');
+        self::assertSame([['id' => $this->areaId('11000'), 'postcode' => '11000', 'city' => 'Praha 1'], ['id' => $this->areaId('12000'), 'postcode' => '12000', 'city' => 'Praha 2'],
+            ['id' => $this->areaId('15000'), 'postcode' => '15000', 'city' => 'Praha 5']], $d['area']);
 
         $settings = $this->getJson('/api/v1/public/settings');
         self::assertSame(500, $settings['delivery']['minOrderCzk']);
         self::assertTrue($settings['delivery']['available']);
+        self::assertSame(3, $settings['delivery']['areaCount']);
+        self::assertArrayNotHasKey('area', $settings['delivery']);
     }
 
-    public function testAddressCheckUsesTheAreaList(): void
+    public function testAreaListIsSortedByTownThenPostcode(): void
     {
-        $check = fn(array $a): array => $this->send('POST', '/api/v1/public/delivery/check-address', $a, 200);
+        $this->pdo->exec('DELETE FROM delivery_zones');
+        $this->pdo->exec("INSERT INTO delivery_zones (postcode, city, created_at) VALUES ('11000', 'Praha 1', UTC_TIMESTAMP()),
+            ('53701', 'Chrudim', UTC_TIMESTAMP()), ('50002', 'Hradec Králové', UTC_TIMESTAMP()), ('10000', 'Praha 1', UTC_TIMESTAMP()), ('60200', 'Brno-Veveří', UTC_TIMESTAMP())");
+        $area = $this->getJson('/api/v1/public/delivery')['delivery']['area'];
+        // Czech order: «Ch» comes after «H».
+        self::assertSame(
+            [['Brno-Veveří', '60200'], ['Hradec Králové', '50002'], ['Chrudim', '53701'], ['Praha 1', '10000'], ['Praha 1', '11000']],
+            array_map(static fn(array $a): array => [$a['city'], $a['postcode']], $area)
+        );
+    }
 
-        $whole = $check(['street' => 'Národní 5', 'city' => 'Praha', 'postcode' => '110 00']);
-        self::assertEquals([true, 2.0, null], [$whole['inArea'], $whole['distanceKm'], $whole['reason']]); // JSON drops the .0
-        // Street entries match without case/diacritics and ignore the house number.
-        self::assertTrue($check(['street' => 'lipova 12/3a', 'city' => 'Praha', 'postcode' => '12000'])['inArea']);
-        $other = $check(['street' => 'Jiná 1', 'city' => 'Praha', 'postcode' => '12000']);
-        self::assertSame([false, 'not_listed'], [$other['inArea'], $other['reason']]);
-        $far = $check(['street' => 'Plzeňská 1', 'city' => 'Praha', 'postcode' => '15000']);
-        self::assertEquals([false, 'too_far', 9.0], [$far['inArea'], $far['reason'], $far['distanceKm']]);
-        self::assertStringContainsString('do 5 km', (string) $far['message']);
+    public function testAnEmptyAreaListSwitchesDeliveryOff(): void
+    {
+        $areaId = $this->areaId('12000');
+        $this->pdo->exec('DELETE FROM delivery_zones');
+        $d = $this->getJson('/api/v1/public/delivery')['delivery'];
+        self::assertSame([true, false, 0, []], [$d['enabled'], $d['available'], $d['areaCount'], $d['area']]);
+        self::assertFalse($this->getJson('/api/v1/public/settings')['delivery']['available']);
 
-        $bad = $this->send('POST', '/api/v1/public/delivery/check-address', ['street' => 'X', 'city' => '', 'postcode' => '12'], 422);
-        self::assertSame(['street', 'city', 'postcode'], array_keys($bad['error']['fields']));
+        $sent = $this->submitDelivery(['delivery' => ['areaId' => $areaId] + $this->deliveryBody()['delivery']]);
+        self::assertSame([422, 'out_of_area'], [$sent->getStatusCode(), $this->json($sent)['error']['code']]);
+        self::assertSame(['delivery.areaId' => 'Vyberte obec, kam máme pečivo přivézt.'], $this->json($sent)['error']['fields']);
+        self::assertSame(0, $this->countRows('SELECT COUNT(*) FROM reservations'));
+    }
+
+    public function testTheOldAddressCheckIsGone(): void
+    {
+        self::assertSame(404, $this->request('POST', '/api/v1/public/delivery/check-address', ['street' => 'Lipová 1', 'city' => 'Praha', 'postcode' => '12000'])->getStatusCode());
     }
 
     public function testSlotsShowFreePlacesAndFillUp(): void
@@ -142,16 +160,23 @@ final class DeliveryRulesTest extends DeliveryTestCase
         self::assertFalse($this->getJson('/api/v1/public/delivery')['delivery']['available']);
     }
 
-    public function testAddressOutsideTheAreaAndBadInput(): void
+    public function testAnAreaNotOnTheListAndBadInput(): void
     {
-        $far = $this->submitDelivery(['delivery' => ['address' => ['street' => 'Plzeňská 1', 'city' => 'Praha 5', 'postcode' => '150 00']] + $this->deliveryBody()['delivery']]);
-        self::assertSame(422, $far->getStatusCode());
-        self::assertSame('out_of_area', $this->json($far)['error']['code']);
-        self::assertArrayHasKey('delivery.address.postcode', $this->json($far)['error']['fields']);
+        // An area id that isn't on «Kam vozíme» (deleted meanwhile, or made up).
+        $gone = $this->submitDelivery(['delivery' => ['areaId' => 999999] + $this->deliveryBody()['delivery']]);
+        self::assertSame([422, 'out_of_area'], [$gone->getStatusCode(), $this->json($gone)['error']['code']]);
+        self::assertSame(['delivery.areaId' => 'Vyberte obec, kam máme pečivo přivézt.'], $this->json($gone)['error']['fields']);
+        self::assertCount(3, $this->json($gone)['error']['area'], 'the current list comes back');
 
-        $bad = $this->submitDelivery(['delivery' => ['address' => ['street' => '', 'city' => 'P', 'postcode' => 'x'], 'note' => str_repeat('a', 301)]]);
+        $bad = $this->submitDelivery(['delivery' => ['street' => ' ', 'houseNumber' => str_repeat('1', 21), 'note' => str_repeat('a', 301)]]);
         self::assertSame(422, $bad->getStatusCode());
-        self::assertSame(['delivery.address.street', 'delivery.address.city', 'delivery.address.postcode', 'delivery.note', 'delivery.slotId'], array_keys($this->json($bad)['error']['fields']));
+        self::assertSame([
+            'delivery.areaId' => 'Vyberte obec, kam máme pečivo přivézt.', 'delivery.street' => 'Doplňte ulici.',
+            'delivery.houseNumber' => 'Číslo domu může mít nejvýš 20 znaků.', 'delivery.note' => 'Poznámka pro řidiče může mít nejvýš 300 znaků.',
+            'delivery.slotId' => 'Vyberte čas doručení.',
+        ], $this->json($bad)['error']['fields']);
+        $noNumber = $this->submitDelivery(['delivery' => ['houseNumber' => ''] + $this->deliveryBody()['delivery']]);
+        self::assertSame(['delivery.houseNumber' => 'Doplňte číslo domu.'], $this->json($noNumber)['error']['fields']);
 
         $unknown = $this->submitDelivery(['fulfilment' => 'drone']);
         self::assertArrayHasKey('fulfilment', $this->json($unknown)['error']['fields']);
@@ -169,8 +194,12 @@ final class DeliveryRulesTest extends DeliveryTestCase
         self::assertSame(['delivery', null, '09:00:00', 'new'], [$row['fulfilment'], $row['window_id'], $row['window_start'], $row['status']]);
         // Delivery cancel rule: 1 day before 12:00 (earlier than the pickup rule's 18:00).
         self::assertSame('2026-11-27T12:00:00+01:00', $r['cancelUntil']);
-        $request = $this->row('SELECT street, postcode, distance_km, note, status, fee_czk FROM delivery_requests WHERE reservation_id = ?', [$id]);
-        self::assertSame(['Lipová 12', '12000', '3.5', 'Zvonek Nováková, 2. patro', 'pending', 99], [$request['street'], $request['postcode'], $request['distance_km'], $request['note'], $request['status'], (int) $request['fee_czk']]);
+        // PSČ and Obec come from the picked area, street + house number from the form.
+        $request = $this->row('SELECT street, city, postcode, zone_id, distance_km, note, status, fee_czk FROM delivery_requests WHERE reservation_id = ?', [$id]);
+        self::assertSame(
+            ['Lipová 12', 'Praha 2', '12000', $this->areaId('12000'), null, 'Zvonek Nováková, 2. patro', 'pending', 99],
+            [$request['street'], $request['city'], $request['postcode'], (int) $request['zone_id'], $request['distance_km'], $request['note'], $request['status'], (int) $request['fee_czk']]
+        );
 
         $mail = $this->outbox('E02')[0];
         self::assertStringContainsString('Žádost o doručení máme', (string) $mail['html_body']);
