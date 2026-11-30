@@ -35,7 +35,8 @@ export const routes: RouteObject[] = [
       { path: '/kategorie-webu', lazy: async () => ({ Component: (await import('./features/categories/CategoriesPage')).CategoriesPage }) },
       { path: '/nastaveni', lazy: async () => ({ Component: (await import('./features/settings/SettingsMenuPage')).SettingsMenuPage }) },
       { path: '/nastaveni/pekarna', lazy: guarded('web.manage', 'Pekárna', async () => (await import('./features/settings/BakeryPage')).BakeryPage) },
-      { path: '/nastaveni/vzhled', lazy: guarded('web.manage', 'Vzhled', async () => (await import('./features/settings/AppearancePage')).AppearancePage) },
+      // Vzhled was removed (T-1211: the website has its own brand); old links land on Nastavení.
+      { path: '/nastaveni/vzhled', element: <Navigate to="/nastaveni" replace /> },
       { path: '/casy-vyzvednuti', lazy: async () => ({ Component: (await import('./features/pickup/PickupSettingsPage')).PickupSettingsPage }) },
       { path: '/doruceni', lazy: guarded('delivery.manage', 'Doručení', async () => (await import('./features/delivery/DeliverySettingsPage')).DeliverySettingsPage) },
       { path: '/zakaznici', lazy: guarded('customers.view', 'Zákazníci', async () => (await import('./features/customers/CustomersPage')).CustomersPage) },

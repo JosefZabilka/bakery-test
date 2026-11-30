@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { AppearanceValues, BakeryValues, EmailValues, GroupResponse } from './model';
+import type { BakeryValues, EmailValues, GroupResponse } from './model';
 
-type Groups = { bakery: BakeryValues; appearance: AppearanceValues; email: EmailValues };
+type Groups = { bakery: BakeryValues; email: EmailValues };
 export type SettingsGroup = keyof Groups;
 
 const keyOf = (group: SettingsGroup) => ['settings', group] as const;
@@ -26,22 +26,6 @@ export function useSaveSettings<G extends SettingsGroup>(group: G) {
   const store = useStore(group);
   return useMutation({
     mutationFn: (values: G extends 'email' ? Record<string, string | number> : Partial<Groups[G]>) => api.put<GroupResponse<Groups[G]>>(`/admin/settings/${group}`, { values }),
-    onSuccess: store,
-  });
-}
-
-export type MediaKey = 'logo' | 'storefront_photo';
-
-/** POST (file) or DELETE (null) /admin/settings/appearance/{key}: saved right away, like the server stores it. */
-export function useMediaUpload(key: MediaKey) {
-  const store = useStore('appearance');
-  return useMutation({
-    mutationFn: (file: File | null) => {
-      if (!file) return api.delete<GroupResponse<AppearanceValues>>(`/admin/settings/appearance/${key}`);
-      const form = new FormData();
-      form.append('file', file);
-      return api.upload<GroupResponse<AppearanceValues>>(`/admin/settings/appearance/${key}`, form);
-    },
     onSuccess: store,
   });
 }

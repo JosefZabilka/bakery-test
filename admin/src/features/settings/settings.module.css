@@ -31,40 +31,6 @@
 .hoursRow dd { margin: 0; font-weight: 500; }
 .sideLink { align-self: flex-start; }
 
-/* Vzhled */
-.fileRow { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border-default); border-radius: 8px; }
-.logoPreview { width: 144px; height: 48px; object-fit: contain; object-position: left center; flex-shrink: 0; }
-.fileText { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 16px; border: 1px dashed var(--border-default); border-radius: 8px; background: var(--bg-surface); color: var(--text-secondary); text-align: center; }
-.drop[data-over='true'] { border-color: var(--accent-default); background: var(--accent-subtle); }
-.dropError { border-style: solid; border-color: var(--danger-fg); background: var(--danger-bg); }
-.dropIcon { color: var(--text-muted); }
-.markRow { display: flex; align-items: center; gap: 12px; }
-.mark { width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0; }
-.swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
-.swatch { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 2px solid transparent; border-radius: 16px; color: var(--text-inverse); cursor: pointer; }
-.swatch[aria-pressed='true'], .previewDot[data-ring='true'] { border-color: var(--text-primary); box-shadow: inset 0 0 0 2px var(--bg-surface); }
-.swatch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.divider { width: 1px; height: 24px; background: var(--border-default); }
-.previewDot { width: 32px; height: 32px; border: 2px solid transparent; border-radius: 16px; flex-shrink: 0; }
-.hex { width: 120px; }
-.hex > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.photoRow { display: flex; gap: 16px; align-items: flex-start; }
-.photo { width: 200px; height: 150px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--bg-subtle); }
-.photoEmpty { display: flex; align-items: center; justify-content: center; width: 200px; height: 150px; border: 1px dashed var(--border-default); border-radius: 8px; color: var(--text-muted); flex-shrink: 0; }
-.photoFields { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-.fieldError { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--danger-fg); font: 400 12px/16px var(--font-sans); }
-
-/* Náhled */
-.mini { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px 12px 16px; border: 1px solid var(--border-default); border-radius: 8px; }
-.miniLabel { color: var(--text-muted); font: 500 12px/16px var(--font-sans); text-transform: uppercase; }
-.miniLogo { height: 32px; max-width: 160px; object-fit: contain; object-position: left center; }
-.miniName { font: 600 16px/24px var(--font-sans); }
-/* Brand colour = bakery data (raw hex), Inter Semi Bold 14/20 white (spec §5). */
-.brandButton { padding: 10px 16px; border-radius: 8px; color: #ffffff; font: 600 14px/20px var(--font-sans); }
-.brandLink { font: 600 14px/20px var(--font-sans); }
-
 /* Settings menu (NSM01) */
 .menu { margin: 0; padding: 0; list-style: none; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
 .menu li + li { border-top: 1px solid var(--border-default); }

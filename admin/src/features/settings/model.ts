@@ -1,7 +1,5 @@
 import { plural, pragueToday } from '../../lib/format';
 
-/** Media key as the settings API answers it (docs/settings-api.md). */
-export type MediaValue = { path: string; url: string; bytes: number | null; uploadedAt: string | null } | null;
 export type GroupResponse<V> = { values: V; savedAt: string | null };
 
 export type BakeryValues = {
@@ -20,8 +18,6 @@ export type BakeryValues = {
   cancel_terms_text: string;
 };
 export type BakeryKey = keyof BakeryValues;
-
-export type AppearanceValues = { brand_accent: string; logo: MediaValue; storefront_photo: MediaValue; storefront_alt: string };
 
 /** Pekárna fields in screen order (NS01), with the label the error summary lists and the server's length limit. */
 export const BAKERY_FIELDS: { key: BakeryKey; label: string; max: number }[] = [
@@ -111,39 +107,6 @@ export function savedLabel(iso: string | null, now: Date = new Date()): string {
   return `Uloženo ${d}. ${m}. ${y}`;
 }
 
-/** Vzhled swatches (NS06), raw hex on purpose: bakery data, not tokens. */
-export const SWATCHES: { name: string; hex: string }[] = [
-  { name: 'Modrá', hex: '#2563EB' },
-  { name: 'Kůrka', hex: '#8C4A22' },
-  { name: 'Zelená', hex: '#15803D' },
-  { name: 'Červená', hex: '#B91C1C' },
-  { name: 'Fialová', hex: '#6D28D9' },
-  { name: 'Černá', hex: '#111827' },
-];
-export const MIN_CONTRAST = 4.5;
-
-export const isHex = (v: string) => /^#[0-9A-F]{6}$/i.test(v.trim());
-
-/** WCAG contrast of white text on the colour (same formula as the API). */
-export function contrastOnWhite(hex: string): number {
-  const ch = (i: number) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  const l = 0.2126 * ch(1) + 0.7152 * ch(3) + 0.0722 * ch(5);
-  return 1.05 / (l + 0.05);
-}
-
-/** «6,7» – rounded down like the server's message, so 4,49 never reads as 4,5. */
-export const ratioLabel = (r: number) => (Math.floor(r * 10) / 10).toFixed(1).replace('.', ',');
-
-export function colorError(value: string): string | null {
-  const v = value.trim();
-  if (!isHex(v)) return 'Zadejte barvu jako #RRGGBB.';
-  const r = contrastOnWhite(v);
-  return r < MIN_CONTRAST ? `S bílým textem má barva kontrast jen ${ratioLabel(r)} : 1. Tlačítka by nešla přečíst – zvolte tmavší odstín (aspoň 4,5 : 1).` : null;
-}
-
 type Hours = { weekday: number; open: string; close: string };
 const DAY = ['', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 const hm = (t: string) => t.replace(/^0(\d)/, '$1');
@@ -159,30 +122,6 @@ export function openingRows(hours: Hours[]): { days: string; time: string }[] {
     else rows.push({ from: d, to: d, time });
   }
   return rows.map((r) => ({ days: r.from === r.to ? (DAY[r.from] ?? '') : `${DAY[r.from]}–${DAY[r.to]}`, time: r.time }));
-}
-
-/** «SVG · 12 kB · nahráno 12. 11. 2026». */
-export function fileLabel(media: NonNullable<MediaValue>): { type: string; meta: string } {
-  const type = (media.path.split('.').pop() ?? '').toUpperCase();
-  const size = media.bytes === null ? null : media.bytes < 1024 * 1024 ? `${Math.max(1, Math.round(media.bytes / 1024))} kB` : `${(media.bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
-  const day = media.uploadedAt ? pragueToday(new Date(media.uploadedAt)).split('-').map(Number) : null;
-  return { type, meta: [type, size, day ? `nahráno ${day[2]}. ${day[1]}. ${day[0]}` : null].filter(Boolean).join(' · ') };
-}
-
-export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
-export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
-
-/** Checks the browser can do before an upload (type, size); the server checks everything again. */
-export function preUploadError(kind: 'logo' | 'storefront_photo', file: File): string | null {
-  const name = file.name.toLowerCase();
-  if (kind === 'logo') {
-    if (!/\.(svg|png)$/.test(name) && !['image/svg+xml', 'image/png'].includes(file.type)) return 'Nahrajte logo ve formátu SVG nebo PNG.';
-    if (file.size > LOGO_MAX_BYTES) return 'Logo může mít nejvýš 2 MB.';
-    return null;
-  }
-  if (!/\.(jpe?g|png)$/.test(name) && !['image/jpeg', 'image/png'].includes(file.type)) return 'Nahrajte fotku ve formátu JPG nebo PNG.';
-  if (file.size > PHOTO_MAX_BYTES) return 'Fotka může mít nejvýš 10 MB.';
-  return null;
 }
 
 /** E-maily › Odesílání (NS09) as GET /admin/settings/email answers it; the password is never sent back. */

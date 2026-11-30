@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bakeryForm, changedValues, colorError, contrastOnWhite, emailError, fileLabel, icoError, joinCs, openingRows, preUploadError, ratioLabel, savedLabel, validateBakery } from './model';
+import { bakeryForm, changedValues, emailError, icoError, joinCs, openingRows, savedLabel, validateBakery } from './model';
 
 describe('settings model', () => {
   it('mirrors the API rules with the same Czech messages', () => {
@@ -44,14 +44,6 @@ describe('settings model', () => {
     expect(savedLabel(null, now)).toBe('');
   });
 
-  it('computes the white-text contrast like Bragi and the API (6,7 / 5,0 / 2,1)', () => {
-    expect(ratioLabel(contrastOnWhite('#8C4A22'))).toBe('6,7');
-    expect(ratioLabel(contrastOnWhite('#15803D'))).toBe('5,0');
-    expect(ratioLabel(contrastOnWhite('#F59E0B'))).toBe('2,1');
-    expect(colorError('#F59E0B')).toBe('S bílým textem má barva kontrast jen 2,1 : 1. Tlačítka by nešla přečíst – zvolte tmavší odstín (aspoň 4,5 : 1).');
-    expect(colorError('#8c4a22')).toBeNull();
-    expect(colorError('8C4A22')).toBe('Zadejte barvu jako #RRGGBB.');
-  });
 
   it('groups opening hours by consecutive days and marks closed days', () => {
     const hours = [2, 3, 4, 5].map((weekday) => ({ weekday, open: '06:00', close: '18:00' })).concat([{ weekday: 6, open: '07:00', close: '12:00' }]);
@@ -62,14 +54,5 @@ describe('settings model', () => {
       { days: 'Ne', time: 'zavřeno' },
     ]);
     expect(openingRows([])).toEqual([{ days: 'Po–Ne', time: 'zavřeno' }]);
-  });
-
-  it('describes an uploaded file and checks type/size before uploading', () => {
-    expect(fileLabel({ path: 'brand/logo-1a2b3c4d.svg', url: '/media/x', bytes: 12_300, uploadedAt: '2026-11-12T10:00:00+01:00' })).toEqual({ type: 'SVG', meta: 'SVG · 12 kB · nahráno 12. 11. 2026' });
-    expect(fileLabel({ path: 'brand/logo-1.png', url: '/media/x', bytes: null, uploadedAt: null }).meta).toBe('PNG');
-    expect(preUploadError('logo', new File(['x'], 'logo.jpg', { type: 'image/jpeg' }))).toBe('Nahrajte logo ve formátu SVG nebo PNG.');
-    expect(preUploadError('logo', new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'logo.png', { type: 'image/png' }))).toBe('Logo může mít nejvýš 2 MB.');
-    expect(preUploadError('logo', new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }))).toBeNull();
-    expect(preUploadError('storefront_photo', new File(['x'], 'a.gif', { type: 'image/gif' }))).toBe('Nahrajte fotku ve formátu JPG nebo PNG.');
   });
 });

@@ -282,7 +282,6 @@ Základ: {{ADMIN_URL}} (cesty níže se přidají za něj).
 | Statistiky objednávek | statistiky |
 | Zprávy | zpravy |
 | Pekárna (údaje) | nastaveni/pekarna |
-| Vzhled | nastaveni/vzhled |
 | Časy vyzvednutí | casy-vyzvednuti |
 | Doručení | doruceni |
 | E-maily | emaily, emaily/odesilani |

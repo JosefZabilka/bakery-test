@@ -9,7 +9,6 @@ import styles from './settings.module.css';
 /** NSM01 subtitles; items without one (not in the design) show only their title. */
 const SUBTITLES: Record<string, string> = {
   '/nastaveni/pekarna': 'Název, kontakt, provozovatel',
-  '/nastaveni/vzhled': 'Logo, barva, fotka prodejny',
   '/casy-vyzvednuti': 'Otevírací doba, okna, uzávěrka',
   '/doruceni': 'Velké objednávky',
   '/emaily': 'Šablony a odesílání',
