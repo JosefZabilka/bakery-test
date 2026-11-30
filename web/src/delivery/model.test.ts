@@ -55,13 +55,12 @@ describe('meter copy (03 §1, copy fixes 8 and 11)', () => {
     expect(plain(c.legendRight)).toBe('Doprava 99 Kč');
   });
 
-  it('reached: e-mail reply time, «Od 3 000 Kč vezeme zdarma» until it is free', () => {
-    expect(plain(meterCopy('reached', RULES, 1646, 'Lipová 12').text)).toBe('Můžete požádat o doručení. Potvrdíme ho e-mailem do 2 hodin.');
+  it('reached: no confirmation promise (T1200), «Od 3 000 Kč vezeme zdarma» until it is free', () => {
+    expect(plain(meterCopy('reached', RULES, 1646, 'Lipová 12').text)).toBe('Tuhle objednávku vám můžeme přivézt.');
     expect(plain(meterCopy('reached', RULES, 1646, 'Lipová 12').extra)).toBe('Od 3 000 Kč vezeme zdarma.');
     const free = meterCopy('reached', RULES, 3200, 'Lipová 12');
     expect(free.extra).toBeNull();
     expect(free.legendRight).toBe('Doprava zdarma');
-    expect(plain(meterCopy('reached', { ...RULES, replyWithinHours: 1 }, 2000, 'Lipová 12').text)).toContain('do 1 hodiny');
   });
 
   it('paused names the first delivery day (Tuesday, never the closed Monday), off has no date', () => {
@@ -87,7 +86,6 @@ describe('homepage band and announcement (06, copy fixes 9–11)', () => {
       'Kam: 3 obce v okolí',
       'Objednat: nejpozději 1 den předem do 18:00',
       'Dovezeme: do 60 min od začátku zvoleného času',
-      'Potvrzení: e-mailem do 2 hodin',
     ]);
   });
 

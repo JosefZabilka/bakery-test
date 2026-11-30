@@ -5,7 +5,7 @@ import type { DeliveryRules, Shop } from '../api/types';
 import { cart, cartPieces, cartTotal, useCart } from '../cart/cart';
 import { useDeliveryAreas, useDeliverySlots } from '../delivery/api';
 import { useDelivery } from '../delivery/DeliveryMeter';
-import { draftFromAddress, feeFor, optionSubtitle, replyLabel, validateDelivery, type AreaErrors, type DeliveryState } from '../delivery/model';
+import { draftFromAddress, feeFor, optionSubtitle, validateDelivery, type AreaErrors, type DeliveryState } from '../delivery/model';
 import { dayAcc } from '../lib/czechDays';
 import { formatCzk, formatDay, formatMoment, formatPieces, formatWindow } from '../lib/format';
 import { Alert } from '../ui/Alert';
@@ -18,7 +18,7 @@ import { AreaSelect } from './AreaSelect';
 import areaStyles from './AreaSelect.module.css';
 
 // Phase 6 step 2 «Doručit na adresu» (t1069 04): the choice cards, «Kam vezeme» with the area list (T-1176),
-// the 1-hour slots, the «Doručení je žádost» note and the total with the fee.
+// the 1-hour slots (Volno / Plno from the capacities set in the admin) and the total with the fee.
 
 export const METER_ID = 'delivery-meter';
 
@@ -275,15 +275,6 @@ export function DeliverySlots({ form, desktop, rules }: { form: DeliveryForm; de
       ) : null}
       {data && !unavailable ? <p className={styles.small}>{`Přivezeme nejpozději do ${rules.windowMinutes}\u00a0minut od začátku zvoleného času.`}</p> : null}
     </section>
-  );
-}
-
-/** Alert Type=Info «Doručení je žádost» (W-M10 §3.4). */
-export function DeliveryRequestNote({ rules }: { rules: DeliveryRules }) {
-  return (
-    <Alert type="info" title="Doručení je žádost">
-      {`Potvrdíme ho e-mailem ${replyLabel(rules.replyWithinHours)} v otevírací době. Když ho nepotvrdíme, připravíme objednávku k vyzvednutí.`}
-    </Alert>
   );
 }
 

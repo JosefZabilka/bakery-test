@@ -61,7 +61,7 @@ export function meterCopy(state: Exclude<DeliveryState, 'hidden' | 'noArea'>, ru
       };
     case 'reached':
       return {
-        text: `Můžete požádat o doručení. Potvrdíme ho e-mailem ${replyLabel(rules.replyWithinHours)}.`,
+        text: 'Tuhle objednávku vám můžeme přivézt.',
         extra: rules.freeFromCzk !== null && rules.feeCzk > 0 && subtotal < rules.freeFromCzk ? `Od ${formatCzk(rules.freeFromCzk)} vezeme zdarma.` : null,
         ...legend,
       };
@@ -128,7 +128,6 @@ export function bandFacts(state: Exclude<DeliveryState, 'hidden' | 'noArea'>, ru
     ...(rules.areaCount ? [{ label: 'Kam', value: `${rules.areaCount}\u00a0${towns(rules.areaCount)} v\u00a0okolí` }] : []),
     { label: 'Objednat', value: orderDeadlineLabel(rules) },
     { label: 'Dovezeme', value: `do ${rules.windowMinutes}\u00a0min od začátku zvoleného času` },
-    { label: 'Potvrzení', value: `e-mailem ${replyLabel(rules.replyWithinHours)}` },
   ];
 }
 

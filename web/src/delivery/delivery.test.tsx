@@ -79,11 +79,11 @@ describe('Košík with the delivery meter (W-M07, W-M54)', () => {
     expect(screen.getByRole('link', { name: 'Pokračovat k vyzvednutí' })).toBeInTheDocument();
   });
 
-  it('reached: «Můžete požádat o doručení», CTA «k převzetí»; paused keeps the cancel line', async () => {
+  it('reached: «Tuhle objednávku vám můžeme přivézt», CTA «k převzetí»; paused keeps the cancel line', async () => {
     fillCart(40);
     routes(RULES);
     const { unmount } = renderAt('/kosik');
-    expect(await screen.findByText('Můžete požádat o doručení. Potvrdíme ho e-mailem do 2 hodin.')).toBeInTheDocument();
+    expect(await screen.findByText('Tuhle objednávku vám můžeme přivézt.')).toBeInTheDocument();
     expect(screen.getByText('Od 3 000 Kč vezeme zdarma.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pokračovat k převzetí' })).toBeInTheDocument();
     unmount();
@@ -178,7 +178,10 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     await user.type(screen.getByLabelText('Poznámka pro řidiče (nepovinné)'), '2. patro');
     expect(screen.getByRole('radio', { name: /9:00–10:00/ })).toBeDisabled();
     expect(screen.getByText('Přivezeme nejpozději do 60 minut od začátku zvoleného času.')).toBeInTheDocument();
-    expect(screen.getByText('Doručení je žádost')).toBeInTheDocument();
+    // T1200: no «Doručení je žádost» note; the slots say Volno / Plno from the admin's capacities.
+    expect(screen.queryByText(/Doručení je žádost|Potvrdíme ho e-mailem/)).toBeNull();
+    expect(screen.getByRole('radio', { name: /9:00–10:00/ }).closest('label')).toHaveTextContent('Plno');
+    expect(screen.getByRole('radio', { name: /8:00–9:00/ }).closest('label')).toHaveTextContent('Volno');
     expect(screen.getByText('1 899 Kč')).toBeInTheDocument(); // 1 800 + 99 doprava
     await user.click(screen.getByRole('button', { name: 'Pokračovat na kontakt' }));
     expect(await screen.findByText('Vyberte čas doručení.')).toBeInTheDocument();
@@ -270,7 +273,7 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     unmount();
     renderAt('/kosik');
     expect(await screen.findByRole('link', { name: 'Pokračovat k vyzvednutí' })).toBeInTheDocument();
-    expect(screen.queryByText(/Můžete požádat o doručení/)).toBeNull();
+    expect(screen.queryByText(/Tuhle objednávku vám můžeme přivézt/)).toBeNull();
     expect(screen.getAllByText('Platíte až při vyzvednutí, hotově nebo kartou.').length).toBeGreaterThan(0);
   });
 

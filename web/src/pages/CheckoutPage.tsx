@@ -7,7 +7,7 @@ import { useCartCheck, useDayWindows, useDays, useSettings } from '../api/querie
 import type { Shop } from '../api/types';
 import { cart, cartItems, cartPieces, cartTotal, useCart } from '../cart/cart';
 import { useChangeDay } from '../cart/useChangeDay';
-import { AddressSection, DeliveryRequestNote, DeliverySlots, DeliveryTotal, FulfilmentChoice, METER_ID, useChosenSlot, useDeliveryForm, useFulfilment, type DeliveryForm } from '../checkout/DeliveryStep';
+import { AddressSection, DeliverySlots, DeliveryTotal, FulfilmentChoice, METER_ID, useChosenSlot, useDeliveryForm, useFulfilment, type DeliveryForm } from '../checkout/DeliveryStep';
 import { contactDraft, deliveryDraft } from '../checkout/session';
 import { DeliveryMeter } from '../delivery/DeliveryMeter';
 import { useDeliveryAreas } from '../delivery/api';
@@ -176,7 +176,7 @@ function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Delivery chosen (W-M10): «Kam vezeme», day + slots, the request note (and the total on mobile). */
+/** Delivery chosen (W-M10): «Kam vezeme», day + slots (and the total on mobile). */
 function DeliveryBlocks({ form, desktop }: { form: DeliveryForm; desktop: boolean }) {
   const f = useFulfilment();
   if (!f.rules) return null;
@@ -185,9 +185,6 @@ function DeliveryBlocks({ form, desktop }: { form: DeliveryForm; desktop: boolea
       <AddressSection form={form} desktop={desktop} />
       <DaySection desktop={desktop} title={desktop ? '3\u00a0\u00a0Kdy to má být u vás' : 'Den'} label="Den doručení" />
       <DeliverySlots form={form} desktop={desktop} rules={f.rules} />
-      <div className={desktop ? undefined : styles.block}>
-        <DeliveryRequestNote rules={f.rules} />
-      </div>
       {desktop ? null : <DeliveryTotal rules={f.rules} />}
     </>
   );
