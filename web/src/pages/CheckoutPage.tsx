@@ -346,11 +346,13 @@ function useSubmitFlow(opts: { asDelivery?: boolean; validateDelivery?: () => Pr
     const contactOk = Boolean(cart.get().editing) || form.check();
     void (async () => {
       const deliveryOk = opts.asDelivery && opts.validateDelivery ? await opts.validateDelivery() : true;
+      // «Kam vezeme» and the slot sit above the contact fields: their check already focused the first problem.
+      if (!deliveryOk) return;
       if (!contactOk) {
         requestAnimationFrame(() => summaryRef.current?.focus());
         return;
       }
-      if (deliveryOk) void sub.submit(form.contact, Boolean(opts.asDelivery));
+      void sub.submit(form.contact, Boolean(opts.asDelivery));
     })();
   };
   useEffect(() => {

@@ -368,6 +368,10 @@ describe('Desktop W-D04 with delivery', () => {
     const aside = screen.getByRole('complementary', { name: 'Vaše rezervace' });
     // Before an area is picked: «Vyberte obec» in muted text.
     expect(within(aside).getByText('Vyberte obec')).toBeInTheDocument();
+    // W-D28: sending with no area and no contact focuses the area field (it comes first on the page).
+    await user.click(within(aside).getByRole('button', { name: 'Odeslat žádost o doručení' }));
+    expect(await screen.findByText('Vyberte obec, kam máme pečivo přivézt.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Oblast doručení' })).toHaveFocus());
     await user.click(await screen.findByRole('combobox', { name: 'Oblast doručení' }));
     await user.click(screen.getByRole('option', { name: /Brno-Veveří/ }));
     await user.type(screen.getByLabelText('Ulice'), 'Kounicova');
