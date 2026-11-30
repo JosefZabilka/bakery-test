@@ -19,6 +19,7 @@ import { Toggle } from '../../ui/Toggle';
 import { useDeliverySettings, usePendingRequests, usePublicDelivery, useSaveDeliverySettings } from './api';
 import {
   areaLabel,
+  blankZone,
   cartText,
   datesLabel,
   DEADLINE_TIMES,
@@ -42,6 +43,8 @@ import {
   validate,
   waitingLabel,
   webState,
+  zonesErrorFooter,
+  zonesFooter,
   type DeliveryForm,
   type SlotForm,
   type ZoneForm,
@@ -73,7 +76,7 @@ export function DeliverySettingsPage() {
       <div className={styles.page}>
         <PageHeader title={TITLE} lead={LEAD} />
         <div className={styles.errorRow}>
-          <Alert title="Nastavení doručení se nepodařilo načíst.">Web dál používá naposledy uložené hodnoty.</Alert>
+          <Alert title="Nastavení doručení se nepodařilo načíst">Seznam obcí ani poplatky teď neukážeme. Web zákazníkům doručení nabízí dál podle posledního uložení.</Alert>
           <Button variant="secondary" icon="refresh" onClick={() => void settings.refetch()} loading={settings.isFetching}>
             Zkusit znovu
           </Button>
@@ -129,6 +132,14 @@ function LoadingState() {
               </div>
             </Card>
           ))}
+          <Card flush title={<Skeleton width={120} height={14} />}>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={styles.zoneSkeleton}>
+                <Skeleton width={88} height={36} />
+                <Skeleton height={36} />
+              </span>
+            ))}
+          </Card>
         </div>
         <div className={styles.column}>
           <Card title={<Skeleton width={160} height={14} />}>
@@ -194,7 +205,11 @@ function SettingsForm({ saved }: { saved: DeliverySettings }) {
     setForm((f) => ({ ...f, slots: f.slots.map((s) => (s.key === key ? { ...s, ...patch } : s)) }));
     setTouched((t) => new Set(t).add(`slot:${key}`));
   };
-  const setZone = (key: string, patch: Partial<ZoneForm>) => setForm((f) => ({ ...f, zones: f.zones.map((z) => (z.key === key ? { ...z, ...patch } : z)) }));
+  const setZone = (key: string, patch: Partial<ZoneForm>) => {
+    setForm((f) => ({ ...f, zones: f.zones.map((z) => (z.key === key ? { ...z, ...patch } : z)) }));
+    const changed = Object.keys(patch).map((k) => `zone:${key}:${k}`);
+    if (changed.some((k) => k in serverErrors)) setServerErrors((errs) => Object.fromEntries(Object.entries(errs).filter(([k]) => !changed.includes(k) && !k.startsWith(`zone:${key}:city`))));
+  };
 
   const focusFirstError = () =>
     window.setTimeout(() => {
@@ -392,6 +407,7 @@ function SettingsForm({ saved }: { saved: DeliverySettings }) {
           </Card>
 
           <Card title={<CardTitle title="Velké objednávky dovezeme" sub={pausedSub ? 'Platí, až doručení znovu zapnete. Web je teď neukazuje.' : 'Hodnoty ukazuje web na úvodní stránce, v košíku a v potvrzení objednávky.'} />}>
+            {/* T-1176: no «Kam dovezeme» radius any more, where we deliver is the «Kam vozíme» list. */}
             <div className={styles.row2}>
               <Input
                 label="Doručení od"
@@ -403,16 +419,9 @@ function SettingsForm({ saved }: { saved: DeliverySettings }) {
                 onChange={(e) => set({ minOrderCzk: digits(e.target.value) }, 'minOrderCzk')}
                 onBlur={blur('minOrderCzk')}
               />
-              <Select
-                label="Kam dovezeme"
-                value={form.areaKm}
-                error={errors.areaKm}
-                onChange={(e) => set({ areaKm: e.target.value }, 'areaKm')}
-                options={saved.options.areaKm.map((km) => ({ value: String(km), label: areaLabel(km) }))}
-              />
+              <Input label="Poplatek za doručení" unit="Kč" inputMode="numeric" value={form.feeCzk} error={errors.feeCzk} onChange={(e) => set({ feeCzk: digits(e.target.value) }, 'feeCzk')} onBlur={blur('feeCzk')} />
             </div>
             <div className={styles.row2}>
-              <Input label="Poplatek za doručení" unit="Kč" inputMode="numeric" value={form.feeCzk} error={errors.feeCzk} onChange={(e) => set({ feeCzk: digits(e.target.value) }, 'feeCzk')} onBlur={blur('feeCzk')} />
               <Input
                 label="Zdarma od"
                 unit="Kč"
@@ -423,6 +432,7 @@ function SettingsForm({ saved }: { saved: DeliverySettings }) {
                 onChange={(e) => set({ freeFromCzk: digits(e.target.value) }, 'freeFromCzk')}
                 onBlur={blur('freeFromCzk')}
               />
+              <span />
             </div>
           </Card>
 
@@ -473,7 +483,7 @@ function SettingsForm({ saved }: { saved: DeliverySettings }) {
           </Card>
 
           <SlotsCard form={form} errors={errors} setForm={setForm} setSlot={setSlot} />
-          <ZonesCard form={form} errors={errors} setForm={setForm} setZone={setZone} onBlur={(key) => setTouched((t) => new Set(t).add(`zone:${key}`))} />
+          <ZonesCard form={form} errors={errors} setForm={setForm} setZone={setZone} onLeave={(key) => setTouched((t) => new Set(t).add(`zone:${key}:postcode`).add(`zone:${key}:city`))} />
         </div>
 
         <div className={styles.column}>
@@ -487,7 +497,7 @@ function SettingsForm({ saved }: { saved: DeliverySettings }) {
                 <dl className={styles.previewList}>
                   <PreviewRow label="Doručení od">{czk(min)}</PreviewRow>
                   <PreviewRow label="Doprava">{feeLabel(fee, free)}</PreviewRow>
-                  <PreviewRow label="Kam">{areaLabel(form.areaKm)}</PreviewRow>
+                  <PreviewRow label="Kam">{areaLabel(form.zones.filter((z) => !blankZone(z)).length)}</PreviewRow>
                   <PreviewRow label="Objednat">{deadlinePreview(form.orderDeadline)}</PreviewRow>
                   <PreviewRow label="Dovezeme">{`do ${form.windowMinutes || '–'} min od zvoleného času`}</PreviewRow>
                   <PreviewRow label="Potvrzení">{`e-mailem ${replyLabel(Number(form.replyWithinHours))}`}</PreviewRow>
@@ -689,71 +699,110 @@ function SlotsCard({ form, errors, setForm, setSlot }: SlotsProps) {
   );
 }
 
-type ZonesProps = { form: DeliveryForm; errors: Record<string, string>; setForm: (fn: (f: DeliveryForm) => DeliveryForm) => void; setZone: (key: string, patch: Partial<ZoneForm>) => void; onBlur: (key: string) => void };
+type ZonesProps = { form: DeliveryForm; errors: Record<string, string>; setForm: (fn: (f: DeliveryForm) => DeliveryForm) => void; setZone: (key: string, patch: Partial<ZoneForm>) => void; onLeave: (key: string) => void };
 
-/** «Kam vozíme» (Q18, no geocoding): the area list with distances; places beyond «Kam dovezeme» are outside. */
-function ZonesCard({ form, errors, setForm, setZone, onBlur }: ZonesProps) {
-  const radius = Number(form.areaKm);
+/**
+ * «Kam vozíme» (T-1176, KV01–KV03, KVM01/02): PSČ + Obec rows. The customer picks one in the cart;
+ * fee and «Zdarma od» are the same for all. Rows are checked when left and on save.
+ */
+function ZonesCard({ form, errors, setForm, setZone, onLeave }: ZonesProps) {
+  const add = () => {
+    const key = rowKey();
+    setForm((f) => ({ ...f, zones: [...f.zones, { key, postcode: '', city: '' }] }));
+    window.setTimeout(() => document.getElementById(`zone-${key}-postcode`)?.focus(), 0);
+  };
+  const count = form.zones.filter((z) => !blankZone(z)).length;
+  const badRows = form.zones.filter((z) => errors[`zone:${z.key}:postcode`] || errors[`zone:${z.key}:city`]).length;
+  const addButton = (
+    <Button variant="secondary" icon="add" onClick={add}>
+      Přidat obec
+    </Button>
+  );
   return (
     <Card
       flush
-      title={<CardTitle title="Kam vozíme" sub="Adresy z tohoto seznamu web přijme, když jsou v okruhu „Kam dovezeme“. Prázdná ulice = celé PSČ." />}
-      actions={
-        <Button variant="secondary" icon="add" onClick={() => setForm((f) => ({ ...f, zones: [...f.zones, { key: rowKey(), postcode: '', street: '', city: '', distanceKm: '' }] }))}>
-          Přidat místo
-        </Button>
-      }
+      title={<CardTitle title="Kam vozíme" sub="Zákazník si v košíku vybere obec z tohoto seznamu. Poplatek a „Zdarma od“ platí pro všechny stejně." />}
+      actions={form.zones.length > 0 ? <span className={styles.zonesAddTop}>{addButton}</span> : undefined}
     >
       {form.zones.length === 0 ? (
-        <p className={`${styles.padded} t-muted`}>Seznam je prázdný, web zatím žádnou adresu nepřijme.</p>
-      ) : (
-        <div className={styles.tableScroll}>
-          <table className={styles.table}>
-            <caption className="visually-hidden">Kam vozíme</caption>
-            <thead>
-              <tr>
-                <th scope="col">PSČ</th>
-                <th scope="col">Ulice</th>
-                <th scope="col">Obec</th>
-                <th scope="col">Vzdálenost</th>
-                <th scope="col">
-                  <span className="visually-hidden">Smazat</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {form.zones.map((z, i) => {
-                const err = errors[`zone:${z.key}`];
-                const name = z.street || z.postcode || `místo ${i + 1}`;
-                const km = Number(z.distanceKm.replace(',', '.'));
-                const outside = z.distanceKm !== '' && Number.isFinite(km) && km > radius;
-                return (
-                  <tr key={z.key} className={err ? styles.withError : undefined} onBlur={() => onBlur(z.key)}>
-                    <td>
-                      <Input label={`${name}: PSČ`} className={`${styles.cell} ${styles.postcode}`} inputMode="numeric" value={z.postcode} invalid={Boolean(err)} onChange={(e) => setZone(z.key, { postcode: e.target.value.replace(/[^\d ]/g, '').slice(0, 6) })} />
-                      {err ? <FieldError>{err}</FieldError> : null}
-                    </td>
-                    <td>
-                      <Input label={`${name}: ulice`} className={styles.cell} placeholder="celé PSČ" value={z.street} maxLength={160} onChange={(e) => setZone(z.key, { street: e.target.value })} />
-                    </td>
-                    <td>
-                      <Input label={`${name}: obec`} className={styles.cell} value={z.city} maxLength={80} onChange={(e) => setZone(z.key, { city: e.target.value })} />
-                    </td>
-                    <td>
-                      <Input label={`${name}: vzdálenost`} className={`${styles.cell} ${styles.km}`} unit="km" inputMode="decimal" value={z.distanceKm} onChange={(e) => setZone(z.key, { distanceKm: e.target.value.replace(/[^\d.,]/g, '').slice(0, 5) })} />
-                      {outside ? <span className={styles.outside}>mimo okruh</span> : null}
-                    </td>
-                    <td className={styles.removeCell}>
-                      <Button variant="text" icon="delete" aria-label={`Smazat ${name}`} onClick={() => setForm((f) => ({ ...f, zones: f.zones.filter((x) => x.key !== z.key) }))}>
-                        <span className="visually-hidden">Smazat</span>
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className={styles.zonesEmpty}>
+          <Icon name="local_shipping" size={32} className={styles.zonesEmptyIcon} />
+          <p className="t-body-strong">Zatím nevozíte nikam</p>
+          <p className="t-secondary">Přidejte první obec s PSČ. Dokud je seznam prázdný, web doručení nenabídne a zákazníci si mohou objednávku jen vyzvednout.</p>
+          <Button icon="add" onClick={add}>
+            Přidat obec
+          </Button>
         </div>
+      ) : (
+        <>
+          <div className={styles.tableScroll}>
+            <table className={`${styles.table} ${styles.zonesTable}`}>
+              <caption className="visually-hidden">Kam vozíme</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={styles.zonePostcode}>
+                    PSČ
+                  </th>
+                  <th scope="col">Obec</th>
+                  <th scope="col" className={styles.zoneRemove}>
+                    <span className="visually-hidden">Smazat</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {form.zones.map((z, i) => {
+                  const postcodeError = errors[`zone:${z.key}:postcode`];
+                  const cityError = errors[`zone:${z.key}:city`];
+                  const name = z.city.trim() || `Obec ${i + 1}`;
+                  return (
+                    <tr
+                      key={z.key}
+                      onBlur={(e) => {
+                        // Checked when the row is left, not when moving from PSČ to Obec.
+                        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) onLeave(z.key);
+                      }}
+                    >
+                      <td className={styles.zonePostcode}>
+                        <Input
+                          id={`zone-${z.key}-postcode`}
+                          label={`${name}: PSČ`}
+                          className={styles.cell}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="např. 616 00"
+                          value={z.postcode}
+                          error={postcodeError}
+                          onChange={(e) => setZone(z.key, { postcode: e.target.value.replace(/[^\d ]/g, '').slice(0, 6) })}
+                        />
+                      </td>
+                      <td>
+                        <Input
+                          label={`${name}: obec`}
+                          className={styles.cell}
+                          autoComplete="off"
+                          placeholder="např. Brno-Žabovřesky"
+                          value={z.city}
+                          maxLength={80}
+                          error={cityError}
+                          onChange={(e) => setZone(z.key, { city: e.target.value })}
+                        />
+                      </td>
+                      <td className={styles.zoneRemove}>
+                        <Button variant="text" icon="delete" aria-label={`Smazat ${name}`} onClick={() => setForm((f) => ({ ...f, zones: f.zones.filter((x) => x.key !== z.key) }))}>
+                          <span className="visually-hidden">Smazat</span>
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className={`${styles.zonesFooter} ${badRows > 0 ? styles.zonesFooterError : ''}`} aria-live="polite">
+            {badRows > 0 ? zonesErrorFooter(badRows) : zonesFooter(count)}
+          </p>
+          <div className={styles.zonesAddBottom}>{addButton}</div>
+        </>
       )}
     </Card>
   );

@@ -48,6 +48,7 @@ function settingsApi(initial: DeliverySettings, put?: (call: FetchCall) => { sta
       current = {
         ...current,
         settings: { ...current.settings, ...(body as object), paused, pausedUntil: until } as DeliverySettings['settings'],
+        zones: Array.isArray(body.zones) ? (body.zones as DeliverySettings['zones']).map((z, i) => ({ ...z, id: z.id ?? 100 + i })) : current.zones,
         pausedActive: paused,
         resumesOn: paused && until ? '2026-12-01' : null,
         savedAt: '2026-11-27T10:24:00+01:00',
@@ -67,7 +68,11 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     expect(screen.getByRole('switch', { name: 'Doručení dočasně nedostupné' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByText('Doručujeme')).toBeInTheDocument();
     expect(screen.getByLabelText('Doručení od')).toHaveValue('1500');
-    expect(screen.getByLabelText('Kam dovezeme')).toHaveValue('5');
+    // T-1176: no km radius; the preview counts the «Kam vozíme» rows.
+    expect(screen.queryByLabelText('Kam dovezeme')).not.toBeInTheDocument();
+    expect(screen.getByText('2 obce ze seznamu')).toBeInTheDocument();
+    expect(screen.getByLabelText('Praha 2: PSČ')).toHaveValue('120 00');
+    expect(screen.getByText('2 obce · web je nabídne seřazené podle obce. Stejná obec s jiným PSČ = další řádek.')).toBeInTheDocument();
     expect(screen.getByLabelText('Objednat nejpozději')).toHaveDisplayValue('1 den předem do 18:00');
     expect(screen.getByLabelText('Zákazník může doručení zrušit do')).toHaveDisplayValue('1 den předem do 12:00');
     expect(screen.getByLabelText('Odpověď na žádost')).toHaveDisplayValue('do 2 hodin');
@@ -88,7 +93,7 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     expect(screen.getByLabelText('Sobota 8:00–9:00: od')).toHaveValue('08:00');
     await userEvent.click(screen.getByRole('button', { name: 'Pondělí: 0 časů' }));
     expect(screen.getByText('Pondělí: nedoručujeme.')).toBeInTheDocument();
-    expect(screen.getByText('mimo okruh')).toBeInTheDocument();
+    expect(screen.queryByText('mimo okruh')).not.toBeInTheDocument();
     // Disabled save does nothing.
     const save = screen.getAllByRole('button', { name: 'Uložit změny' })[0] as HTMLElement;
     expect(save).toHaveAttribute('aria-disabled', 'true');
@@ -130,20 +135,25 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     await userEvent.clear(fee);
     await userEvent.type(fee, '79');
     expect(screen.getByText('Web ukazuje uložené hodnoty, dokud změny neuložíte.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Přidat místo' }));
-    await userEvent.type(screen.getByLabelText('místo 3: PSČ'), '602 00');
-    await userEvent.type(screen.getByLabelText('602 00: obec'), 'Brno');
-    await userEvent.type(screen.getByLabelText('602 00: vzdálenost'), '2,5');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Přidat obec' })[0] as HTMLElement);
+    // The new row is at the bottom and PSČ has focus.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Obec 3: PSČ')));
+    await userEvent.type(screen.getByLabelText('Obec 3: PSČ'), '602 00');
+    await userEvent.type(screen.getByLabelText('Obec 3: obec'), 'Brno');
+    // An empty extra row is dropped on save.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Přidat obec' })[0] as HTMLElement);
+    expect(screen.getByText('3 obce ze seznamu')).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: 'Uložit změny' })[0] as HTMLElement);
     expect(await screen.findByText('Nastavení doručení uloženo. Web ho ukáže do minuty.')).toBeInTheDocument();
     const body = writes(calls, '/admin/settings/delivery')[0]?.body as Record<string, unknown>;
     expect(body).toMatchObject({ feeCzk: 79, minOrderCzk: 1500, paused: false, pausedUntil: null });
     expect(body.slots).toHaveLength(5);
     expect(body.zones).toEqual([
-      { id: 1, postcode: '12000', street: null, city: 'Praha 2', distanceKm: 1.5 },
-      { id: 2, postcode: '15000', street: 'Lipová', city: 'Praha 5', distanceKm: 8 },
-      { postcode: '60200', street: null, city: 'Brno', distanceKm: 2.5 },
+      { id: 1, postcode: '12000', city: 'Praha 2' },
+      { id: 2, postcode: '15000', city: 'Praha 5' },
+      { postcode: '60200', city: 'Brno' },
     ]);
+    expect(body).not.toHaveProperty('areaKm');
     expect((await screen.findAllByText('Uloženo dnes v 10:24'))[0]).toBeInTheDocument();
   });
 
@@ -152,7 +162,7 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     const calls = settingsApi(settingsFixture(), () =>
       fail
         ? { status: 500, body: { error: { code: 'server_error', message: 'x' } } }
-        : { status: 422, body: { error: { code: 'validation_failed', message: 'Zkontrolujte pole.', fields: { 'zones.1.postcode': 'Toto PSČ už v seznamu je.' } } } },
+        : { status: 422, body: { error: { code: 'validation_failed', message: 'Zkontrolujte pole.', fields: { 'zones.1.city': 'Tuhle obec s PSČ už máte.' } } } },
     );
     renderApp('/doruceni');
     const min = await screen.findByLabelText('Doručení od');
@@ -166,8 +176,35 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     expect(screen.getByLabelText('Doručení od')).toHaveValue('2000');
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'Uložit znovu' }));
-    expect(await screen.findByText('Toto PSČ už v seznamu je.')).toBeInTheDocument();
+    expect(await screen.findByText('Tuhle obec s PSČ už máte.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Praha 5: obec')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Opravte 1 řádek, potom můžete uložit. Prázdný řádek bez PSČ i obce se při uložení smaže.')).toBeInTheDocument();
     expect(writes(calls, '/admin/settings/delivery')).toHaveLength(2);
+  });
+
+  it('«Kam vozíme» checks a row when it is left, deletes rows without asking and shows the empty state (KV02, KV03)', async () => {
+    const calls = settingsApi(settingsFixture());
+    renderApp('/doruceni');
+    const pc = await screen.findByLabelText('Praha 2: PSČ');
+    await userEvent.clear(pc);
+    await userEvent.type(pc, '1200');
+    // Moving to Obec of the same row is not leaving it.
+    await userEvent.click(screen.getByLabelText('Praha 2: obec'));
+    expect(screen.queryByText('PSČ má 5 číslic.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Doručení od'));
+    expect(await screen.findByText('PSČ má 5 číslic.')).toBeInTheDocument();
+    expect(screen.getByText('Opravte 1 řádek, potom můžete uložit. Prázdný řádek bez PSČ i obce se při uložení smaže.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Smazat Praha 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Smazat Praha 5' }));
+    expect(screen.getByText('Zatím nevozíte nikam')).toBeInTheDocument();
+    expect(screen.getByText('nikam – seznam je prázdný')).toBeInTheDocument();
+    expect(screen.getAllByText('Neuložené změny')[0]).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Uložit změny' })[0] as HTMLElement);
+    await screen.findByText('Nastavení doručení uloženo. Web ho ukáže do minuty.');
+    expect((writes(calls, '/admin/settings/delivery')[0]?.body as Record<string, unknown>).zones).toEqual([]);
+    // Empty state «Přidat obec» adds a row with focus in PSČ.
+    await userEvent.click(screen.getByRole('button', { name: 'Přidat obec' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Obec 1: PSČ')));
   });
 
   it('pauses until a date: message, pending requests, «Znovu vozíme od» on a delivery day, undo toast (D13, D15, D17)', async () => {
@@ -218,7 +255,8 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     mockApi({ ...meAs('majitel'), ...publicSettings, 'GET /admin/settings/delivery': () => (ok ? { status: 200, body: settingsFixture() } : { status: 500 }) });
     renderApp('/doruceni');
     expect(await screen.findByText('Načítáme nastavení doručení…')).toBeInTheDocument();
-    expect(await screen.findByText('Nastavení doručení se nepodařilo načíst.')).toBeInTheDocument();
+    expect(await screen.findByText('Nastavení doručení se nepodařilo načíst')).toBeInTheDocument();
+    expect(screen.getByText('Seznam obcí ani poplatky teď neukážeme. Web zákazníkům doručení nabízí dál podle posledního uložení.')).toBeInTheDocument();
     ok = true;
     await userEvent.click(screen.getByRole('button', { name: 'Zkusit znovu' }));
     expect(await screen.findByLabelText('Doručení od')).toHaveValue('1500');

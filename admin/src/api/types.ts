@@ -250,7 +250,6 @@ export type DeliveryRulesValues = {
   minOrderCzk: number;
   feeCzk: number;
   freeFromCzk: number | null;
-  areaKm: number;
   orderDeadline: DeadlineRule;
   windowMinutes: number;
   replyWithinHours: number;
@@ -260,7 +259,8 @@ export type DeliveryRulesValues = {
   pausedMessage: string;
 };
 export type DeliverySlot = { id?: number; weekday: number; start: string; end: string; capacity: number };
-export type DeliveryZone = { id?: number; postcode: string; street: string | null; city: string; distanceKm: number };
+/** «Kam vozíme» row (T-1176): PSČ (5 digits) + Obec. */
+export type DeliveryZone = { id?: number; postcode: string; city: string };
 export type DeliveryWeek = { from: string; to: string; requests: number; accepted: number; declined: number; pending: number; topDeclineReason: string | null };
 export type DeliverySettings = {
   settings: DeliveryRulesValues;
@@ -270,7 +270,7 @@ export type DeliverySettings = {
   zones: DeliveryZone[];
   pendingRequests: number;
   week?: DeliveryWeek;
-  options: { areaKm: number[]; minOrderCzk: { min: number; max: number }; feeCzk: { min: number; max: number }; windowMinutes: { min: number; max: number }; replyWithinHours: { min: number; max: number }; pausedMessageMax: number };
+  options: { minOrderCzk: { min: number; max: number }; feeCzk: { min: number; max: number }; windowMinutes: { min: number; max: number }; replyWithinHours: { min: number; max: number }; pausedMessageMax: number };
   savedAt: string | null;
 };
 export type DeliveryRequestRow = DeliveryTag & {

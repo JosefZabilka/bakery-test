@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { NB, settingsFixture } from '../../test/delivery';
 import {
   addMinutes,
+  areaKey,
+  areaLabel,
   cartText,
   datesLabel,
   deadlineLabel,
@@ -19,15 +21,20 @@ import {
   validate,
   waitingLabel,
   webState,
+  zonesErrorFooter,
+  zonesFooter,
 } from './model';
 
 describe('delivery model', () => {
   it('turns the API answer into a form and back without changes', () => {
     const s = settingsFixture();
     const { body } = toBody(toForm(s));
-    expect(body).toMatchObject({ enabled: true, paused: false, pausedUntil: null, minOrderCzk: 1500, feeCzk: 99, freeFromCzk: 3000, areaKm: 5, windowMinutes: 60, replyWithinHours: 2 });
+    expect(body).toMatchObject({ enabled: true, paused: false, pausedUntil: null, minOrderCzk: 1500, feeCzk: 99, freeFromCzk: 3000, windowMinutes: 60, replyWithinHours: 2 });
     expect(body.slots).toHaveLength(5);
-    expect(body.zones[1]).toEqual({ id: 2, postcode: '15000', street: 'Lipová', city: 'Praha 5', distanceKm: 8 });
+    expect(body).not.toHaveProperty('areaKm');
+    expect(body.zones[1]).toEqual({ id: 2, postcode: '15000', city: 'Praha 5' });
+    // PSČ shows as «150 00» in the form.
+    expect(toForm(s).zones[1]?.postcode).toBe('150 00');
     // An expired pause is shown as delivery running.
     expect(toForm(settingsFixture({ pausedActive: false }, { paused: true, pausedUntil: '2026-11-20' })).paused).toBe(false);
   });
@@ -46,12 +53,41 @@ describe('delivery model', () => {
     slots.slots.push({ key: 'x', weekday: 2, start: '09:30', end: '10:30', capacity: '2' });
     expect(validate(slots, '2026-11-27')['slot:x']).toBe('Překrývá se s časem 9:00–10:00.');
     const zones = toForm(settingsFixture());
-    zones.zones.push({ key: 'z', postcode: '120 0', street: '', city: 'Praha', distanceKm: '1' });
-    expect(validate(zones, '2026-11-27')['zone:z']).toBe('PSČ má 5 číslic, například 120 00.');
+    zones.zones.push({ key: 'z', postcode: '120 0', city: 'Praha' });
+    expect(validate(zones, '2026-11-27')['zone:z:postcode']).toBe('PSČ má 5 číslic.');
+  });
+
+  it('checks «Kam vozíme» rows (KV03): 5-digit PSČ, required Obec, duplicates on the later row, blank rows dropped', () => {
+    const f = toForm(settingsFixture());
+    f.zones = [
+      { key: 'a', postcode: '61600', city: 'Brno-Žabovřesky' },
+      { key: 'b', postcode: '616 00', city: ' brno-zabovresky ' },
+      { key: 'c', postcode: '616 00', city: 'Brno' },
+      { key: 'd', postcode: '6160', city: '' },
+      { key: 'e', postcode: ' ', city: '' },
+    ];
+    const e = validate(f, '2026-11-27');
+    expect(e).toMatchObject({ 'zone:b:city': 'Tuhle obec s PSČ už máte.', 'zone:d:postcode': 'PSČ má 5 číslic.', 'zone:d:city': 'Doplňte obec.' });
+    expect(Object.keys(e).filter((k) => k.startsWith('zone:a') || k.startsWith('zone:c') || k.startsWith('zone:e'))).toEqual([]);
+    const { body, zoneOrder } = toBody(f);
+    expect(zoneOrder).toEqual(['a', 'b', 'c', 'd']);
+    expect(body.zones[0]).toEqual({ postcode: '61600', city: 'Brno-Žabovřesky' });
+    expect(areaKey('616 00', '  Brno-ŽABOVŘESKY ')).toBe(areaKey('61600', 'brno-zabovresky'));
+  });
+
+  it('counts areas in Czech (1 obec / 2–4 obce / 5 obcí)', () => {
+    expect([areaLabel(0), areaLabel(1), areaLabel(3), areaLabel(6)]).toEqual(['nikam – seznam je prázdný', '1 obec ze seznamu', '3 obce ze seznamu', '6 obcí ze seznamu']);
+    expect(zonesFooter(6)).toBe('6 obcí · web je nabídne seřazené podle obce. Stejná obec s jiným PSČ = další řádek.');
+    expect(zonesErrorFooter(2)).toBe('Opravte 2 řádky, potom můžete uložit. Prázdný řádek bez PSČ i obce se při uložení smaže.');
   });
 
   it('maps 422 fields of lists back to their rows', () => {
-    expect(mapServerErrors({ 'zones.1.postcode': 'Duplicitní', 'orderDeadline.time': 'Čas', minOrderCzk: 'x' }, ['s1'], ['a', 'b'])).toEqual({ 'zone:b': 'Duplicitní', orderDeadline: 'Čas', minOrderCzk: 'x' });
+    expect(mapServerErrors({ 'zones.1.postcode': 'PSČ', 'zones.0.city': 'Duplicitní', 'orderDeadline.time': 'Čas', minOrderCzk: 'x' }, ['s1'], ['a', 'b'])).toEqual({
+      'zone:b:postcode': 'PSČ',
+      'zone:a:city': 'Duplicitní',
+      orderDeadline: 'Čas',
+      minOrderCzk: 'x',
+    });
   });
 
   it('writes the four website states with the fixed templates (copy fixes 7, 8, 11)', () => {

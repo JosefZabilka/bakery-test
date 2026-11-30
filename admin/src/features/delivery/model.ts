@@ -1,9 +1,10 @@
 // Pure helpers of Nastavení › Doručení (D11–D18) and the delivery request block (D06): form, checks, Czech copy.
 import type { DeadlineRule, DeliveryDetail, DeliverySettings, DeliveryStage } from '../../api/types';
-import { addDays, czk, isoWeekday, WEEKDAYS_LONG } from '../../lib/format';
+import { addDays, czk, isoWeekday, plural, WEEKDAYS_LONG } from '../../lib/format';
 
 export type SlotForm = { key: string; id?: number; weekday: number; start: string; end: string; capacity: string };
-export type ZoneForm = { key: string; id?: number; postcode: string; street: string; city: string; distanceKm: string };
+/** A «Kam vozíme» row (T-1176): PSČ + Obec only. */
+export type ZoneForm = { key: string; id?: number; postcode: string; city: string };
 export type DeliveryForm = {
   enabled: boolean;
   paused: boolean;
@@ -14,7 +15,6 @@ export type DeliveryForm = {
   minOrderCzk: string;
   feeCzk: string;
   freeFromCzk: string;
-  areaKm: string;
   orderDeadline: DeadlineRule;
   windowMinutes: string;
   cancelDeadline: DeadlineRule;
@@ -33,6 +33,21 @@ export const SLOT_TIMES = Array.from({ length: 17 }, (_, i) => `${String(i + 5).
 let seq = 0;
 export const rowKey = () => `r${++seq}`;
 
+/** A row with neither PSČ nor Obec (dropped on save). */
+export const blankZone = (z: Pick<ZoneForm, 'postcode' | 'city'>) => z.postcode.trim() === '' && z.city.trim() === '';
+
+/** «61600» → «616 00»; anything else as typed. */
+export function formatPostcode(p: string): string {
+  const d = p.replace(/\s/g, '');
+  return /^\d{5}$/.test(d) ? `${d.slice(0, 3)} ${d.slice(3)}` : p;
+}
+
+/** Same rule as the API (DeliveryRepository::areaKey): PSČ digits + town without case, diacritics and extra spaces. */
+export function areaKey(postcode: string, city: string): string {
+  const town = city.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  return `${postcode.replace(/\s/g, '')}|${town}`;
+}
+
 export function toForm(s: DeliverySettings): DeliveryForm {
   const v = s.settings;
   // An expired pause («Do kdy» is over) is just delivery running again.
@@ -46,13 +61,12 @@ export function toForm(s: DeliverySettings): DeliveryForm {
     minOrderCzk: String(v.minOrderCzk),
     feeCzk: String(v.feeCzk),
     freeFromCzk: v.freeFromCzk === null ? '' : String(v.freeFromCzk),
-    areaKm: String(v.areaKm),
     orderDeadline: v.orderDeadline,
     windowMinutes: String(v.windowMinutes),
     cancelDeadline: v.cancelDeadline,
     replyWithinHours: String(v.replyWithinHours),
     slots: s.slots.map((x) => ({ key: rowKey(), id: x.id, weekday: x.weekday, start: x.start, end: x.end, capacity: String(x.capacity) })),
-    zones: s.zones.map((z) => ({ key: rowKey(), id: z.id, postcode: z.postcode, street: z.street ?? '', city: z.city, distanceKm: formatKm(z.distanceKm) })),
+    zones: s.zones.map((z) => ({ key: rowKey(), id: z.id, postcode: formatPostcode(z.postcode), city: z.city })),
   };
 }
 
@@ -61,9 +75,11 @@ const num = (v: string) => (v.trim() === '' ? NaN : Number(v.replace(',', '.').r
 /** Body of PUT /admin/settings/delivery + the order of slots/zones, to map `slots.N` / `zones.N` errors back. */
 export function toBody(f: DeliveryForm) {
   const slots = [...f.slots].sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start));
+  // A row with both PSČ and Obec empty is dropped on save (KV03).
+  const zones = f.zones.filter((z) => !blankZone(z));
   return {
     slotOrder: slots.map((x) => x.key),
-    zoneOrder: f.zones.map((z) => z.key),
+    zoneOrder: zones.map((z) => z.key),
     body: {
       enabled: f.enabled,
       paused: f.paused,
@@ -72,13 +88,12 @@ export function toBody(f: DeliveryForm) {
       minOrderCzk: num(f.minOrderCzk),
       feeCzk: num(f.feeCzk),
       freeFromCzk: f.freeFromCzk.trim() === '' ? null : num(f.freeFromCzk),
-      areaKm: Number(f.areaKm),
       orderDeadline: f.orderDeadline,
       windowMinutes: num(f.windowMinutes),
       cancelDeadline: f.cancelDeadline,
       replyWithinHours: Number(f.replyWithinHours),
       slots: slots.map((x) => ({ ...(x.id ? { id: x.id } : {}), weekday: x.weekday, start: x.start, end: x.end, capacity: num(x.capacity) })),
-      zones: f.zones.map((z) => ({ ...(z.id ? { id: z.id } : {}), postcode: z.postcode.replace(/\s/g, ''), street: z.street.trim() === '' ? null : z.street.trim(), city: z.city.trim(), distanceKm: num(z.distanceKm) })),
+      zones: zones.map((z) => ({ ...(z.id ? { id: z.id } : {}), postcode: z.postcode.replace(/\s/g, ''), city: z.city.trim().replace(/\s+/g, ' ') })),
     },
   };
 }
@@ -87,7 +102,7 @@ export const sameBody = (a: DeliveryForm, b: DeliveryForm) => JSON.stringify(toB
 
 const whole = (v: number) => Number.isInteger(v);
 
-/** Client checks matching the API (D12, D17). Keys = field names, `slot:<key>`, `zone:<key>`. */
+/** Client checks matching the API (D12, D17, KV03). Keys = field names, `slot:<key>`, `zone:<key>:postcode|city`. */
 export function validate(f: DeliveryForm, today: string): Record<string, string> {
   const e: Record<string, string> = {};
   const min = num(f.minOrderCzk);
@@ -114,18 +129,18 @@ export function validate(f: DeliveryForm, today: string): Record<string, string>
       if (other) e[`slot:${s.key}`] = `Překrývá se s časem ${timeRange(other)}.`;
     }
   }
-  const seen = new Map<string, string>();
+  const seen = new Set<string>();
   for (const z of f.zones) {
-    const km = num(z.distanceKm);
+    if (blankZone(z)) continue;
     const pc = z.postcode.replace(/\s/g, '');
-    if (!/^\d{5}$/.test(pc)) e[`zone:${z.key}`] = 'PSČ má 5 číslic, například 120 00.';
-    else if (z.city.trim().length < 2) e[`zone:${z.key}`] = 'Doplňte obec.';
-    else if (!Number.isFinite(km) || km < 0 || km > 100) e[`zone:${z.key}`] = 'Vzdálenost je 0–100 km.';
-    else {
-      const id = `${pc}|${z.street.trim().toLocaleLowerCase('cs')}`;
-      if (seen.has(id)) e[`zone:${z.key}`] = 'Toto místo už v seznamu je.';
-      seen.set(id, z.key);
-    }
+    const city = z.city.trim();
+    if (!/^\d{5}$/.test(pc)) e[`zone:${z.key}:postcode`] = 'PSČ má 5 číslic.';
+    if (city === '') e[`zone:${z.key}:city`] = 'Doplňte obec.';
+    else if (city.length > 80) e[`zone:${z.key}:city`] = 'Obec může mít nejvýš 80 znaků.';
+    if (e[`zone:${z.key}:postcode`] || e[`zone:${z.key}:city`]) continue;
+    const id = areaKey(pc, city);
+    if (seen.has(id)) e[`zone:${z.key}:city`] = 'Tuhle obec s PSČ už máte.';
+    seen.add(id);
   }
   return e;
 }
@@ -137,7 +152,7 @@ export function mapServerErrors(fields: Record<string, string>, slotOrder: strin
     const slot = /^slots\.(\d+)/.exec(k);
     const zone = /^zones\.(\d+)/.exec(k);
     if (slot) out[`slot:${slotOrder[Number(slot[1])] ?? ''}`] = msg;
-    else if (zone) out[`zone:${zoneOrder[Number(zone[1])] ?? ''}`] = msg;
+    else if (zone) out[`zone:${zoneOrder[Number(zone[1])] ?? ''}:${k.endsWith('.postcode') ? 'postcode' : 'city'}`] = msg;
     else out[k.split('.')[0] ?? k] = msg;
   }
   return out;
@@ -164,7 +179,13 @@ export const deadlineLabel = (r: DeadlineRule) => `${daysBefore(r.daysBefore)} d
 export const deadlinePreview = (r: DeadlineRule) => (r.daysBefore === 1 ? `den předem do ${hm(r.time)}` : deadlineLabel(r));
 /** «do 2 hodin» */
 export const replyLabel = (h: number) => `do ${h} ${h === 1 ? 'hodiny' : 'hodin'}`;
-export const areaLabel = (km: number | string) => `do ${km}\u00a0km od pekárny`;
+/** Preview row «Kam» (KV01): «6 obcí ze seznamu» / «nikam – seznam je prázdný». */
+export const areaLabel = (n: number) => (n === 0 ? 'nikam – seznam je prázdný' : `${n} ${plural(n, 'obec', 'obce', 'obcí')} ze seznamu`);
+/** Footer of «Kam vozíme»: «6 obcí · web je nabídne seřazené podle obce. …» */
+export const zonesFooter = (n: number) => `${n} ${plural(n, 'obec', 'obce', 'obcí')} · web je nabídne seřazené podle obce. Stejná obec s jiným PSČ = další řádek.`;
+/** Footer with errors (KV03): «Opravte 2 řádky, …». */
+export const zonesErrorFooter = (n: number) =>
+  `Opravte ${n} ${plural(n, 'řádek', 'řádky', 'řádků')}, potom můžete uložit. Prázdný řádek bez PSČ i obce se při uložení smaže.`;
 export function feeLabel(fee: number, freeFrom: number | null): string {
   if (fee === 0) return 'zdarma';
   return freeFrom === null ? czk(fee) : `${czk(fee)}, od ${czk(freeFrom)} zdarma`;
