@@ -170,7 +170,7 @@ export function AddressSection({ form, desktop }: { form: DeliveryForm; desktop:
   return (
     <section className={styles.section} aria-labelledby="adresa-h">
       <H id="adresa-h" className={desktop ? styles.h3l : styles.h3}>
-        {desktop ? '2  Kam vezeme' : 'Kam vezeme'}
+        {desktop ? '2\u00a0\u00a0Kam vezeme' : 'Kam vezeme'}
       </H>
       <div className={styles.address}>
         {areas.isPending ? (
