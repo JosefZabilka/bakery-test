@@ -22,7 +22,7 @@ RewriteCond %{DOCUMENT_ROOT}/$1.html -f
 RewriteRule ^(.+)$ /$1.html [L]
 
 # Client-rendered pages and catalogue pages newer than the last build: the shell renders them.
-RewriteRule ^(hledat|kosik|vyzvednuti|kontakt|potvrzeni|o/[^/]+|prihlaseni|registrace|zapomenute-heslo|ucet|ucet/overeni-emailu|ucet/nove-heslo|ucet/objednavky/[0-9]{1,10}|nabidka/[^/]+|co-peceme/[^/]+)$ /spa.html [L]
+RewriteRule ^(hledat|kosik|vyzvednuti|kontakt|potvrzeni|o/[^/]+|prihlaseni|registrace|zapomenute-heslo|ucet|ucet/overeni-emailu|ucet/nove-heslo|ucet/kontakt|ucet/objednavky/[0-9]{1,10}|nabidka/[^/]+|co-peceme/[^/]+)$ /spa.html [L]
 # Anything else falls through to ErrorDocument 404 (the site's 404 page with status 404).
 
 <IfModule mod_headers.c>

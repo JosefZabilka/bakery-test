@@ -4,7 +4,7 @@
 export type StaticAnswer = { file: string; status: 200 | 404 } | { redirect: string; status: 301 };
 
 /** Customer account (phase 3): sign-in, sign-up, password, profile and its order details. */
-const ACCOUNT = /^\/(prihlaseni|registrace|zapomenute-heslo|ucet(\/(overeni-emailu|nove-heslo|objednavky\/\d{1,10}))?)$/;
+const ACCOUNT = /^\/(prihlaseni|registrace|zapomenute-heslo|ucet(\/(overeni-emailu|nove-heslo|kontakt|objednavky\/\d{1,10}))?)$/;
 
 /** Client-rendered pages (per visitor, noindex): served from the empty shell spa.html. */
 const CLIENT_ONLY = [/^\/hledat$/, /^\/kosik$/, /^\/vyzvednuti$/, /^\/kontakt$/, /^\/potvrzeni$/, /^\/o\/[^/]+$/, ACCOUNT];

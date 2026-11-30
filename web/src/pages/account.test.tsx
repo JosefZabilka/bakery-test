@@ -196,7 +196,6 @@ describe('profile (W-M26–W-M28)', () => {
     const api = fakeApi({ ...base(JANA), ...lists([mine()]) });
     renderAt('/ucet#oblibene');
     expect(await screen.findByRole('heading', { name: /So 28\.\s11\. · 9:00–11:00/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Kontakt a adresa' })).toBeInTheDocument();
     expect(screen.queryByText(/Oblíben/)).toBeNull();
     expect(screen.queryByRole('link', { name: /Oblíben/ })).toBeNull();
     expect(screen.getAllByRole('link', { name: /Kontakt a adresa/ }).length).toBeGreaterThan(0);
@@ -209,6 +208,27 @@ describe('profile (W-M26–W-M28)', () => {
     const { router } = renderAt('/ucet');
     await waitFor(() => expect(router.state.location.pathname).toBe('/prihlaseni'));
     expect(router.state.location.search).toBe('?zpet=%2Fucet');
+  });
+
+  it('/ucet/kontakt signed out: login, then back to the contact page', async () => {
+    fakeApi(base(null));
+    const { router } = renderAt('/ucet/kontakt');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/prihlaseni'));
+    expect(router.state.location.search).toBe('?zpet=%2Fucet%2Fkontakt');
+  });
+
+  it('an old /ucet#kontakt link opens the contact page (no anchor jump), also through the login', async () => {
+    fakeApi({ ...base(JANA), ...lists([]) });
+    const { router, unmount } = renderAt('/ucet#kontakt');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ucet/kontakt'));
+    expect(router.state.location.hash).toBe('');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kontakt a adresa' })).toBeInTheDocument();
+    unmount();
+
+    fakeApi(base(null));
+    const signedOut = renderAt('/ucet#kontakt');
+    await waitFor(() => expect(signedOut.router.state.location.pathname).toBe('/prihlaseni'));
+    expect(signedOut.router.state.location.search).toBe('?zpet=%2Fucet%2Fkontakt');
   });
 
   it('shows the upcoming card with its deadline and cancels it through the shared dialog', async () => {
@@ -259,13 +279,35 @@ describe('profile (W-M26–W-M28)', () => {
     expect(screen.getByText('Vyzvednutá')).toBeInTheDocument();
   });
 
-  it('empty profile (W-M27) and contact edit with the inline form', async () => {
-    const api = fakeApi({ ...base({ ...JANA, phone: null }), ...lists([]), 'PATCH /me': (c) => ({ status: 200, body: { customer: { ...JANA, ...(c.body as object) } } }) });
-    const user = userEvent.setup();
+  it('empty profile (W-M27): only orders, «Kontakt a adresa» is a link to its own page', async () => {
+    fakeApi({ ...base({ ...JANA, phone: null }), ...lists([]) });
     renderAt('/ucet');
     expect(await screen.findByRole('heading', { name: 'Zatím tu nic není' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Vybrat pečivo na sobotu' })).toHaveAttribute('href', '/nabidka?den=2026-11-28');
+    expect(screen.queryByRole('heading', { name: 'Kontakt a adresa' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upravit telefon' })).toBeNull();
+    const links = screen.getAllByRole('link', { name: /Kontakt a adresa/ });
+    expect(links.length).toBe(2); // desktop side menu + mobile link
+    for (const link of links) expect(link).toHaveAttribute('href', '/ucet/kontakt');
+    const menu = screen.getByRole('navigation', { name: 'Profil' });
+    expect(within(menu).getByRole('link', { name: 'Objednávky' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('/ucet/kontakt: contact edit with the inline form, menu marks «Kontakt a adresa», no orders loaded', async () => {
+    const api = fakeApi({ ...base({ ...JANA, phone: null }), ...lists([]), 'PATCH /me': (c) => ({ status: 200, body: { customer: { ...JANA, ...(c.body as object) } } }) });
+    const user = userEvent.setup();
+    renderAt('/ucet/kontakt');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kontakt a adresa' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Kontakt a adresa | Pekárna U Lípy'));
+    expect(document.querySelector('meta[name=robots]')?.getAttribute('content')).toBe('noindex, nofollow');
+    const menu = screen.getByRole('navigation', { name: 'Profil' });
+    expect(within(menu).getByRole('link', { name: 'Kontakt a adresa' })).toHaveAttribute('aria-current', 'true');
+    expect(within(menu).getByRole('link', { name: 'Objednávky' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Moje objednávky' })).toHaveAttribute('href', '/ucet');
+    expect(screen.getByText('jana@seznam.cz')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Změnit heslo' })).toHaveAttribute('href', '/zapomenute-heslo');
     expect(screen.getByText('Nevyplněno')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.path.startsWith('/me/reservations'))).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Upravit telefon' }));
     await user.type(screen.getByLabelText('Telefon'), '777 123 456');
     await user.click(screen.getByRole('button', { name: 'Uložit' }));

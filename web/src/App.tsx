@@ -30,6 +30,7 @@ export const routes: RouteObject[] = [
       { path: '/ucet/overeni-emailu', lazy: async () => ({ Component: (await import('./pages/AuthPages')).VerifyEmailPage }) },
       { path: '/ucet/nove-heslo', lazy: async () => ({ Component: (await import('./pages/AuthPages')).NewPasswordPage }) },
       { path: '/ucet', lazy: async () => ({ Component: (await import('./pages/ProfilePage')).ProfilePage }) },
+      { path: '/ucet/kontakt', lazy: async () => ({ Component: (await import('./pages/ProfileContactPage')).ProfileContactPage }) },
       { path: '/ucet/objednavky/:number', lazy: async () => ({ Component: (await import('./pages/ProfileOrderPage')).ProfileOrderPage }) },
       { path: '/obchodni-podminky', lazy: async () => ({ Component: (await import('./pages/LegalPages')).TermsPage }) },
       { path: '/ochrana-osobnich-udaju', lazy: async () => ({ Component: (await import('./pages/LegalPages')).PrivacyPage }) },

@@ -32,7 +32,7 @@ export function SiteLayout() {
   const cart = useCart();
   const me = useMe();
   // Signed out (or not known yet, e.g. prerendered HTML): login, back to this page afterwards.
-  const onAccount = pathname === '/ucet' || pathname.startsWith('/ucet/objednavky');
+  const onAccount = pathname === '/ucet' || pathname === '/ucet/kontakt' || pathname.startsWith('/ucet/objednavky');
   const account = me.data
     ? { href: '/ucet', label: 'Můj účet', current: onAccount }
     : { href: isAuthPage(pathname) ? pathname + search : loginPath(pathname === '/' ? undefined : pathname + search), label: 'Přihlásit se' };
