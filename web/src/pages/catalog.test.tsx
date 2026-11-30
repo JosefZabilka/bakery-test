@@ -150,7 +150,9 @@ describe('Detail produktu (W-M18, W-M19)', () => {
     expect(screen.getByText(/1\skg · 89\sKč\/kg/)).toBeInTheDocument();
     expect(await screen.findByText('Na sobotu objednávejte do dnešních 18:00.')).toBeInTheDocument();
     expect(screen.getByText('Obiloviny obsahující lepek.')).toBeInTheDocument();
-    expect(screen.getAllByRole('tab')).toHaveLength(2); // not-baked day hidden
+    // The pickup day is chosen in the Nabídka / cart / checkout only (T1170).
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByText('Den vyzvednutí')).toBeNull();
     expect(screen.getByRole('button', { name: 'Ubrat kus: Kváskový chléb' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Přidat kus: Kváskový chléb' }));
     await user.click(screen.getByRole('button', { name: /Přidat do košíku · 178\sKč/ }));
@@ -162,7 +164,7 @@ describe('Detail produktu (W-M18, W-M19)', () => {
     expect(screen.getByRole('heading', { name: 'K chlebu si lidé berou' })).toBeInTheDocument();
   });
 
-  it('sold out on the asked day (W-M19): moved to the next free day, sold-out tab disabled', async () => {
+  it('sold out on the asked day (W-M19): moved to the next free day, no day picker', async () => {
     const api = fakeApi({
       ...base,
       'GET /public/products/kvaskovy': () => ({ status: 200, body: detail({ selectedDate: '2026-12-01', movedToNextFreeDay: true, days: [pday('2026-11-28', 6, 'sold_out', 0), pday('2026-12-01', 2, 'available', 20)] }) }),
@@ -170,14 +172,25 @@ describe('Detail produktu (W-M18, W-M19)', () => {
     const user = userEvent.setup();
     renderAt('/nabidka/kvaskovy?den=2026-11-28');
     expect(await screen.findByText(/Na so 28\.\s11\. vyprodáno/)).toBeInTheDocument();
-    const sold = screen.getByRole('tab', { name: /so.*vyprodáno/i });
-    expect(sold).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('1.');
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(await screen.findByText(/Na sobotu 28\.\s11\. je vyprodáno\. Na úterý 1\.\s12\. zbývá 20\sks, objednávky do po 18:00\./)).toBeInTheDocument();
-    await user.click(sold);
     expect(api.calls.filter((c) => c.path.startsWith('/public/products/'))).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: /Přidat na úterý 1\.\s12\./ }));
     await waitFor(() => expect(cart.get().date).toBe('2026-12-01'));
+  });
+
+  it('shows stock for the cart\'s pickup day; ?den= still wins', async () => {
+    const api = fakeApi({
+      ...base,
+      'GET /public/products/kvaskovy': () => ({ status: 200, body: detail({ selectedDate: '2026-12-01', days: [pday('2026-11-28', 6, 'available', 14), pday('2026-12-01', 2, 'available', 20)] }) }),
+    });
+    cart.setDate('2026-12-01');
+    const { router } = renderAt('/nabidka/kvaskovy');
+    expect(await screen.findByText(/Út 1\.\s12\. · zbývá 20\sks/)).toBeInTheDocument();
+    const paths = () => api.calls.filter((c) => c.path.startsWith('/public/products/')).map((c) => c.path);
+    expect(paths()).toEqual(['/public/products/kvaskovy?date=2026-12-01']);
+    await router.navigate('/nabidka/kvaskovy?den=2026-11-28');
+    await waitFor(() => expect(paths()).toContain('/public/products/kvaskovy?date=2026-11-28'));
   });
 
   it('no free day at all: call button instead of the stepper', async () => {

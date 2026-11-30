@@ -17,7 +17,6 @@
 .price { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--text-ink); }
 .muted { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .description { margin: 0; font: 400 16px/26px var(--font-sans); color: var(--text-ink); }
-.day { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; min-width: 0; }
 .small { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--text-muted); }
 .buy { display: flex; align-items: center; gap: 12px; padding-top: 8px; }
 .buy > [role='group'] { flex: none; width: 132px; }
@@ -43,7 +42,7 @@
   .page { --side: var(--gutter); padding-bottom: 96px; }
   .content { flex-direction: row; align-items: flex-start; gap: 80px; padding: 40px var(--side) 80px; }
   /* row-reverse: flex-end keeps a single photo (no thumbnails) on the container's left edge. */
-  .gallery { position: sticky; top: 24px; flex: 0 1 696px; flex-direction: row-reverse; justify-content: flex-end; gap: 16px; }
+  .gallery { position: sticky; top: calc(var(--header-h) + 24px); flex: 0 1 696px; flex-direction: row-reverse; justify-content: flex-end; gap: 16px; }
   .mainPhoto { flex: 1; max-width: 600px; border-radius: var(--radius); }
   .thumbs { flex-direction: column; gap: 12px; padding: 0; }
   .thumb { width: 80px; height: 100px; }

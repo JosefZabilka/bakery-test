@@ -42,6 +42,19 @@ export function Header({ links, cartCount, cartHref, announcement, announcementS
     setOpen(false);
   }
 
+  // Sticky header: keep --header-h exact (the bar can wrap), for the scrim, sticky sidebars and anchors.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || typeof ResizeObserver === 'undefined') return undefined;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty('--header-h', `${Math.round(header.getBoundingClientRect().height)}px`));
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--header-h');
+    };
+  }, []);
+
   useEffect(() => {
     if (!open) return undefined;
     const button = menuButton.current;

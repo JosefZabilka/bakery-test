@@ -1,4 +1,4 @@
-.layout { max-width: calc(720px + 2 * var(--page-margin)); margin: 0 auto; padding: 0 var(--page-margin) 120px; }
+.layout { max-width: calc(720px + 2 * var(--page-margin)); margin: 0 auto; padding: 0 var(--page-margin) 48px; }
 .offer { display: flex; flex-direction: column; min-width: 0; }
 .head { display: flex; flex-direction: column; gap: 12px; padding: 24px 0 12px; }
 .title { display: flex; flex-direction: column; gap: 12px; }
@@ -7,7 +7,7 @@
 .deadlineDesktop { display: none; }
 .deadlineMobile { min-height: 58px; padding: 4px 0 12px; }
 .tabsSlot { min-height: 60px; }
-.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--page-margin)); padding: 16px var(--page-margin) 8px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; box-sizing: border-box; min-height: 64px; margin: 0 calc(-1 * var(--page-margin)); padding: 16px var(--page-margin) 8px; }
 .chips::-webkit-scrollbar { display: none; }
 .notice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 24px 16px; padding-top: 16px; }
@@ -27,11 +27,6 @@
 .grid[aria-busy='true'] .skeleton span { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 .sidebar { display: none; }
-.cartBar { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--text-ink); color: var(--bg-paper); text-decoration: none; }
-.cartBarText { display: flex; flex-direction: column; font: 400 14px/21px var(--font-sans); }
-.cartBarText strong { font: 600 16px/26px var(--font-sans); }
-.cartBarBtn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: var(--radius); background: var(--bg-paper); color: var(--text-ink); font: 600 16px/24px var(--font-sans); }
-.cartBar:focus-visible { outline: 2px solid var(--accent-wheat); outline-offset: -4px; box-shadow: none; }
 
 @media (min-width: 1024px) {
   .layout { display: grid; grid-template-columns: minmax(0, 900px) 340px; gap: 40px; align-items: start; max-width: calc(var(--content-max) + 2 * var(--page-margin)); padding: 40px var(--page-margin) 96px; }
@@ -43,10 +38,11 @@
   .deadlineDesktop { display: block; }
   .deadlineMobile { display: none; }
   .tabsSlot { min-height: 60px; }
-  .chips { margin: 0; padding: 0; }
+  .chips { min-height: 40px; margin: 0; padding: 0; }
   .grid { grid-template-columns: repeat(3, minmax(0, 282px)); gap: 40px 24px; padding-top: 24px; }
   .error .grid { grid-template-columns: repeat(3, minmax(0, 282px)); }
   .empty { max-width: 560px; }
-  .sidebar { display: block; position: sticky; top: 24px; }
-  .cartBar { display: none; }
+  .sidebar { display: block; position: sticky; top: calc(var(--header-h) + 24px); }
+  /* Doubled class: wins over ui/CartBar's display whatever order the CSS chunks load in. */
+  .cartBar.cartBar { display: none; }
 }

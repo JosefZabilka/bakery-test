@@ -42,11 +42,14 @@
    */
   --gutter: max(var(--page-margin), calc((100% - var(--content-max)) / 2));
   --focus-ring: 0 0 0 2px var(--bg-paper), 0 0 0 4px var(--accent-crust);
+  /* Height of the sticky site header (announcement + bar); ui/Header keeps it exact when the bar wraps. */
+  --header-h: 92px;
 }
 
 @media (min-width: 1024px) {
   :root {
     /* Figma: 80 px sides at 1440, shrinking to 40 px once the viewport is narrower than 1280 + 2 × 80. */
     --page-margin: max(40px, min(80px, calc((100vw - var(--content-max)) / 2)));
+    --header-h: 117px;
   }
 }
