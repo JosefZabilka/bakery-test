@@ -85,9 +85,13 @@ function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSel
   const calendar = useDays();
   const state = useCart();
   const add = useAddToCart();
+  const cover = product.photos[0] ?? product.photo;
+  const shareImage = cover ? { src: cover.src, width: cover.width, height: cover.height, alt: cover.alt } : undefined;
   usePageMeta(product.name, {
-    description: product.description ?? `${product.name} z Pekárny U Lípy. Zarezervujte si ho a vyzvedněte v prodejně.`,
-    image: product.photos[0]?.src ?? product.photo?.src,
+    description: `${product.description ?? `${product.name} z pekárny U Lípy.`} Cena ${product.priceCzk} Kč. Rezervujte na webu, vyzvednete v prodejně na Lipové 12 v Brně.`,
+    ogTitle: `${product.name} – Pekárna U Lípy`,
+    ogDescription: `${product.priceCzk} Kč. Rezervujte na webu a vyzvedněte v prodejně na Lipové 12.`,
+    image: shareImage,
     type: 'product',
     jsonLd: (origin) => [
       productLd(data, productPath(product.slug), origin),
@@ -141,12 +145,12 @@ function ProductView({ data, onSelectDay }: { data: ProductDetailResponse; onSel
     <div className={styles.page}>
       <div className={styles.content}>
         <div className={styles.gallery}>
-          <div className={styles.mainPhoto}>{main ? <img {...photoProps(main)} sizes="(min-width: 1024px) 600px, 100vw" alt={product.name} width={600} height={750} fetchPriority="high" /> : <span className={styles.placeholder}>{product.name}</span>}</div>
+          <div className={styles.mainPhoto}>{main ? <img {...photoProps(main)} sizes="(min-width: 1024px) 600px, 100vw" alt={main.alt || product.name} width={600} height={750} fetchPriority="high" /> : <span className={styles.placeholder}>{product.name}</span>}</div>
           {photos.length > 1 ? (
             <div className={styles.thumbs}>
               {photos.map((p, i) => (
                 <button key={p.src} type="button" className={`${styles.thumb} ${i === photo ? styles.thumbOn : ''}`} aria-label={`Fotka ${i + 1} z ${photos.length}`} aria-pressed={i === photo} onClick={() => setPhoto(i)}>
-                  <img src={p.src} alt="" width={80} height={100} loading="lazy" />
+                  <img src={p.thumb ?? p.src} alt="" width={80} height={100} loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>

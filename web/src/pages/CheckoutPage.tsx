@@ -35,7 +35,10 @@ type Step = 'pickup' | 'contact';
 /** Mobile: Převzetí (W-M09/W-M11) and Kontakt (WA-M16, W-M12–W-M15) as steps 2 and 3. Desktop: one page W-D04. */
 export function CheckoutPage({ step }: { step: Step }) {
   const f = useFulfilment();
-  usePageMeta(step === 'pickup' ? (f.state === 'hidden' ? 'Vyzvednutí' : 'Převzetí') : 'Kontakt', { noindex: true });
+  usePageMeta(step === 'pickup' ? (f.state === 'hidden' ? 'Vyzvednutí' : 'Převzetí') : 'Kontakt', {
+    noindex: true,
+    description: step === 'pickup' ? 'Vyberte, kdy si rezervaci v pekárně U Lípy vyzvednete.' : 'Zadejte kontakt a potvrďte rezervaci k vyzvednutí v pekárně U Lípy.',
+  });
   const desktop = useMediaQuery(DESKTOP);
   const state = useCart();
   if (state.lines.length === 0) return <Navigate to="/kosik" replace />;

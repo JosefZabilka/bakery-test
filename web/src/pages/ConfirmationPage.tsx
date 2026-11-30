@@ -13,6 +13,7 @@ import { usePageMeta } from '../lib/usePageMeta';
 import { useNoReferrer } from '../lib/usePrivatePage';
 import { Icon } from '../ui/Icon';
 import styles from './ConfirmationPage.module.css';
+import { Picture } from '../ui/Picture';
 
 function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -114,7 +115,7 @@ export function ConfirmationPage() {
       </div>
       <aside className={styles.detail} aria-label="Shrnutí rezervace">
         <OrderFacts reservation={r} shop={shop} withItems />
-        {delivery ? null : <img className={styles.photo} src="/img/storefront.jpg" alt="Výloha pekárny U Lípy na Lipové ulici" width={880} height={651} loading="lazy" decoding="async" />}
+        {delivery ? null : <Picture name="shopfront" widths={[640, 1280]} sizes="(min-width: 1024px) 440px, 100vw" alt="Pult v pekárně, kde si objednávku vyzvednete" width={880} height={651} className={styles.photo} />}
       </aside>
     </div>
   );

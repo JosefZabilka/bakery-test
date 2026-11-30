@@ -15,7 +15,7 @@ export type WebCategory = {
   productCount: number;
 };
 
-export type CategoryInput = { name: string; title: string | null; lead: string | null; facts: string[]; tips: string[] };
+export type CategoryInput = { name: string; title: string | null; lead: string | null; facts: string[]; tips: string[]; photoAlt?: string | null };
 
 export const FACTS_MAX = 5;
 export const TIPS_MAX = 5;
@@ -49,7 +49,7 @@ export function cleanRows(rows: string[]): string[] {
   return rows.map((r) => r.replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
 
-type Fields = Partial<Record<'name' | 'title' | 'lead' | 'facts' | 'tips' | 'photo', string>>;
+type Fields = Partial<Record<'name' | 'title' | 'lead' | 'facts' | 'tips' | 'photo' | 'photoAlt', string>>;
 
 /** Same limits as the API (CatalogService::validateCategory), checked before sending. */
 export function validateCategory(input: CategoryInput): Fields {

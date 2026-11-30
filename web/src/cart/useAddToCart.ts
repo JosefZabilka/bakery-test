@@ -3,7 +3,7 @@ import type { Product } from '../api/types';
 import { cart, qtyOf, type CartState } from './cart';
 import { useChangeDay } from './useChangeDay';
 
-const line = (p: Pick<Product, 'id' | 'name' | 'priceCzk' | 'photo'>) => ({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.src ?? null });
+const line = (p: Pick<Product, 'id' | 'name' | 'priceCzk' | 'photo'>) => ({ productId: p.id, name: p.name, unitPriceCzk: p.priceCzk, photo: p.photo?.thumb ?? p.photo?.src ?? null });
 
 /**
  * «Přidat» outside the Nabídka (Domů, Co pečeme, detail, search). The cart holds one pickup day:

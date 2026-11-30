@@ -76,7 +76,8 @@ export type DaysResponse = { days: Day[]; firstBookable: string | null };
 
 export type CategorySlug = 'chleb' | 'pecivo' | 'sladke' | 'vanocka';
 
-export type Photo = { src: string; width: number | null; height: number | null; sources: Record<string, string> | [] };
+/** API photo: `thumb` = smallest JPEG (≤ 160 px for lists, cart, profile), `alt` = the owner's description ('' = none). */
+export type Photo = { src: string; thumb?: string; width: number | null; height: number | null; sources: Record<string, string> | []; alt?: string };
 
 export type Availability = 'available' | 'last' | 'sold_out' | 'not_baked';
 
@@ -183,6 +184,8 @@ export type Category = {
   facts: string[];
   tips: string[];
   photo: Photo | null;
+  /** Separate 4:5 tile photo (Domů «Co pečeme»); null = the tile uses `photo`. */
+  tilePhoto?: Photo | null;
   productCount: number;
 };
 

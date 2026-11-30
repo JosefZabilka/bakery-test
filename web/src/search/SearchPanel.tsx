@@ -93,7 +93,7 @@ export function SearchPanel({ query, variant, onPick, onLeave }: Props) {
         otherDayHref={productPath(p.slug)}
         priceCzk={p.priceCzk}
         note={noteOf(p)}
-        photoUrl={photo.src}
+        photoUrl={p.photo?.thumb ?? photo.src}
         remaining={p.remaining}
         availability={p.availability}
         inCart={date ? qtyOnDay(state, p.id, date) : 0}
@@ -154,7 +154,7 @@ export function SearchPanel({ query, variant, onPick, onLeave }: Props) {
             {(categories.data?.categories ?? []).map((c) => (
               <li key={c.slug}>
                 <Link to={categoryPath(c.slug)} className={styles.kind} onClick={onLeave}>
-                  <span className={styles.kindPhoto}>{c.photo ? <img src={c.photo.src} alt="" width={48} height={48} loading="lazy" /> : null}</span>
+                  <span className={styles.kindPhoto}>{c.photo ? <img src={c.photo.thumb ?? c.photo.src} alt="" width={48} height={48} loading="lazy" decoding="async" /> : null}</span>
                   <span className={styles.kindText}>
                     <strong>{c.name}</strong>
                     <span>{c.slug === 'vanocka' ? 'pá a so' : kinds(c.productCount)}</span>

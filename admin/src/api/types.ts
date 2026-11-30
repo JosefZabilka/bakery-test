@@ -88,7 +88,7 @@ export type KnownCustomer = { id: number; name: string; email: string | null; ph
 export type CartLine = { productId: number; name?: string; requested: number; qty: number; remaining: number | null; issue: 'reduced' | 'sold_out' | 'not_baked' | 'unavailable' | null };
 export type CartCheck = { lines: CartLine[]; items: { productId: number; qty: number }[]; pieces: number; totalCzk: number; changed: boolean };
 
-export type Photo = { src: string; width: number | null; height: number | null; sources: { avif?: string; webp?: string; jpg?: string } | [] };
+export type Photo = { src: string; thumb?: string; width: number | null; height: number | null; sources: { avif?: string; webp?: string; jpg?: string } | []; alt?: string };
 export type Category = { slug: string; name: string };
 
 export type Product = {

@@ -30,7 +30,7 @@ export function CategoryTiles({ categories, placeholders = 4, columns = 4 }: { c
         ? categories.map((c) => (
             <li key={c.slug}>
               <Link to={categoryPath(c.slug)} className={styles.tile}>
-                <span className={styles.photo}>{c.photo ? <img {...photoProps(c.photo)} sizes="(min-width: 1024px) 302px, 50vw" alt="" width={302} height={378} loading="lazy" decoding="async" /> : null}</span>
+                <span className={styles.photo}>{(c.tilePhoto ?? c.photo) ? <img {...photoProps(c.tilePhoto ?? c.photo)} sizes="(min-width: 1024px) 302px, 50vw" alt="" width={302} height={378} loading="lazy" decoding="async" /> : null}</span>
                 <span className={styles.row}>
                   <span className={styles.text}>
                     <span className={styles.title}>{c.name}</span>

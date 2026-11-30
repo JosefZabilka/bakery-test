@@ -9,7 +9,7 @@ import { photoProblem } from '../products/ProductPanel';
 import { cleanRows, FACTS_MAX, TIPS_MAX, useUpdateCategory, useUploadCategoryPhoto, validateCategory, type WebCategory } from './api';
 import styles from './CategoriesPage.module.css';
 
-type Fields = Partial<Record<'name' | 'title' | 'lead' | 'facts' | 'tips' | 'photo', string>>;
+type Fields = Partial<Record<'name' | 'title' | 'lead' | 'facts' | 'tips' | 'photo' | 'photoAlt', string>>;
 
 function readDims(url: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -28,6 +28,7 @@ export function CategoryPanel({ category, onClose, onSaved }: { category: WebCat
     lead: category.lead ?? '',
     facts: category.facts.length ? category.facts : [''],
     tips: category.tips.length ? category.tips : [''],
+    photoAlt: category.photo?.alt ?? '',
   });
   const [fields, setFields] = useState<Fields>({});
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
@@ -77,7 +78,7 @@ export function CategoryPanel({ category, onClose, onSaved }: { category: WebCat
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
-    const input = { name: form.name.trim(), title: form.title.trim() || null, lead: form.lead.trim() || null, facts: cleanRows(form.facts), tips: cleanRows(form.tips) };
+    const input = { name: form.name.trim(), title: form.title.trim() || null, lead: form.lead.trim() || null, facts: cleanRows(form.facts), tips: cleanRows(form.tips), photoAlt: form.photoAlt.trim() || null };
     const f: Fields = { ...validateCategory(input), ...(fields.photo ? { photo: fields.photo } : {}) };
     setFields(f);
     if (Object.values(f).some(Boolean)) return;
@@ -148,6 +149,17 @@ export function CategoryPanel({ category, onClose, onSaved }: { category: WebCat
           ) : null}
         </div>
 
+        {current ? (
+          <Input
+            label="Popis fotky"
+            value={form.photoAlt}
+            error={fields.photoAlt}
+            maxLength={200}
+            placeholder="Například Pekař drží bochník chleba"
+            helper="Co je na fotce. Přečte ho čtečka pro nevidomé a uvidí vyhledávače."
+            onChange={(e) => set('photoAlt', e.target.value)}
+          />
+        ) : null}
         <Input label="Název" value={form.name} error={fields.name} maxLength={64} helper="V menu webu a ve filtrech Nabídky." onChange={(e) => set('name', e.target.value)} />
         <Input label="Titulek v prohlížeči" value={form.title} error={fields.title} maxLength={120} placeholder={category.name} helper="Název záložky a výsledku ve vyhledávači. Prázdné = název kategorie." onChange={(e) => set('title', e.target.value)} />
         <TextArea label="Úvodní text" value={form.lead} error={fields.lead} max={400} onChange={(v) => set('lead', v)} />

@@ -21,7 +21,7 @@ export const MIN_W = 1200;
 export const MIN_H = 900;
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
-type Fields = Partial<Record<'name' | 'category' | 'priceCzk' | 'dailyLimit' | 'bakingDays' | 'photo', string>>;
+type Fields = Partial<Record<'name' | 'category' | 'priceCzk' | 'dailyLimit' | 'bakingDays' | 'photo' | 'photoAlt', string>>;
 type PickedPhoto = { file: File; url: string };
 
 /** Client-side check of the upload rules (E15; the API checks them again). */
@@ -64,6 +64,7 @@ export function ProductPanel({ product: initial, categories, openDays, onClose, 
     allDays: initial ? everyDay(initial.bakingDays) : true,
     bakingDays: initial?.bakingDays ?? open,
     visibleOnWeb: initial?.visibleOnWeb ?? true,
+    photoAlt: initial?.photo?.alt ?? '',
   });
   const [fields, setFields] = useState<Fields>({});
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
@@ -158,6 +159,8 @@ export function ProductPanel({ product: initial, categories, openDays, onClose, 
       dailyLimit: form.dailyLimit.trim() === '' ? null : Number(form.dailyLimit),
       bakingDays: [...days].sort((a, b) => a - b),
       visibleOnWeb: form.visibleOnWeb,
+      // The description belongs to a photo: sent only when there is one (picked or saved).
+      ...(photo || product?.photo ? { photoAlt: form.photoAlt.trim() === '' ? null : form.photoAlt.trim() } : {}),
     };
     setSaving(true);
     const created = product === null;
@@ -271,6 +274,17 @@ export function ProductPanel({ product: initial, categories, openDays, onClose, 
           ) : null}
         </div>
 
+        {current ? (
+          <Input
+            label="Popis fotky"
+            placeholder="Například Kváskový chléb nakrojený na prkénku"
+            value={form.photoAlt}
+            error={fields.photoAlt}
+            maxLength={200}
+            helper="Co je na fotce. Přečte ho čtečka pro nevidomé a uvidí vyhledávače."
+            onChange={(e) => set('photoAlt', e.target.value)}
+          />
+        ) : null}
         <Input label="Název" placeholder="Například Chléb kváskový 1 kg" value={form.name} error={fields.name} maxLength={120} onChange={(e) => set('name', e.target.value)} />
         <Select
           label="Kategorie"

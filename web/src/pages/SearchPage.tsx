@@ -11,7 +11,7 @@ import styles from './SearchPage.module.css';
 
 /** W-M20–W-M23: full-screen search (no header/footer); `?q=` keeps the query on back/forward. */
 export function SearchPage() {
-  usePageMeta('Hledání', { noindex: true });
+  usePageMeta('Hledání', { noindex: true, description: 'Najděte chléb, pečivo nebo koláč z nabídky pekárny U Lípy a zarezervujte si ho k vyzvednutí.' });
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [value, setValue] = useState(params.get('q') ?? '');

@@ -18,7 +18,7 @@ import styles from './CheckoutPage.module.css';
 
 /** Košík W-M07 (with the delivery meter, phase 6) / prázdný W-M08. */
 export function CartPage() {
-  usePageMeta('Košík', { noindex: true });
+  usePageMeta('Košík', { noindex: true, description: 'Zkontrolujte rezervaci a vyberte den vyzvednutí.' });
   const state = useCart();
   const settings = useSettings();
   const days = useDays();

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useDays, useHome, useSettings } from '../api/queries';
 import { useAddToCart } from '../cart/useAddToCart';
 import { CartChanges } from '../components/CartChanges';
 import { CatalogCard } from '../components/CatalogCard';
 import { CategoryTiles } from '../components/CategoryTiles';
+import { HeroVideo } from '../components/HeroVideo';
 import type { DeliveryRules, Settings, Shop } from '../api/types';
 import { bandFacts, deliveryState, type DeliveryState } from '../delivery/model';
 import { addDays } from '../lib/announcement';
@@ -29,7 +29,9 @@ export function HomePage() {
   const settings = useSettings();
   usePageMeta('Pekárna U Lípy – kváskový chléb a pečivo v Žabovřeskách', {
     absoluteTitle: true,
-    description: 'Rodinná pekárna v Brně-Žabovřeskách od roku 1998. Kváskový chléb, rohlíky a koláče z naší pece. Zarezervujte si pečivo na zítřek a vyzvedněte ho v prodejně.',
+    description: 'Čerstvý kváskový chléb a pečivo z rodinné pekárny v Brně. Vyberte si na webu, rezervujte na zítřek a vyzvedněte na Lipové 12.',
+    ogTitle: 'Pekárna U Lípy – čerstvý chléb a pečivo v Brně',
+    ogDescription: 'Vyberte si na webu, rezervujte na zítřek a vyzvedněte na Lipové 12. Kváskový chléb a pečivo bez čekání.',
     jsonLd: (origin) => (settings.data ? [bakeryLd(settings.data, origin)] : []),
   });
   const days = useDays();
@@ -206,7 +208,7 @@ export function HomePage() {
       )}
 
       <section id="kde" className={styles.where} aria-labelledby="kde-title">
-        <Picture name="shopfront" widths={[640, 1280]} sizes="(min-width: 1024px) 620px, 100vw" alt="Výloha pekárny U Lípy na Lipové ulici" width={620} height={413} className={styles.wherePhoto} />
+        <Picture name="shopfront" widths={[640, 1280]} sizes="(min-width: 1024px) 620px, 100vw" alt="Vnitřek pekárny: pult plný chleba a koláčů, za ním dva prodavači" width={620} height={413} className={styles.wherePhoto} />
         <div className={styles.whereText}>
           <div className={styles.head}>
             <p className={`t-overline ${styles.crust}`}>Kde nás najdete</p>
@@ -307,26 +309,14 @@ function BandButtons({ phone, phoneHref, className }: { phone?: string; phoneHre
 }
 
 /**
- * Hero: the poster photo is the LCP image; the muted loop fades in over it once it plays.
- * No video with prefers-reduced-motion or Save-Data, or when it fails (poster stays).
+ * Hero: the poster photo is the LCP image; the muted loop (HeroVideo) fades in over it once it plays.
+ * No video with prefers-reduced-motion, Save-Data or a slow connection, or when it fails (poster stays).
  */
 function HeroMedia() {
-  const [playing, setPlaying] = useState(false);
-  const [allowed, setAllowed] = useState(false);
-  useEffect(() => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-    const update = () => setAllowed(!saveData && !(reduce?.matches ?? false));
-    update();
-    reduce?.addEventListener?.('change', update);
-    return () => reduce?.removeEventListener?.('change', update);
-  }, []);
   return (
     <div className={styles.heroMedia} aria-hidden="true">
       <Picture name="hero" widths={[640, 1280]} sizes="100vw" alt="" width={1280} height={857} priority className={styles.heroImg} />
-      {allowed ? (
-        <video className={`${styles.heroVideo} ${playing ? styles.playing : ''}`} src="/img/hero-loop.mp4" muted autoPlay loop playsInline preload="auto" onPlaying={() => setPlaying(true)} onError={() => setPlaying(false)} />
-      ) : null}
+      <HeroVideo className={styles.heroVideo} playingClassName={styles.playing} />
       <span className={styles.scrim} />
     </div>
   );

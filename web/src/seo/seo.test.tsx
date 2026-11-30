@@ -10,7 +10,7 @@ import { createQueryClient, resolveLazyRoutes, routes } from '../App';
 import { render } from '../entry-server';
 import { day, fakeApi, product, SETTINGS, SHOP } from '../test/fakeApi';
 import { renderAt } from '../test/renderApp';
-import { clipDescription, fullTitle, headTags, jsonForScript, type PageHead } from './head';
+import { clipDescription, DEFAULT_IMAGE, DEFAULT_IMAGE_ALT, fullTitle, headTags, jsonForScript, type PageHead } from './head';
 import { openingHoursSpecification, productLd } from './jsonLd';
 import { prerenderFile, resolveStatic } from './staticRoutes';
 
@@ -89,6 +89,26 @@ describe('head helpers', () => {
     expect(headTags({ ...head, noindex: true, canonicalPath: null, jsonLd: [] }, SITE)).toContain('noindex, nofollow');
   });
 
+  it('share image: size and alt when known, the default 1200 × 630 image with its alt, own social title', () => {
+    const head: PageHead = { title: 'Chléb | Pekárna U Lípy', description: 'Dlouhý popis.', noindex: false, canonicalPath: '/x', image: '/media/a-668.jpg', imageWidth: 668, imageHeight: 835, imageAlt: 'Chléb na prkénku', ogTitle: 'Chléb', ogDescription: 'Krátce.', ogType: 'website', jsonLd: [] };
+    const html = headTags(head, SITE);
+    expect(html).toContain('<meta property="og:title" content="Chléb" />');
+    expect(html).toContain('<meta property="og:description" content="Krátce." />');
+    expect(html).toContain('<meta property="og:image:width" content="668" />');
+    expect(html).toContain('<meta property="og:image:height" content="835" />');
+    expect(html).toContain('<meta property="og:image:alt" content="Chléb na prkénku" />');
+    // Unknown size (old single-JPEG photo): no width/height tags; no alt: no alt tag.
+    const bare = headTags({ ...head, imageWidth: null, imageHeight: null, imageAlt: '' }, SITE);
+    expect(bare).not.toContain('og:image:width');
+    expect(bare).not.toContain('og:image:alt');
+    const fallback = headTags({ ...head, image: DEFAULT_IMAGE, imageAlt: null, ogTitle: undefined, ogDescription: undefined }, SITE);
+    expect(fallback).toContain('<meta property="og:image" content="https://pekarna.test/img/og-default.jpg" />');
+    expect(fallback).toContain('<meta property="og:image:width" content="1200" />');
+    expect(fallback).toContain('<meta property="og:image:height" content="630" />');
+    expect(fallback).toContain(`<meta property="og:image:alt" content="${DEFAULT_IMAGE_ALT}" />`);
+    expect(fallback).toContain('<meta property="og:title" content="Chléb | Pekárna U Lípy" />');
+  });
+
   it('opening hours group equal consecutive days; product availability from the coming days', () => {
     expect(openingHoursSpecification(SETTINGS.openingHours)).toEqual([
       { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((d) => `https://schema.org/${d}`), opens: '07:00', closes: '18:00' },
@@ -108,7 +128,7 @@ describe('prerender (entry-server)', () => {
     const r = await render('/nabidka/kvaskovy', { apiOrigin: API, siteOrigin: SITE });
     expect((r.html.match(/<h1[\s>]/g) ?? []).length).toBe(1);
     expect(r.html).toContain('Kváskový chléb');
-    expect(r.head).toMatchObject({ title: 'Kváskový chléb | Pekárna U Lípy', description: 'Žitno-pšeničný chléb na kvásku.', canonicalPath: '/nabidka/kvaskovy', ogType: 'product', image: '/media/p/1.jpg', noindex: false });
+    expect(r.head).toMatchObject({ title: 'Kváskový chléb | Pekárna U Lípy', description: 'Žitno-pšeničný chléb na kvásku. Cena 89 Kč. Rezervujte na webu, vyzvednete v prodejně na Lipové 12 v Brně.', canonicalPath: '/nabidka/kvaskovy', ogType: 'product', image: '/media/p/1.jpg', noindex: false });
     expect(r.head?.jsonLd.map((l) => l['@type'])).toEqual(['Product', 'BreadcrumbList']);
     expect(r.modules).toEqual(['src/pages/ProductPage.tsx']);
     expect(r.state.queries.map((q) => q.queryKey)).toEqual(expect.arrayContaining([['settings'], ['days'], ['product', 'kvaskovy', null]]));
@@ -178,7 +198,9 @@ describe('page head in the browser', () => {
     const meta = (sel: string) => document.head.querySelector<HTMLMetaElement>(sel)?.content;
     expect(document.head.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href).toBe(`${window.location.origin}/nabidka/kvaskovy`);
     expect(meta('meta[property="og:type"]')).toBe('product');
-    expect(meta('meta[name=description]')).toBe('Žitno-pšeničný chléb na kvásku.');
+    expect(meta('meta[name=description]')).toBe('Žitno-pšeničný chléb na kvásku. Cena 89 Kč. Rezervujte na webu, vyzvednete v prodejně na Lipové 12 v Brně.');
+    expect(meta('meta[property="og:title"]')).toBe('Kváskový chléb – Pekárna U Lípy');
+    expect(meta('meta[property="og:description"]')).toBe('89 Kč. Rezervujte na webu a vyzvedněte v prodejně na Lipové 12.');
     expect([...document.head.querySelectorAll('script[data-page-ld]')].map((s) => JSON.parse(s.textContent ?? '{}')['@type'])).toEqual(['Product', 'BreadcrumbList']);
     await act(() => router.navigate('/kosik'));
     await waitFor(() => expect(document.title).toBe('Košík | Pekárna U Lípy'));

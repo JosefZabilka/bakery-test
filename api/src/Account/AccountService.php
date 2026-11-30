@@ -269,7 +269,7 @@ final class AccountService
         foreach (Database::all($this->pdo, 'SELECT id, photo_path, photo_variants FROM products WHERE id IN (' . Database::placeholders($ids) . ')', $ids) as $p) {
             $photo = $this->media->photo(is_string($p['photo_path']) ? $p['photo_path'] : null, is_string($p['photo_variants']) ? $p['photo_variants'] : null);
             if ($photo !== null) {
-                $out[(string) $p['id']] = (string) $photo['src'];
+                $out[(string) $p['id']] = (string) $photo['thumb'];
             }
         }
 
