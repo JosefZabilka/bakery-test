@@ -28,6 +28,13 @@ const CHECK = (qty: number) => ({
   selfCancelEnabled: true,
   cart: { lines: [{ productId: 1, name: 'Máslový croissant', unitPriceCzk: 45, requested: qty, qty, remaining: 99, issue: null, lineTotalCzk: 45 * qty }], items: [{ productId: 1, qty }], pieces: qty, totalCzk: 45 * qty, changed: false, window: null, windowFull: false },
 });
+// «Kam vozíme» as GET /public/delivery sends it: sorted by town, then PSČ.
+const AREAS = [
+  { id: 1, postcode: '60200', city: 'Brno-Veveří' },
+  { id: 2, postcode: '61600', city: 'Brno-Žabovřesky' },
+  { id: 3, postcode: '50002', city: 'Hradec Králové' },
+  { id: 4, postcode: '53701', city: 'Chrudim' },
+];
 const PAUSED: DeliveryRules = { ...RULES, available: false, paused: { active: true, until: '2026-12-06', resumesOn: '2026-12-08', message: 'Do neděle 6. 12. rozvoz nejede.' } };
 
 const routes = (rules: DeliveryRules | null, extra: Record<string, Parameters<typeof fakeApi>[0][string]> = {}) =>
@@ -36,6 +43,7 @@ const routes = (rules: DeliveryRules | null, extra: Record<string, Parameters<ty
     'GET /public/days': () => ({ status: 200, body: DAYS }),
     'GET /public/pickup-windows': () => ({ status: 200, body: WINDOWS }),
     'GET /public/delivery-slots': () => ({ status: 200, body: SLOTS }),
+    'GET /public/delivery': () => ({ status: 200, body: { delivery: { ...(rules ?? {}), area: AREAS } } }),
     'GET /csrf': () => ({ status: 200, body: { csrfToken: 'test-csrf' } }),
     'GET /auth/session': () => ({ status: 200, body: { customer: null } }),
     'POST /public/cart/validate': (c) => ({ status: 200, body: CHECK((c.body as { items: { qty: number }[] }).items[0]!.qty) }),
@@ -104,7 +112,7 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     const { unmount } = renderAt('/vyzvednuti');
     const card = await screen.findByRole('radio', { name: /Doručit na adresu/ });
     expect(card).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Od 1 500 Kč, do 5 km, doprava 99 Kč')).toBeInTheDocument();
+    expect(screen.getByText('Od 1 500 Kč, doprava 99 Kč')).toBeInTheDocument();
     await user.click(card);
     expect(card).not.toBeChecked();
     expect(screen.getByRole('radio', { name: /Vyzvednu v pekárně/ })).toBeChecked();
@@ -120,10 +128,9 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     expect(screen.getByRole('heading', { name: 'Čas vyzvednutí' })).toBeInTheDocument();
   });
 
-  it('happy path: address check, slot, contact, POST with fulfilment delivery → W-M17', async () => {
+  it('happy path: pick the area, street + number appear, slot, contact, POST with areaId → W-M17', async () => {
     fillCart(40);
     const api = routes(RULES, {
-      'POST /public/delivery/check-address': () => ({ status: 200, body: { inArea: true, reason: null, distanceKm: 3.2, city: 'Brno', message: null } }),
       'POST /public/reservations': () => ({
         status: 201,
         body: { reservation: reservation({ number: 2502, fulfilment: 'delivery', window: { start: '08:00', end: '09:00' }, totalCzk: 1800, pieces: 40, cancelUntil: '2026-11-27T12:00:00+01:00', delivery: deliveryView({}) }) },
@@ -133,16 +140,41 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     const { router } = renderAt('/vyzvednuti');
     await user.click(await screen.findByRole('radio', { name: /Doručit na adresu/ }));
     expect(screen.getByText('Doprava 99 Kč, od 3 000 Kč zdarma')).toBeInTheDocument();
-    // Validation on tap: nothing filled yet.
+    // W-M60: only the area field, with its helper; no km anywhere.
+    const field = await screen.findByRole('combobox', { name: 'Oblast doručení' });
+    expect(field).toHaveTextContent('Vyberte obec');
+    expect(screen.getByText('Vozíme jen do obcí ze seznamu. Vaše chybí? Vyzvedněte si objednávku v pekárně zdarma.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Ulice')).toBeNull();
+    expect(screen.queryByText(/\bkm\b/)).toBeNull();
+    // W-M63: nothing picked → the area error, focus on the field.
     await user.click(screen.getByRole('button', { name: 'Pokračovat na kontakt' }));
-    expect(await screen.findByText('Vyplňte ulici a číslo domu.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Ulice a číslo')).toHaveFocus());
+    expect(await screen.findByText('Vyberte obec, kam máme pečivo přivézt.')).toBeInTheDocument();
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveAttribute('aria-invalid', 'true');
 
-    await user.type(screen.getByLabelText('Ulice a číslo'), 'Kounicova 42');
-    await user.type(screen.getByLabelText('PSČ'), '602 00');
-    await user.type(screen.getByLabelText('Město'), 'Brno');
+    // W-M61/W-M62: open the list, pick Brno-Veveří; street, number and note appear.
+    await user.click(field);
+    const list = screen.getByRole('listbox', { name: 'Oblast doručení' });
+    expect(within(list).getAllByRole('option').map((o) => o.textContent?.replace(/\u00a0/g, ' '))).toEqual(['Brno-Veveří602 00', 'Brno-Žabovřesky616 00', 'Hradec Králové500 02', 'Chrudim537 01']);
+    await user.click(within(list).getByRole('option', { name: /Brno-Veveří/ }));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(field).toHaveTextContent('Brno-Veveří · 602 00');
+    expect(screen.queryByText('Vyberte obec, kam máme pečivo přivézt.')).toBeNull();
+    // W-M64: missing street and house number.
+    await user.click(screen.getByRole('button', { name: 'Pokračovat na kontakt' }));
+    expect(await screen.findByText('Doplňte ulici.')).toBeInTheDocument();
+    expect(screen.getByText('Doplňte číslo domu.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Ulice')).toHaveFocus());
+    await user.type(screen.getByLabelText('Ulice'), 'Kounicova');
+    await user.type(screen.getByLabelText('Číslo domu'), '42');
     await user.tab();
-    expect(await screen.findByText('3,2 km od pekárny – sem vozíme.')).toBeInTheDocument();
+    expect(screen.queryByText('Doplňte číslo domu.')).toBeNull();
+    // Changing the area keeps what was typed.
+    await user.click(field);
+    await user.click(screen.getByRole('option', { name: /Brno-Žabovřesky/ }));
+    await user.click(field);
+    await user.click(screen.getByRole('option', { name: /Brno-Veveří/ }));
+    expect(screen.getByLabelText('Ulice')).toHaveValue('Kounicova');
     await user.type(screen.getByLabelText('Poznámka pro řidiče (nepovinné)'), '2. patro');
     expect(screen.getByRole('radio', { name: /9:00–10:00/ })).toBeDisabled();
     expect(screen.getByText('Přivezeme nejpozději do 60 minut od začátku zvoleného času.')).toBeInTheDocument();
@@ -155,7 +187,7 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/kontakt'));
 
     expect(await screen.findByText('so 28. 11., 8:00–9:00')).toBeInTheDocument();
-    expect(screen.getByText('Kounicova 42, Brno')).toBeInTheDocument();
+    expect(await screen.findByText('Kounicova 42, Brno-Veveří')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Jméno a příjmení'), 'Jana Nováková');
     await user.type(screen.getByLabelText('E-mail'), 'jana@seznam.cz');
     await user.click(screen.getByRole('button', { name: 'Odeslat žádost o doručení' }));
@@ -165,11 +197,10 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     expect(post?.body).toEqual({
       date: '2026-11-28',
       fulfilment: 'delivery',
-      delivery: { address: { street: 'Kounicova 42', city: 'Brno', postcode: '60200' }, note: '2. patro', slotId: 5 },
+      delivery: { areaId: 1, street: 'Kounicova', houseNumber: '42', note: '2. patro', slotId: 5 },
       items: [{ productId: 1, qty: 40 }],
       customer: { name: 'Jana Nováková', email: 'jana@seznam.cz' },
     });
-    expect(api.calls.filter((c) => c.path === '/public/delivery/check-address').length).toBeGreaterThanOrEqual(1);
 
     expect(await screen.findByText('Doručení čeká na potvrzení')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Do 2 hodin vám napíšeme e-mail, jestli to dovezeme' })).toBeInTheDocument();
@@ -180,37 +211,93 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     expect(screen.queryByRole('link', { name: /Přidat do kalendáře/ })).toBeNull();
   });
 
-  it('outside the area: error hint, «Vyzvednu v pekárně» switches back, the step does not continue', async () => {
+  it('the area list works from the keyboard: arrows, type-ahead, Enter, Esc', async () => {
     fillCart(40);
-    routes(RULES, {
-      'POST /public/delivery/check-address': () => ({ status: 200, body: { inArea: false, reason: 'too_far', distanceKm: 7.4, city: 'Brno', message: 'x' } }),
-    });
-    const user = userEvent.setup();
-    const { router } = renderAt('/vyzvednuti');
-    await user.click(await screen.findByRole('radio', { name: /Doručit na adresu/ }));
-    await user.type(screen.getByLabelText('Ulice a číslo'), 'Kounicova 42');
-    await user.type(screen.getByLabelText('PSČ'), '61600');
-    await user.type(screen.getByLabelText('Město'), 'Brno');
-    await user.click(screen.getByRole('radio', { name: /8:00–9:00/ }));
-    await user.click(screen.getByRole('button', { name: 'Pokračovat na kontakt' }));
-    expect(await screen.findByText('Kounicova 42 je 7,4 km od pekárny. Vozíme do 5 km – objednávku si můžete vyzvednout.')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/vyzvednuti');
-    await user.click(screen.getByRole('button', { name: 'Vyzvednu v pekárně' }));
-    expect(screen.getByRole('radio', { name: /Vyzvednu v pekárně/ })).toBeChecked();
-    expect(await screen.findByRole('heading', { name: 'Čas vyzvednutí' })).toBeInTheDocument();
-  });
-
-  it('a check that fails on the server lets the request through with a warning', async () => {
-    fillCart(40);
-    routes(RULES, { 'POST /public/delivery/check-address': () => ({ status: 500, body: {} }) });
+    routes(RULES);
     const user = userEvent.setup();
     renderAt('/vyzvednuti');
     await user.click(await screen.findByRole('radio', { name: /Doručit na adresu/ }));
-    await user.type(screen.getByLabelText('Ulice a číslo'), 'Kounicova 42');
-    await user.type(screen.getByLabelText('PSČ'), '60200');
-    await user.type(screen.getByLabelText('Město'), 'Brno');
-    await user.tab();
-    expect(await screen.findByText('Adresu teď nejde ověřit. Ověříme ji při potvrzení žádosti.')).toBeInTheDocument();
+    const field = await screen.findByRole('combobox', { name: 'Oblast doručení' });
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(field).toHaveAttribute('aria-expanded', 'true');
+    expect(field.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /Brno-Veveří/ }).id);
+    await user.keyboard('{ArrowDown}');
+    expect(field.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /Brno-Žabovřesky/ }).id);
+    // Czech order: «Ch» after «H»; typing «ch» jumps to Chrudim.
+    await user.keyboard('ch');
+    expect(field.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /Chrudim/ }).id);
+    await user.keyboard('{Escape}');
+    expect(field).toHaveAttribute('aria-expanded', 'false');
+    expect(field).toHaveTextContent('Vyberte obec');
+    expect(field).toHaveFocus();
+    await user.keyboard('h');
+    await user.keyboard('{Enter}');
+    expect(field).toHaveTextContent('Hradec Králové · 500 02');
+    expect(await screen.findByLabelText('Číslo domu')).toBeInTheDocument();
+  });
+
+  it('list loading skeleton, load error with «Zkusit znovu» (W-M65, W-M66)', async () => {
+    fillCart(40);
+    let ok = false;
+    routes(RULES, { 'GET /public/delivery': () => (ok ? { status: 200, body: { delivery: { ...RULES, area: AREAS } } } : { status: 500, body: {} }) });
+    const user = userEvent.setup();
+    renderAt('/vyzvednuti');
+    await user.click(await screen.findByRole('radio', { name: /Doručit na adresu/ }));
+    expect(screen.getByText('Načítáme seznam obcí')).toBeInTheDocument();
+    expect(await screen.findByText('Seznam obcí se nepodařilo načíst', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.getByText('Zkuste to znovu. Když to nepůjde, vyzvedněte si objednávku v pekárně zdarma.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Ulice')).toBeNull();
+    ok = true;
+    await user.click(screen.getByRole('button', { name: 'Zkusit znovu' }));
+    expect(await screen.findByRole('combobox', { name: 'Oblast doručení' })).toBeInTheDocument();
+  });
+
+  it('an empty «Kam vozíme» list disables delivery: pickup only, no meter, no band (W-M67)', async () => {
+    fillCart(40);
+    cart.setFulfilment('delivery');
+    routes({ ...RULES, available: false, areaCount: 0 });
+    const user = userEvent.setup();
+    const { unmount } = renderAt('/vyzvednuti');
+    expect(await screen.findByText('Zatím nikam nevozíme. Vyzvednutí v pekárně je zdarma.')).toBeInTheDocument();
+    const card = screen.getByRole('radio', { name: /Doručit na adresu/ });
+    expect(card).toHaveAttribute('aria-disabled', 'true');
+    await user.click(card);
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Vyzvednu v pekárně/ })).toBeChecked());
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Kam vezeme' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Čas vyzvednutí' })).toBeInTheDocument();
+    unmount();
+    renderAt('/kosik');
+    expect(await screen.findByRole('link', { name: 'Pokračovat k vyzvednutí' })).toBeInTheDocument();
+    expect(screen.queryByText(/Můžete požádat o doručení/)).toBeNull();
+    expect(screen.getAllByText('Platíte až při vyzvednutí, hotově nebo kartou.').length).toBeGreaterThan(0);
+  });
+
+  it('an area removed meanwhile (422 out_of_area) brings the customer back to step 2 to pick again', async () => {
+    fillCart(40);
+    cart.setFulfilment('delivery');
+    cart.setSlot(5);
+    sessionStorage.setItem('bakery_delivery_v2', JSON.stringify({ areaId: 1, street: 'Kounicova', houseNumber: '42', note: '' }));
+    let areas = AREAS;
+    const api = routes(RULES, {
+      'GET /public/delivery': () => ({ status: 200, body: { delivery: { ...RULES, area: areas } } }),
+      'POST /public/reservations': () => {
+        areas = AREAS.slice(1);
+        return { status: 422, body: { error: { code: 'out_of_area', message: 'Vyberte obec, kam máme pečivo přivézt.', fields: { 'delivery.areaId': 'Vyberte obec, kam máme pečivo přivézt.' } } } };
+      },
+    });
+    const user = userEvent.setup();
+    const { router } = renderAt('/kontakt');
+    await user.type(await screen.findByLabelText('Jméno a příjmení'), 'Jana Nováková');
+    await user.type(screen.getByLabelText('E-mail'), 'jana@seznam.cz');
+    await user.click(screen.getByRole('button', { name: 'Odeslat žádost o doručení' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vyzvednuti'));
+    await screen.findByRole('heading', { name: 'Jak si pečivo převezmete?' });
+    expect(screen.getByText('Vyberte obec, kam máme pečivo přivézt.')).toBeInTheDocument();
+    // The reloaded list no longer has Brno-Veveří: the field asks to pick again.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Oblast doručení' })).toHaveTextContent('Vyberte obec'));
+    expect(api.calls.filter((c) => c.path === '/public/delivery').length).toBeGreaterThanOrEqual(2);
   });
 
   it('slots: deadline passed for the day, all full, load error with retry', async () => {
@@ -250,7 +337,7 @@ describe('Krok 2 Převzetí (W-M09, W-M10, W-M55)', () => {
     fillCart(40);
     cart.setFulfilment('delivery');
     cart.setSlot(5);
-    sessionStorage.setItem('bakery_delivery_v1', JSON.stringify({ street: 'Kounicova 42', city: 'Brno', postcode: '60200', note: '' }));
+    sessionStorage.setItem('bakery_delivery_v2', JSON.stringify({ areaId: 1, street: 'Kounicova', houseNumber: '42', note: '' }));
     routes(RULES, {
       'POST /public/reservations': () => ({ status: 409, body: { error: { code: 'delivery_paused', message: 'Do neděle 6. 12. rozvoz nejede.' } } }),
     });
@@ -271,15 +358,22 @@ describe('Desktop W-D04 with delivery', () => {
   it('summary switches to Doručení / Kam / Doprava, the total includes the fee, submit validates the slot', async () => {
     desktop = true;
     fillCart(40);
-    sessionStorage.setItem('bakery_delivery_v1', JSON.stringify({ street: 'Kounicova 42', city: 'Brno', postcode: '60200', note: '' }));
-    routes(RULES, { 'POST /public/delivery/check-address': () => ({ status: 200, body: { inArea: true, reason: null, distanceKm: 3.2, city: 'Brno', message: null } }) });
+    routes(RULES);
     const user = userEvent.setup();
     renderAt('/vyzvednuti');
     await user.click(await screen.findByRole('radio', { name: /Doručit na adresu/ }));
     expect(await screen.findByRole('heading', { name: /2\s+Kam vezeme/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /3\s+Kdy to má být u vás/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /4\s+Komu pečivo přivezeme\?/ })).toBeInTheDocument();
     const aside = screen.getByRole('complementary', { name: 'Vaše rezervace' });
-    expect(within(aside).getByText('Kounicova 42, Brno')).toBeInTheDocument();
+    // Before an area is picked: «Vyberte obec» in muted text.
+    expect(within(aside).getByText('Vyberte obec')).toBeInTheDocument();
+    await user.click(await screen.findByRole('combobox', { name: 'Oblast doručení' }));
+    await user.click(screen.getByRole('option', { name: /Brno-Veveří/ }));
+    await user.type(screen.getByLabelText('Ulice'), 'Kounicova');
+    await user.type(screen.getByLabelText('Číslo domu'), '42');
+    await user.tab();
+    expect(await within(aside).findByText('Kounicova 42, Brno-Veveří')).toBeInTheDocument();
     expect(within(aside).getByText('99 Kč')).toBeInTheDocument();
     expect(within(aside).getByText('1 899 Kč')).toBeInTheDocument();
     expect(await within(aside).findByText(/Doručení zrušíte sami do pá 27\. 11\. 12:00/)).toBeInTheDocument();
@@ -351,7 +445,7 @@ describe('order pages and Domů', () => {
     routes(RULES, { 'GET /public/home': () => ({ status: 200, body: home }) });
     const first = renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Velké objednávky dovezeme' })).toBeInTheDocument();
-    expect(screen.getByText('do 5 km od pekárny')).toBeInTheDocument();
+    expect(screen.getByText('3 obce v okolí')).toBeInTheDocument();
     expect(screen.getByText('Dovezeme')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Objednat s doručením' }).length).toBeGreaterThan(0);
     expect(await screen.findByText(/Objednávky na zítřek přijímáme do 18:00 · Doručení od 1 500 Kč/)).toBeInTheDocument();

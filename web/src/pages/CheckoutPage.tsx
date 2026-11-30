@@ -10,7 +10,8 @@ import { useChangeDay } from '../cart/useChangeDay';
 import { AddressSection, DeliveryRequestNote, DeliverySlots, DeliveryTotal, FulfilmentChoice, METER_ID, useChosenSlot, useDeliveryForm, useFulfilment, type DeliveryForm } from '../checkout/DeliveryStep';
 import { contactDraft, deliveryDraft } from '../checkout/session';
 import { DeliveryMeter } from '../delivery/DeliveryMeter';
-import { addressLine, deliveryCancelUntil, feeFor } from '../delivery/model';
+import { useDeliveryAreas } from '../delivery/api';
+import { addressLine, deliveryCancelUntil, feeFor, offersDelivery } from '../delivery/model';
 import { useSubmitReservation, type SubmitProblem } from '../checkout/useSubmit';
 import { errorSummaryTitle, validateContact, validateField, type Contact, type ContactErrors } from '../checkout/validate';
 import { CancelDeadline } from '../components/CancelDeadline';
@@ -370,11 +371,14 @@ function useDeliverySummary() {
   const state = useCart();
   const f = useFulfilment();
   const slot = useChosenSlot();
+  const areas = useDeliveryAreas(f.delivery);
   const draft = deliveryDraft.get();
+  const area = draft ? areas.data?.find((a) => a.id === draft.areaId) : undefined;
   const fee = f.rules ? feeFor(f.rules, f.subtotal) : 0;
   return {
     when: state.date ? `${formatDay(state.date)}${slot ? `, ${formatWindow(slot.start, slot.end)}` : ''}` : '–',
-    where: draft && draft.street.trim() ? addressLine({ street: draft.street.trim(), city: draft.city.trim(), postcode: draft.postcode }) : '–',
+    // «Kounicova 42, Brno-Veveří»; before an area is picked «Vyberte obec» (muted).
+    where: area && draft ? addressLine({ street: `${draft.street.trim()} ${draft.houseNumber.trim()}`.trim(), city: area.city, postcode: area.postcode }).replace(/^, /, '') : null,
     fee,
     feeText: fee === 0 ? 'zdarma' : formatCzk(fee),
     total: f.subtotal + fee,
@@ -420,7 +424,7 @@ function ContactStep() {
             </div>
             <div>
               <dt>Kam</dt>
-              <dd>{ds.where}</dd>
+              <dd className={ds.where ? undefined : styles.mutedValue}>{ds.where ?? 'Vyberte obec'}</dd>
             </div>
             <div>
               <dt>Doprava</dt>
@@ -473,7 +477,7 @@ function DesktopCheckout() {
   const cancelUntil = f.delivery && f.rules && state.date && pickupUntil !== null ? deliveryCancelUntil(f.rules, state.date, pickupUntil) : pickupUntil;
   const label = submitLabel(sub.problem, Boolean(state.editing), f.delivery);
   const ds = useDeliverySummary();
-  const pay = f.state === 'hidden' ? 'Platíte až při vyzvednutí, hotově nebo kartou.' : 'Platíte až při převzetí, hotově nebo kartou.';
+  const pay = offersDelivery(f.state) ? 'Platíte až při převzetí, hotově nebo kartou.' : 'Platíte až při vyzvednutí, hotově nebo kartou.';
   return (
     <form className={styles.desktop} onSubmit={onSubmit} noValidate aria-busy={sub.sending || undefined}>
       <div className={styles.formCol}>
@@ -540,7 +544,7 @@ function DesktopCheckout() {
               </div>
               <div className={styles.kv}>
                 <span>Kam</span>
-                <strong>{ds.where}</strong>
+                <strong className={ds.where ? undefined : styles.mutedValue}>{ds.where ?? 'Vyberte obec'}</strong>
               </div>
               <div className={styles.kv}>
                 <span>Doprava</span>

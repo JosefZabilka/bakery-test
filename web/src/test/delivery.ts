@@ -7,7 +7,7 @@ export const RULES: DeliveryRules = {
   minOrderCzk: 1500,
   feeCzk: 99,
   freeFromCzk: 3000,
-  areaKm: 5,
+  areaCount: 3,
   orderDeadline: { daysBefore: 1, time: '18:00' },
   windowMinutes: 60,
   replyWithinHours: 2,

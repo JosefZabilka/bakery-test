@@ -40,6 +40,8 @@ import edit from '@material-symbols/svg-400/outlined/edit.svg?raw';
 import favorite from '@material-symbols/svg-400/outlined/favorite.svg?raw';
 import receiptlong from '@material-symbols/svg-400/outlined/receipt_long.svg?raw';
 import homepin from '@material-symbols/svg-400/outlined/home_pin.svg?raw';
+// Renamed in the package (expand_more → keyboard_arrow_down).
+import expandmore from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
 
 const pathOf = (svg: string): string => /\sd="([^"]+)"/.exec(svg)?.[1] ?? '';
 
@@ -83,6 +85,7 @@ export const icons = {
   favorite: pathOf(favorite),
   receipt_long: pathOf(receiptlong),
   home_pin: pathOf(homepin),
+  expand_more: pathOf(expandmore),
   local_shipping: pathOf(localshipping),
 } as const;
 

@@ -72,7 +72,8 @@ export type ReservationBody = {
   /** Pickup only; a delivery request sends `delivery.slotId` instead. */
   windowId?: number;
   fulfilment?: 'pickup' | 'delivery';
-  delivery?: { address: { street: string; city: string; postcode: string }; note?: string; slotId: number };
+  /** T-1176: the area from «Kam vozíme» (PSČ + Obec), street and house number typed. */
+  delivery?: { areaId: number; street: string; houseNumber: string; note?: string; slotId: number };
   items: CartItem[];
   customer: { name: string; email: string; phone?: string };
   note?: string;

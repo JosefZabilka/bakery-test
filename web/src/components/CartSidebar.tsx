@@ -8,6 +8,7 @@ import { formatCzk, formatPieces } from '../lib/format';
 import { LineItem } from '../ui/LineItem';
 import { CancelDeadline } from './CancelDeadline';
 import styles from './CartSidebar.module.css';
+import { offersDelivery } from '../delivery/model';
 
 /** W-D03 «kosik» sidebar (desktop only): lines, delivery meter, total, «Pokračovat k …», Lhůta zrušení. */
 export function CartSidebar({ day, shop, productsById }: { day: Day | null; shop: Shop | null; productsById: Map<number, Product> }) {
@@ -52,7 +53,7 @@ export function CartSidebar({ day, shop, productsById }: { day: Day | null; shop
             <span className={styles.strong}>Celkem · {formatPieces(pieces)}</span>
             <span className={styles.price}>{formatCzk(cartTotal(state))}</span>
           </div>
-          <p className={styles.muted}>{delivery.state === 'hidden' ? 'Platíte až při vyzvednutí, hotově nebo kartou.' : 'Platíte až při převzetí, hotově nebo kartou.'}</p>
+          <p className={styles.muted}>{offersDelivery(delivery.state) ? 'Platíte až při převzetí, hotově nebo kartou.' : 'Platíte až při vyzvednutí, hotově nebo kartou.'}</p>
           <Link to="/vyzvednuti" className={styles.cta}>
             {delivery.state === 'reached' && !state.editing ? 'Pokračovat k převzetí' : 'Pokračovat k vyzvednutí'}
           </Link>

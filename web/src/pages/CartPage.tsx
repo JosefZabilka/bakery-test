@@ -15,6 +15,7 @@ import { Icon } from '../ui/Icon';
 import { LineItem } from '../ui/LineItem';
 import { Toast } from '../ui/Toast';
 import styles from './CheckoutPage.module.css';
+import { offersDelivery } from '../delivery/model';
 
 /** Košík W-M07 (with the delivery meter, phase 6) / prázdný W-M08. */
 export function CartPage() {
@@ -121,7 +122,7 @@ export function CartPage() {
               <span className={styles.strong}>Celkem · {formatPieces(pieces)}</span>
               <span className={styles.price}>{formatCzk(cartTotal(state))}</span>
             </div>
-            <p className={styles.muted}>{delivery.state === 'hidden' ? 'Platíte až při vyzvednutí, hotově nebo kartou.' : 'Platíte až při převzetí, hotově nebo kartou.'}</p>
+            <p className={styles.muted}>{offersDelivery(delivery.state) ? 'Platíte až při převzetí, hotově nebo kartou.' : 'Platíte až při vyzvednutí, hotově nebo kartou.'}</p>
           </div>
           <div className={styles.actions}>
             <Link to="/vyzvednuti" className={styles.primary}>

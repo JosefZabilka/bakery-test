@@ -6,7 +6,7 @@ import { CatalogCard } from '../components/CatalogCard';
 import { CategoryTiles } from '../components/CategoryTiles';
 import { HeroVideo } from '../components/HeroVideo';
 import type { DeliveryRules, Settings, Shop } from '../api/types';
-import { bandFacts, deliveryState, type DeliveryState } from '../delivery/model';
+import { bandFacts, deliveryState, offersDelivery, type DeliveryState } from '../delivery/model';
 import { addDays } from '../lib/announcement';
 import { dayAcc, onDay } from '../lib/czechDays';
 import { formatCzk, formatTime } from '../lib/format';
@@ -159,7 +159,7 @@ export function HomePage() {
         ) : null}
       </section>
 
-      {delivery && bandState !== 'hidden' ? (
+      {delivery && offersDelivery(bandState) ? (
         <DeliveryBand rules={delivery} state={bandState} shop={shop} hours={hours} />
       ) : (
       <section id="velke" className={styles.band} aria-labelledby="velke-title">
@@ -245,7 +245,7 @@ export function HomePage() {
  * «Velké objednávky dovezeme» (W-M01 / W-D01) bound to GET /public/settings `delivery`; paused (W-M53 /
  * W-D20) adds the badge, the owner's message and «Znovu vozíme»; «Do odvolání» drops that row.
  */
-function DeliveryBand({ rules, state, shop, hours }: { rules: DeliveryRules; state: Exclude<DeliveryState, 'hidden'>; shop: Shop | undefined; hours: Settings['openingHours'] }) {
+function DeliveryBand({ rules, state, shop, hours }: { rules: DeliveryRules; state: Exclude<DeliveryState, 'hidden' | 'noArea'>; shop: Shop | undefined; hours: Settings['openingHours'] }) {
   const off = state === 'paused' || state === 'off';
   const pickup = `${shop?.address ?? 'Lipová 12'}${hours.length ? `, ${hoursCompact(hours, false).split(' · ').join(', ')}` : ''}`;
   const facts = bandFacts(state, rules, pickup);

@@ -1,4 +1,4 @@
-import type { DeliveryAddress, DeliveryRules, ReservationDelivery, ReservationStatus } from '../api/types';
+import type { DeliveryAddress, DeliveryArea, DeliveryRules, ReservationDelivery, ReservationStatus } from '../api/types';
 import type { BadgeType } from '../ui/Badge';
 import { formatCzk, formatDay, formatDayLong, formatTime, formatWindow } from '../lib/format';
 
@@ -6,15 +6,23 @@ import { formatCzk, formatDay, formatDayLong, formatTime, formatWindow } from '.
 // `delivery` block of GET /public/settings. The meter texts must equal the admin preview
 // (admin/src/features/delivery/model.ts cartText).
 
-/** hidden = delivery switched off in admin: the site says nothing about delivery (Phase 1 look). */
-export type DeliveryState = 'hidden' | 'below' | 'reached' | 'paused' | 'off';
+/**
+ * hidden = delivery switched off in admin: the site says nothing about delivery (Phase 1 look).
+ * noArea = on, but «Kam vozíme» is empty (T-1176): like hidden everywhere, except the cart's choice
+ * shows «Doručit na adresu» disabled («Zatím nikam nevozíme»).
+ */
+export type DeliveryState = 'hidden' | 'noArea' | 'below' | 'reached' | 'paused' | 'off';
 
 /** The four states of the README (T-1069): paused/off win over below/reached. */
 export function deliveryState(rules: DeliveryRules | null | undefined, subtotal: number): DeliveryState {
   if (!rules || !rules.enabled) return 'hidden';
+  if (rules.areaCount === 0) return 'noArea';
   if (rules.paused.active) return rules.paused.until ? 'paused' : 'off';
   return subtotal >= rules.minOrderCzk ? 'reached' : 'below';
 }
+
+/** Does the site talk about delivery at all (band, meter, «převzetí» wording)? */
+export const offersDelivery = (state: DeliveryState): state is Exclude<DeliveryState, 'hidden' | 'noArea'> => state !== 'hidden' && state !== 'noArea';
 
 /** Same rule as the API (DeliveryRules::feeFor): free from `freeFromCzk`. */
 export function feeFor(rules: Pick<DeliveryRules, 'feeCzk' | 'freeFromCzk'>, subtotal: number): number {
@@ -42,7 +50,7 @@ export function pickupPlace(street: string, where: 'prodejně' | 'pekárně' = '
 export type MeterCopy = { text: string; extra: string | null; legendLeft: string | null; legendRight: string | null };
 
 /** Delivery meter 15:222 texts per state (03 §1). `shopStreet` = shop address («Lipová 12»). */
-export function meterCopy(state: Exclude<DeliveryState, 'hidden'>, rules: DeliveryRules, subtotal: number, shopStreet: string): MeterCopy {
+export function meterCopy(state: Exclude<DeliveryState, 'hidden' | 'noArea'>, rules: DeliveryRules, subtotal: number, shopStreet: string): MeterCopy {
   const legend = { legendLeft: `V košíku ${formatCzk(subtotal)}`, legendRight: feeFor(rules, subtotal) === 0 ? 'Doprava zdarma' : `Doprava ${formatCzk(rules.feeCzk)}` };
   switch (state) {
     case 'below':
@@ -72,10 +80,12 @@ function resumesText(rules: DeliveryRules): string {
 /** Subtitle of the «Doručit na adresu» card (04 §1). */
 export function optionSubtitle(state: Exclude<DeliveryState, 'hidden'>, rules: DeliveryRules): string {
   switch (state) {
+    case 'noArea':
+      return 'Zatím nikam nevozíme. Vyzvednutí v pekárně je zdarma.';
     case 'reached':
       return feeLabel(rules, 'Doprava');
     case 'below':
-      return `Od ${formatCzk(rules.minOrderCzk)}, do ${rules.areaKm}\u00a0km, doprava ${rules.feeCzk === 0 ? 'zdarma' : formatCzk(rules.feeCzk)}`;
+      return `Od ${formatCzk(rules.minOrderCzk)}, doprava ${rules.feeCzk === 0 ? 'zdarma' : formatCzk(rules.feeCzk)}`;
     case 'paused':
       return rules.paused.resumesOn ? `Dočasně nedostupné, znovu od ${formatDayLong(rules.paused.resumesOn).replace(/\.$/, '')}` : 'Dočasně nedostupné';
     case 'off':
@@ -102,7 +112,7 @@ export const orderDeadlineLabel = (r: DeliveryRules) => `nejpozději ${daysBefor
 export type Fact = { label: string; value: string };
 
 /** Homepage band facts (06 §1, §2 with copy fixes 9–11). Paused/off drop «Potvrzení» (Bragi's proposal). */
-export function bandFacts(state: Exclude<DeliveryState, 'hidden'>, rules: DeliveryRules, pickup: string): Fact[] {
+export function bandFacts(state: Exclude<DeliveryState, 'hidden' | 'noArea'>, rules: DeliveryRules, pickup: string): Fact[] {
   if (state === 'paused' || state === 'off') {
     return [
       { label: 'Doručení', value: 'dočasně nedostupné' },
@@ -114,7 +124,8 @@ export function bandFacts(state: Exclude<DeliveryState, 'hidden'>, rules: Delive
   return [
     { label: 'Doručení od', value: formatCzk(rules.minOrderCzk) },
     { label: 'Doprava', value: feeLabel(rules) },
-    { label: 'Kam', value: `do ${rules.areaKm}\u00a0km od pekárny` },
+    // T-1176: no km any more; the towns are picked in the cart.
+    ...(rules.areaCount ? [{ label: 'Kam', value: `${rules.areaCount}\u00a0${towns(rules.areaCount)} v\u00a0okolí` }] : []),
     { label: 'Objednat', value: orderDeadlineLabel(rules) },
     { label: 'Dovezeme', value: `do ${rules.windowMinutes}\u00a0min od začátku zvoleného času` },
     { label: 'Potvrzení', value: `e-mailem ${replyLabel(rules.replyWithinHours)}` },
@@ -123,7 +134,7 @@ export function bandFacts(state: Exclude<DeliveryState, 'hidden'>, rules: Delive
 
 /** Announcement bar suffix (06 §3); nothing while delivery is switched off. */
 export function announcementSuffix(rules: DeliveryRules | null | undefined): string {
-  if (!rules || !rules.enabled) return '';
+  if (!rules || !rules.enabled || rules.areaCount === 0) return '';
   return rules.paused.active ? ' · Doručení dočasně nedostupné' : ` · Doručení od ${formatCzk(rules.minOrderCzk)}`;
 }
 
@@ -196,25 +207,27 @@ export function isDelivery(r: { fulfilment?: 'pickup' | 'delivery'; delivery?: R
   return r.fulfilment === 'delivery' && Boolean(r.delivery) && r.delivery?.stage !== 'declined';
 }
 
-/** Format checks before asking the server (same limits as AccountService::address). */
-export type AddressDraft = DeliveryAddress & { note: string };
-export type AddressErrors = Partial<Record<keyof AddressDraft, string>>;
+const towns = (n: number) => (n === 1 ? 'obec' : n >= 2 && n <= 4 ? 'obce' : 'obcí');
 
-export function validateAddress(a: AddressDraft): AddressErrors {
-  const e: AddressErrors = {};
-  if (a.street.trim().length < 3) e.street = 'Vyplňte ulici a číslo domu.';
-  else if (a.street.trim().length > 160) e.street = 'Ulice je příliš dlouhá.';
-  if (!/^\d{5}$/.test(a.postcode.replace(/\s/g, ''))) e.postcode = 'Zadejte PSČ ve tvaru 616 00.';
-  if (a.city.trim().length < 2) e.city = 'Vyplňte obec.';
-  else if (a.city.trim().length > 80) e.city = 'Název obce je příliš dlouhý.';
-  if (a.note.trim().length > 200) e.note = 'Poznámka pro řidiče může mít nejvýš 200 znaků.';
+/** «Brno-Veveří · 602 00» (picked value of «Oblast doručení», NBSP in the PSČ). */
+export const areaLabel = (a: Pick<DeliveryArea, 'city' | 'postcode'>) => `${a.city} · ${formatPostcode(a.postcode).replace(' ', '\u00a0')}`;
+
+/** «Kam vezeme» draft checks (W-M63/W-M64), same limits as DeliveryInput on the API. */
+export type AreaDraft = { areaId: number | null; street: string; houseNumber: string; note: string };
+export type AreaErrors = Partial<Record<'areaId' | 'street' | 'houseNumber' | 'note', string>>;
+export const NO_AREA = 'Vyberte obec, kam máme pečivo přivézt.';
+
+export function validateDelivery(d: AreaDraft, areas: DeliveryArea[] | undefined): AreaErrors {
+  const e: AreaErrors = {};
+  // An id that isn't on the (loaded) list any more counts as not picked.
+  if (d.areaId === null || (areas && !areas.some((a) => a.id === d.areaId))) e.areaId = NO_AREA;
+  if (d.street.trim() === '') e.street = 'Doplňte ulici.';
+  else if (d.street.trim().length > 120) e.street = 'Ulice může mít nejvýš 120 znaků.';
+  if (d.houseNumber.trim() === '') e.houseNumber = 'Doplňte číslo domu.';
+  else if (d.houseNumber.trim().length > 20) e.houseNumber = 'Číslo domu může mít nejvýš 20 znaků.';
+  if (d.note.trim().length > 200) e.note = 'Poznámka pro řidiče může mít nejvýš 200 znaků.';
   return e;
 }
-
-export const addressComplete = (a: AddressDraft) => {
-  const e = validateAddress(a);
-  return !e.street && !e.postcode && !e.city;
-};
 
 /** «616 00» */
 export function formatPostcode(p: string): string {
@@ -222,22 +235,33 @@ export function formatPostcode(p: string): string {
   return /^\d{5}$/.test(d) ? `${d.slice(0, 3)} ${d.slice(3)}` : p;
 }
 
-const km = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 });
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ');
 
-export type CheckHint = { tone: 'ok' | 'error' | 'warning'; text: string; offerPickup: boolean };
+/**
+ * Profile address → draft (signed-in prefill): the area with the same PSČ + town (case/diacritics
+ * ignored; else the only area with that PSČ), «Kounicova 42» split into street and house number.
+ */
+export function draftFromAddress(a: DeliveryAddress & { note?: string | null }, areas: DeliveryArea[]): AreaDraft {
+  const pc = a.postcode.replace(/\s/g, '');
+  const samePc = areas.filter((x) => x.postcode === pc);
+  const area = samePc.find((x) => fold(x.city) === fold(a.city)) ?? (samePc.length === 1 ? samePc[0] : undefined);
+  const m = /^(.*\S)[\s,]+(\d[\p{L}\d/-]*)$/u.exec(a.street.trim());
+  return { areaId: area?.id ?? null, street: m ? (m[1] ?? '') : a.street.trim(), houseNumber: m ? (m[2] ?? '') : '', note: a.note ?? '' };
+}
 
-/** Address check result → hint under the address (04 §5). `failed` = the check itself failed. */
-export function checkHint(result: { inArea: boolean; reason: string | null; distanceKm: number | null } | 'failed', street: string, areaKm: number): CheckHint {
-  if (result === 'failed') return { tone: 'warning', text: 'Adresu teď nejde ověřit. Ověříme ji při potvrzení žádosti.', offerPickup: false };
-  if (result.inArea) {
-    return { tone: 'ok', text: result.distanceKm !== null ? `${km.format(result.distanceKm)}\u00a0km od pekárny – sem vozíme.` : 'Sem vozíme.', offerPickup: false };
+/** Type-ahead of the area list: the next option whose town starts with the typed letters (no diacritics). */
+export function typeAhead(areas: DeliveryArea[], typed: string, from: number): number {
+  const q = fold(typed);
+  if (!q) return from;
+  for (let i = 1; i <= areas.length; i++) {
+    const idx = (from + i) % areas.length;
+    if (fold(areas[idx]!.city).startsWith(q)) return idx;
   }
-  if (result.reason === 'too_far' && result.distanceKm !== null) {
-    return {
-      tone: 'error',
-      text: `${street.trim()} je ${km.format(result.distanceKm)}\u00a0km od pekárny. Vozíme do ${areaKm}\u00a0km – objednávku si můžete vyzvednout.`,
-      offerPickup: true,
-    };
-  }
-  return { tone: 'error', text: 'Tuhle adresu neznáme. Zkontrolujte ulici a číslo, nebo PSČ.', offerPickup: true };
+  return from;
 }

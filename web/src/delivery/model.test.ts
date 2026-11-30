@@ -3,17 +3,20 @@ import type { DeliveryRules, ReservationDelivery } from '../api/types';
 import { RULES } from '../test/delivery';
 import {
   announcementSuffix,
+  areaLabel,
   bandFacts,
-  checkHint,
   deliveryBadge,
   deliveryCancelUntil,
   deliveryState,
   deliveryStatusLine,
+  draftFromAddress,
   feeFor,
   meterCopy,
   optionSubtitle,
+  offersDelivery,
   pickupPlace,
-  validateAddress,
+  typeAhead,
+  validateDelivery,
 } from './model';
 
 // Testing-library is not involved here, so compare with NBSP turned into spaces.
@@ -28,6 +31,11 @@ describe('delivery states (README of T-1069)', () => {
     expect(deliveryState({ ...RULES, enabled: false }, 5000)).toBe('hidden');
     expect(deliveryState(RULES, 1499)).toBe('below');
     expect(deliveryState(RULES, 1500)).toBe('reached');
+    // T-1176: an empty «Kam vozíme» list = like off everywhere but the cart's disabled option.
+    expect(deliveryState({ ...RULES, areaCount: 0 }, 5000)).toBe('noArea');
+    expect(deliveryState({ ...PAUSED, areaCount: 0 }, 5000)).toBe('noArea');
+    expect(deliveryState({ ...RULES, areaCount: undefined }, 1500)).toBe('reached');
+    expect([offersDelivery('noArea'), offersDelivery('hidden'), offersDelivery('below')]).toEqual([false, false, true]);
     expect(deliveryState(PAUSED, 5000)).toBe('paused');
     expect(deliveryState(OFF, 5000)).toBe('off');
   });
@@ -64,7 +72,8 @@ describe('meter copy (03 §1, copy fixes 8 and 11)', () => {
 
   it('card subtitles per state (04 §1)', () => {
     expect(plain(optionSubtitle('reached', RULES))).toBe('Doprava 99 Kč, od 3 000 Kč zdarma');
-    expect(plain(optionSubtitle('below', RULES))).toBe('Od 1 500 Kč, do 5 km, doprava 99 Kč');
+    expect(plain(optionSubtitle('below', RULES))).toBe('Od 1 500 Kč, doprava 99 Kč');
+    expect(optionSubtitle('noArea', { ...RULES, areaCount: 0 })).toBe('Zatím nikam nevozíme. Vyzvednutí v pekárně je zdarma.');
     expect(plain(optionSubtitle('paused', PAUSED))).toBe('Dočasně nedostupné, znovu od úterý 8. 12');
     expect(optionSubtitle('off', OFF)).toBe('Doručení teď nenabízíme');
   });
@@ -75,7 +84,7 @@ describe('homepage band and announcement (06, copy fixes 9–11)', () => {
     expect(bandFacts('below', RULES, 'Lipová 12').map((f) => `${f.label}: ${plain(f.value)}`)).toEqual([
       'Doručení od: 1 500 Kč',
       'Doprava: 99 Kč, od 3 000 Kč zdarma',
-      'Kam: do 5 km od pekárny',
+      'Kam: 3 obce v okolí',
       'Objednat: nejpozději 1 den předem do 18:00',
       'Dovezeme: do 60 min od začátku zvoleného času',
       'Potvrzení: e-mailem do 2 hodin',
@@ -93,6 +102,7 @@ describe('homepage band and announcement (06, copy fixes 9–11)', () => {
     expect(plain(announcementSuffix(RULES))).toBe(' · Doručení od 1 500 Kč');
     expect(announcementSuffix(PAUSED)).toBe(' · Doručení dočasně nedostupné');
     expect(announcementSuffix({ ...RULES, enabled: false })).toBe('');
+    expect(announcementSuffix({ ...RULES, areaCount: 0 })).toBe('');
   });
 });
 
@@ -102,22 +112,38 @@ describe('checkout helpers', () => {
     expect(deliveryCancelUntil(RULES, '2026-11-28', '2026-11-26T18:00:00+01:00')).toBe('2026-11-26T18:00:00+01:00');
   });
 
-  it('address check hints (04 §5)', () => {
-    expect(plain(checkHint({ inArea: true, reason: null, distanceKm: 3.2 }, 'Kounicova 42', 5).text)).toBe('3,2 km od pekárny – sem vozíme.');
-    const far = checkHint({ inArea: false, reason: 'too_far', distanceKm: 7.4 }, 'Kounicova 42', 5);
-    expect(plain(far.text)).toBe('Kounicova 42 je 7,4 km od pekárny. Vozíme do 5 km – objednávku si můžete vyzvednout.');
-    expect(far.offerPickup).toBe(true);
-    expect(checkHint({ inArea: false, reason: 'not_listed', distanceKm: null }, 'X 1', 5).text).toBe('Tuhle adresu neznáme. Zkontrolujte ulici a číslo, nebo PSČ.');
-    expect(checkHint('failed', 'X 1', 5)).toMatchObject({ tone: 'warning', offerPickup: false });
+  const AREAS = [
+    { id: 1, postcode: '60200', city: 'Brno-Veveří' },
+    { id: 2, postcode: '61600', city: 'Brno-Žabovřesky' },
+    { id: 3, postcode: '50002', city: 'Hradec Králové' },
+    { id: 4, postcode: '53701', city: 'Chrudim' },
+  ];
+
+  it('«Kam vezeme» checks (W-M63, W-M64): area first, then street and house number', () => {
+    expect(validateDelivery({ areaId: null, street: '', houseNumber: '', note: '' }, AREAS)).toEqual({
+      areaId: 'Vyberte obec, kam máme pečivo přivézt.',
+      street: 'Doplňte ulici.',
+      houseNumber: 'Doplňte číslo domu.',
+    });
+    // An area that left the list counts as not picked.
+    expect(validateDelivery({ areaId: 99, street: 'Kounicova', houseNumber: '42', note: '' }, AREAS)).toEqual({ areaId: 'Vyberte obec, kam máme pečivo přivézt.' });
+    expect(validateDelivery({ areaId: 1, street: 'Kounicova', houseNumber: '42', note: '' }, AREAS)).toEqual({});
+    expect(plain(areaLabel(AREAS[0]!))).toBe('Brno-Veveří · 602 00');
   });
 
-  it('address formats like the API', () => {
-    expect(validateAddress({ street: 'K', city: '', postcode: '602', note: '' })).toEqual({
-      street: 'Vyplňte ulici a číslo domu.',
-      postcode: 'Zadejte PSČ ve tvaru 616 00.',
-      city: 'Vyplňte obec.',
-    });
-    expect(validateAddress({ street: 'Kounicova 42', city: 'Brno', postcode: '602 00', note: '' })).toEqual({});
+  it('profile address prefills the area by PSČ + town and splits the house number', () => {
+    expect(draftFromAddress({ street: 'Kounicova 42/3a', city: 'brno-veveri', postcode: '602 00', note: 'zvonek' }, AREAS)).toEqual({ areaId: 1, street: 'Kounicova', houseNumber: '42/3a', note: 'zvonek' });
+    // Only one area with that PSČ: taken even when the town is written differently.
+    expect(draftFromAddress({ street: 'Lipová', city: 'Brno', postcode: '61600' }, AREAS)).toEqual({ areaId: 2, street: 'Lipová', houseNumber: '', note: '' });
+    expect(draftFromAddress({ street: 'Nádražní 1', city: 'Praha', postcode: '11000' }, AREAS).areaId).toBeNull();
+  });
+
+  it('type-ahead jumps to the next town by its first letters, without diacritics', () => {
+    expect(typeAhead(AREAS, 'h', 0)).toBe(2);
+    expect(typeAhead(AREAS, 'ch', 0)).toBe(3);
+    expect(typeAhead(AREAS, 'b', 0)).toBe(1);
+    expect(typeAhead(AREAS, 'brno-z', 3)).toBe(1);
+    expect(typeAhead(AREAS, 'x', 2)).toBe(2);
   });
 });
 

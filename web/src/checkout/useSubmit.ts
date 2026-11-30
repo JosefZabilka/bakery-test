@@ -6,6 +6,7 @@ import { createReservation, type ReservationBody } from '../api/queries';
 import { ME_KEY, saveEdit, storeMine } from '../account/api';
 import type { CartCheck, CartLineCheck } from '../api/types';
 import { cart, cartItems } from '../cart/cart';
+import { AREAS_KEY } from '../delivery/api';
 import { contactDraft, deliveryDraft, forgetIdempotencyKey, idempotencyKeyFor, lastOrder } from './session';
 import { fromApiFields, type Contact, type ContactErrors } from './validate';
 
@@ -48,7 +49,9 @@ export function useSubmitReservation() {
       void queryClient.invalidateQueries({ queryKey: ['delivery-slots'] });
       setProblem({ kind: 'window_full', message: e.message });
     } else if (e.code === 'out_of_area') {
-      void queryClient.invalidateQueries({ queryKey: ['delivery-check'] });
+      // The picked area left «Kam vozíme» meanwhile: reload the list, step 2 asks to pick again.
+      void queryClient.invalidateQueries({ queryKey: AREAS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['settings'] });
       setProblem({ kind: 'delivery', message: e.message });
     } else if (e.code === 'below_minimum') {
       const check = e.extra.cart as CartCheck | undefined;
@@ -80,7 +83,7 @@ export function useSubmitReservation() {
     const state = cart.get();
     const address = asDelivery ? deliveryDraft.get() : null;
     if (!state.date || state.lines.length === 0) return;
-    if (asDelivery ? !address || !state.slotId : state.windowId === null) return;
+    if (asDelivery ? !address || address.areaId === null || !state.slotId : state.windowId === null) return;
     inFlight.current = true;
     setSending(true);
     setProblem(null);
@@ -90,11 +93,13 @@ export function useSubmitReservation() {
       return;
     }
     const where: Pick<ReservationBody, 'windowId' | 'fulfilment' | 'delivery'> =
-      asDelivery && address && state.slotId
+      asDelivery && address && address.areaId !== null && state.slotId
         ? {
             fulfilment: 'delivery',
             delivery: {
-              address: { street: address.street.trim(), city: address.city.trim(), postcode: address.postcode.replace(/\s/g, '') },
+              areaId: address.areaId,
+              street: address.street.trim(),
+              houseNumber: address.houseNumber.trim(),
               ...(address.note.trim() ? { note: address.note.trim() } : {}),
               slotId: state.slotId,
             },

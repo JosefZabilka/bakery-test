@@ -87,3 +87,4 @@
 .linkButton { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-crust); font: 600 14px/20px var(--font-sans); text-decoration: underline; cursor: pointer; }
 .fieldError { margin: 0; font: 400 14px/21px var(--font-sans); color: var(--status-warn); }
 .formCol .slots4 { grid-template-columns: repeat(4, minmax(0, 192px)); }
+.mutedValue { color: var(--text-muted); font-weight: 400; }

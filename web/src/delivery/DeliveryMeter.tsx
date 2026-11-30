@@ -2,7 +2,7 @@ import { useSettings } from '../api/queries';
 import type { DeliveryRules } from '../api/types';
 import { formatCzk } from '../lib/format';
 import { Icon } from '../ui/Icon';
-import { deliveryState, meterCopy, type DeliveryState } from './model';
+import { deliveryState, meterCopy, offersDelivery, type DeliveryState } from './model';
 import styles from './DeliveryMeter.module.css';
 
 /** Delivery rules + the state for a goods subtotal (hidden while settings load or delivery is off). */
@@ -18,7 +18,7 @@ export function useDelivery(subtotal: number): { rules: DeliveryRules | null; st
  */
 export function DeliveryMeter({ subtotal, id }: { subtotal: number; id?: string }) {
   const { rules, state, shopStreet } = useDelivery(subtotal);
-  if (!rules || state === 'hidden') return null;
+  if (!rules || !offersDelivery(state)) return null;
   const copy = meterCopy(state, rules, subtotal, shopStreet);
   const reached = state === 'reached';
   const off = state === 'paused' || state === 'off';

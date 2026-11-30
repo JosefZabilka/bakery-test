@@ -1,23 +1,23 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useMe } from '../account/api';
-import { ApiError } from '../api/client';
 import { useSettings } from '../api/queries';
-import type { AddressCheck, DeliveryAddress, DeliveryRules, Shop } from '../api/types';
+import type { DeliveryRules, Shop } from '../api/types';
 import { cart, cartPieces, cartTotal, useCart } from '../cart/cart';
-import { addressKey, checkAddress, useAddressCheck, useDeliverySlots } from '../delivery/api';
+import { useDeliveryAreas, useDeliverySlots } from '../delivery/api';
 import { useDelivery } from '../delivery/DeliveryMeter';
-import { addressComplete, checkHint, feeFor, formatPostcode, optionSubtitle, replyLabel, validateAddress, type AddressErrors, type CheckHint, type DeliveryState } from '../delivery/model';
+import { draftFromAddress, feeFor, optionSubtitle, replyLabel, validateDelivery, type AreaErrors, type DeliveryState } from '../delivery/model';
 import { dayAcc } from '../lib/czechDays';
 import { formatCzk, formatDay, formatMoment, formatPieces, formatWindow } from '../lib/format';
 import { Alert } from '../ui/Alert';
-import { Icon } from '../ui/Icon';
+import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { TimeSlot } from '../ui/TimeSlot';
 import { deliveryDraft, EMPTY_DELIVERY, type DeliveryDraft } from './session';
 import styles from '../pages/CheckoutPage.module.css';
+import { AreaSelect } from './AreaSelect';
+import areaStyles from './AreaSelect.module.css';
 
-// Phase 6 step 2 «Doručit na adresu» (t1069 04): the choice cards, «Kam vezeme» with the area check,
+// Phase 6 step 2 «Doručit na adresu» (t1069 04): the choice cards, «Kam vezeme» with the area list (T-1176),
 // the 1-hour slots, the «Doručení je žádost» note and the total with the fee.
 
 export const METER_ID = 'delivery-meter';
@@ -34,10 +34,10 @@ export function useFulfilment() {
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type ChoiceProps = { value: 'pickup' | 'delivery'; title: string; subtitle: string; checked: boolean; disabled?: boolean; onSelect: () => void };
+type ChoiceProps = { value: 'pickup' | 'delivery'; title: string; subtitle: string; checked: boolean; disabled?: boolean; meter?: boolean; onSelect: () => void };
 
 /** Radio card 358 (04 §1): Selected / Unselected / Disabled. A disabled card is aria-disabled and points to the meter. */
-function Choice({ value, title, subtitle, checked, disabled = false, onSelect }: ChoiceProps) {
+function Choice({ value, title, subtitle, checked, disabled = false, meter = true, onSelect }: ChoiceProps) {
   const descId = `fulfilment-${value}-desc`;
   return (
     <label className={`${styles.choice} ${checked ? styles.choiceChecked : ''} ${disabled ? styles.choiceDisabled : ''}`}>
@@ -48,12 +48,12 @@ function Choice({ value, title, subtitle, checked, disabled = false, onSelect }:
         value={value}
         checked={checked}
         aria-disabled={disabled || undefined}
-        aria-describedby={disabled ? `${descId} ${METER_ID}` : descId}
+        aria-describedby={disabled && meter ? `${descId} ${METER_ID}` : descId}
         onChange={onSelect}
         onClick={(e) => {
           if (disabled) {
             e.preventDefault();
-            document.getElementById(METER_ID)?.focus();
+            if (meter) document.getElementById(METER_ID)?.focus();
           }
         }}
       />
@@ -89,99 +89,64 @@ export function FulfilmentChoice({ shop, desktop, fallback }: { shop: Shop | nul
         subtitle={optionSubtitle(f.state as Exclude<DeliveryState, 'hidden'>, f.rules)}
         checked={f.delivery}
         disabled={!f.canDeliver}
+        meter={f.state !== 'noArea'}
         onSelect={() => f.canDeliver && cart.setFulfilment('delivery')}
       />
     </div>
   );
 }
 
-type Hint = CheckHint | { tone: 'checking'; text: string; offerPickup: false } | null;
-
-/** «Kam vezeme» state: draft per tab (prefilled from the profile address), blur checks, area check. */
+/** «Kam vezeme» state (T-1176): area id from «Kam vozíme» + street, house number, driver note (per tab; profile prefill). */
 export function useDeliveryForm() {
-  const queryClient = useQueryClient();
   const me = useMe().data ?? null;
   const rules = useSettings().data?.delivery ?? null;
+  const areas = useDeliveryAreas(Boolean(rules?.enabled) && rules?.areaCount !== 0);
+  const list = areas.data;
   const [draft, setDraft] = useState<DeliveryDraft>(() => deliveryDraft.get() ?? EMPTY_DELIVERY);
-  const [errors, setErrors] = useState<AddressErrors>({});
+  const [errors, setErrors] = useState<AreaErrors>({});
   const [slotError, setSlotError] = useState<string | undefined>();
-  const [committed, setCommitted] = useState<DeliveryAddress | null>(() => (addressComplete(draft) ? draft : null));
-  // Signed in with a saved address and nothing typed yet: use it (still editable, this order only).
+  // Signed in with a saved address and nothing picked yet: use it (still editable, this order only).
   const [prefilledFor, setPrefilledFor] = useState<number | null>(null);
-  if (me && prefilledFor !== me.id) {
+  if (me && list && prefilledFor !== me.id) {
     setPrefilledFor(me.id);
-    if (!draft.street.trim() && !draft.city.trim() && me.address) {
-      const next = { street: me.address.street, city: me.address.city, postcode: formatPostcode(me.address.postcode), note: me.address.note ?? '' };
-      setDraft(next);
-      if (addressComplete(next)) setCommitted(next);
-    }
+    if (draft.areaId === null && !draft.street.trim() && me.address) setDraft(draftFromAddress(me.address, list));
   }
-  useEffect(() => deliveryDraft.set(draft), [draft]);
+  // The picked area was removed from the list meanwhile: pick again.
+  const areaId = list && draft.areaId !== null && !list.some((a) => a.id === draft.areaId) ? null : draft.areaId;
+  useEffect(() => deliveryDraft.set({ ...draft, areaId }), [draft, areaId]);
+  const current = { ...draft, areaId };
+  const area = list?.find((a) => a.id === areaId) ?? null;
 
-  const same = committed !== null && addressKey(committed).join('|') === addressKey(draft).join('|');
-  const check = useAddressCheck(same ? committed : null);
-  const checkError = check.error instanceof ApiError ? check.error : null;
-  // A 422 from the check names the field; anything else (429, 5xx, network) lets the request through.
-  const checkFailed = Boolean(check.error) && checkError?.status !== 422;
-  const fieldErrors: AddressErrors = { ...errors };
-  if (same && checkError?.status === 422) {
-    Object.entries(checkError.fields).forEach(([k, v]) => {
-      if (k === 'street' || k === 'city' || k === 'postcode') fieldErrors[k] = fieldErrors[k] ?? v;
-    });
-  }
-
-  let hint: Hint = null;
-  if (same && rules) {
-    if (check.isFetching && !check.data) hint = { tone: 'checking', text: 'Ověřujeme adresu…', offerPickup: false };
-    else if (check.data) hint = checkHint(check.data, draft.street, rules.areaKm);
-    else if (checkFailed) hint = checkHint('failed', draft.street, rules.areaKm);
-  }
-
-  const commitIfComplete = (next: DeliveryDraft) => {
-    if (addressComplete(next)) setCommitted({ street: next.street, city: next.city, postcode: next.postcode });
-  };
-
-  const field = (name: keyof DeliveryDraft) => ({
+  const field = (name: 'street' | 'houseNumber' | 'note') => ({
     name: `delivery-${name}`,
     value: draft[name],
-    error: fieldErrors[name],
+    error: errors[name],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       const next = { ...draft, [name]: e.target.value };
       setDraft(next);
-      if (errors[name]) setErrors((x) => ({ ...x, [name]: validateAddress(next)[name] }));
+      if (errors[name]) setErrors((x) => ({ ...x, [name]: validateDelivery(next, list)[name] }));
     },
-    onBlur: () => {
-      if (draft[name].trim() !== '' || errors[name]) setErrors((x) => ({ ...x, [name]: validateAddress(draft)[name] }));
-      if (name !== 'note') commitIfComplete(draft);
-    },
+    onBlur: () => setErrors((x) => ({ ...x, [name]: validateDelivery(current, list)[name] })),
   });
 
-  /** Before «Pokračovat» / «Odeslat»: formats, the area check (waits for it) and a slot. Focuses the first problem. */
+  // Changing the area keeps the typed street and number.
+  const pickArea = (id: number) => {
+    setDraft((d) => ({ ...d, areaId: id }));
+    setErrors((x) => ({ ...x, areaId: undefined }));
+  };
+
+  /** Before «Pokračovat» / «Odeslat»: area, street, number and a slot. Focuses the first problem. */
   const validate = async (): Promise<boolean> => {
-    const found = validateAddress(draft);
-    setErrors(found);
+    const found = validateDelivery(current, list);
+    // Without an area the address fields are hidden: only the area error shows (W-M63).
+    const shown: AreaErrors = found.areaId ? { areaId: found.areaId } : found;
+    setErrors(shown);
     const slotMissing = !cart.get().slotId;
     setSlotError(slotMissing ? 'Vyberte čas doručení.' : undefined);
     const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
-    const first = (['street', 'postcode', 'city', 'note'] as const).find((k) => found[k]);
+    const first = (['areaId', 'street', 'houseNumber', 'note'] as const).find((k) => shown[k]);
     if (first) {
-      focus(`d-${first}`);
-      return false;
-    }
-    const address = { street: draft.street, city: draft.city, postcode: draft.postcode };
-    setCommitted(address);
-    let result: AddressCheck | 'failed';
-    try {
-      result = await queryClient.fetchQuery({ queryKey: addressKey(address), queryFn: () => checkAddress(address), staleTime: 10 * 60_000 });
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 422) {
-        focus('d-street');
-        return false;
-      }
-      result = 'failed';
-    }
-    if (result !== 'failed' && !result.inArea) {
-      focus('d-street');
+      focus({ areaId: 'd-area', street: 'd-street', houseNumber: 'd-number', note: 'd-note' }[first]);
       return false;
     }
     if (slotMissing) {
@@ -191,46 +156,49 @@ export function useDeliveryForm() {
     return true;
   };
 
-  return { draft, field, hint, slotError, clearSlotError: () => setSlotError(undefined), validate };
+  return { draft: current, area, areas, field, errors, pickArea, slotError, clearSlotError: () => setSlotError(undefined), validate };
 }
 
 export type DeliveryForm = ReturnType<typeof useDeliveryForm>;
 
-function AddressHint({ hint }: { hint: Hint }) {
-  const tone = hint?.tone;
-  return (
-    <div className={styles.hintBox} role="status" aria-live="polite">
-      {hint ? (
-        <p className={`${styles.hint} ${tone === 'ok' ? styles.hintOk : tone === 'error' ? styles.hintError : ''}`}>
-          <Icon name={tone === 'ok' ? 'check' : tone === 'error' ? 'error' : tone === 'warning' ? 'warning' : 'progress_activity'} size={16} spin={tone === 'checking'} className={styles.hintIcon} />
-          <span>{hint.text}</span>
-        </p>
-      ) : null}
-      {hint?.offerPickup ? (
-        <button type="button" className={styles.linkButton} onClick={() => cart.setFulfilment('pickup')}>
-          Vyzvednu v pekárně
-        </button>
-      ) : null}
-    </div>
-  );
-}
+const AREA_HELP = 'Vozíme jen do obcí ze seznamu. Vaše chybí? Vyzvedněte si objednávku v pekárně zdarma.';
 
-/** «Kam vezeme» (W-M10 §3.2): street, PSČ + town (the API needs the postcode for the area list), driver note. */
+/** «Kam vezeme» (T-1176 W-M60–W-M67 / W-D25–W-D30): «Oblast doručení», then street, number and the driver note. */
 export function AddressSection({ form, desktop }: { form: DeliveryForm; desktop: boolean }) {
   const H = desktop ? 'h2' : 'h3';
+  const { areas } = form;
   return (
     <section className={styles.section} aria-labelledby="adresa-h">
       <H id="adresa-h" className={desktop ? styles.h3l : styles.h3}>
-        {desktop ? '2\u00a0\u00a0Kam vezeme' : 'Kam vezeme'}
+        {desktop ? '2  Kam vezeme' : 'Kam vezeme'}
       </H>
       <div className={styles.address}>
-        <Input id="d-street" label="Ulice a číslo" autoComplete="address-line1" maxLength={160} {...form.field('street')} />
-        <div className={styles.addressRow}>
-          <Input id="d-postcode" label="PSČ" inputMode="numeric" autoComplete="postal-code" maxLength={6} placeholder="616 00" {...form.field('postcode')} />
-          <Input id="d-city" label="Město" autoComplete="address-level2" maxLength={80} placeholder="Brno" {...form.field('city')} />
-        </div>
-        <AddressHint hint={form.hint} />
-        <Input id="d-note" label="Poznámka pro řidiče (nepovinné)" placeholder="Např. 2. patro, zvonek Novák" maxLength={200} {...form.field('note')} />
+        {areas.isPending ? (
+          <div className={areaStyles.skeleton} aria-busy="true">
+            <span className={areaStyles.label}>Oblast doručení</span>
+            <span className={areaStyles.skeletonField} />
+            <span className={areaStyles.skeletonLine} />
+            <span className="visually-hidden">Načítáme seznam obcí</span>
+          </div>
+        ) : areas.isError || !areas.data ? (
+          <Alert type="error" title="Seznam obcí se nepodařilo načíst">
+            <p className={areaStyles.alertText}>Zkuste to znovu. Když to nepůjde, vyzvedněte si objednávku v pekárně zdarma.</p>
+            <Button variant="secondary" size="M" icon="refresh" loading={areas.isFetching} onClick={() => void areas.refetch()}>
+              Zkusit znovu
+            </Button>
+          </Alert>
+        ) : (
+          <AreaSelect id="d-area" areas={areas.data} value={form.draft.areaId} onChange={form.pickArea} error={form.errors.areaId} helper={form.area ? undefined : AREA_HELP} />
+        )}
+        {form.area ? (
+          <div className={areaStyles.reveal}>
+            <div className={areaStyles.streetRow}>
+              <Input id="d-street" label="Ulice" autoComplete="address-line1" maxLength={120} {...form.field('street')} />
+              <Input id="d-number" label="Číslo domu" autoComplete="off" maxLength={20} {...form.field('houseNumber')} />
+            </div>
+            <Input id="d-note" className={areaStyles.halfNote} label="Poznámka pro řidiče (nepovinné)" placeholder="Např. 2. patro, zvonek Novák" maxLength={200} {...form.field('note')} />
+          </div>
+        ) : null}
       </div>
     </section>
   );

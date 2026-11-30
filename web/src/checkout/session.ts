@@ -33,10 +33,11 @@ export const contactDraft = {
   clearNote: () => write(CONTACT, { ...contactDraft.get(), note: '' }),
 };
 
-const DELIVERY = 'bakery_delivery_v1';
+// v2 (T-1176): the area is picked from «Kam vozíme», so PSČ/town are no longer typed.
+const DELIVERY = 'bakery_delivery_v2';
 
-export type DeliveryDraft = { street: string; city: string; postcode: string; note: string };
-export const EMPTY_DELIVERY: DeliveryDraft = { street: '', city: '', postcode: '', note: '' };
+export type DeliveryDraft = { areaId: number | null; street: string; houseNumber: string; note: string };
+export const EMPTY_DELIVERY: DeliveryDraft = { areaId: null, street: '', houseNumber: '', note: '' };
 
 /** «Kam vezeme» draft (personal, so per tab like the contact draft). */
 export const deliveryDraft = {

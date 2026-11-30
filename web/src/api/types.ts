@@ -26,7 +26,8 @@ export type DeliveryRules = {
   minOrderCzk: number;
   feeCzk: number;
   freeFromCzk: number | null;
-  areaKm: number;
+  /** Rows of «Kam vozíme» (T-1176); 0 = nowhere, the site treats delivery as off. Older API answers have none. */
+  areaCount?: number;
   orderDeadline: { daysBefore: number; time: string };
   windowMinutes: number;
   replyWithinHours: number;
@@ -36,7 +37,11 @@ export type DeliveryRules = {
 
 export type DeliveryAddress = { street: string; city: string; postcode: string };
 
-export type AddressCheck = { inArea: boolean; reason: null | 'not_listed' | 'too_far'; distanceKm: number | null; city: string | null; message: string | null };
+/** A «Kam vozíme» row: the cart's «Oblast doručení» option (postcode = 5 digits). */
+export type DeliveryArea = { id: number; postcode: string; city: string };
+
+/** GET /public/delivery: the rules + the area list sorted by town, then PSČ. */
+export type PublicDelivery = DeliveryRules & { area: DeliveryArea[] };
 
 export type DeliverySlot = { id: number; start: string; end: string; capacity: number; free: number; state: 'free' | 'full' };
 
