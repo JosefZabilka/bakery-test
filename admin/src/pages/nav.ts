@@ -12,6 +12,8 @@ export const NAV: NavEntry[] = [
   { section: 'PROVOZ', to: '/prodej', icon: 'shopping_cart', label: 'Prodej na prodejně', permission: 'reservations.manage' },
   { section: 'PROVOZ', to: '/vyroba', icon: 'bakery_dining', label: 'Výroba', permission: 'production.view' },
   { section: 'PROVOZ', to: '/produkty', icon: 'inventory_2', label: 'Produkty', permission: 'products.manage' },
+  // Kategorie na webu (T-1212): with the catalogue in Provoz, not under Nastavení.
+  { section: 'PROVOZ', to: '/kategorie-webu', icon: 'storefront', label: 'Kategorie na webu', permission: 'web.manage' },
   { section: 'PROVOZ', to: '/zakaznici', icon: 'person', label: 'Zákazníci', permission: 'customers.view' },
   { section: 'PROVOZ', to: '/statistiky', icon: 'bar_chart', label: 'Statistiky objednávek', permission: 'stats.view' },
   { section: 'PROVOZ', to: '/zpravy', icon: 'outgoing_mail', label: 'Zprávy', permission: 'messages.view' },
@@ -24,7 +26,6 @@ export const NAV: NavEntry[] = [
   { section: 'NASTAVENÍ', to: '/napojeni-na-web', icon: 'link', label: 'Napojení na web', permission: 'web.manage' },
   // Průvodce nastavením (T-1203/T-1204): the whole setup in steps + Markdown for AI, next to Napojení na web.
   { section: 'NASTAVENÍ', to: '/pruvodce-nastavenim', icon: 'menu_book', label: 'Průvodce nastavením', permission: 'web.manage' },
-  { section: 'NASTAVENÍ', to: '/kategorie-webu', icon: 'storefront', label: 'Kategorie na webu', permission: 'web.manage' },
   { section: 'NASTAVENÍ', to: '/stav-systemu', icon: 'monitor_heart', label: 'Stav systému', permission: 'system.view' },
 ];
 

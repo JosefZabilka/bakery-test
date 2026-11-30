@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { me } from '../../test/fixtures';
 import { mockApi, owner, renderApp } from '../../test/render';
+import { crumbs } from '../../pages/AppShell';
+import { NAV } from '../../pages/nav';
 import { cleanRows, validateCategory, type WebCategory } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -33,6 +35,20 @@ const category = (over: Partial<WebCategory> = {}): WebCategory => ({
 });
 
 describe('Kategorie na webu (Q8)', () => {
+  it('sits in Provoz right after Produkty, with a Provoz breadcrumb (T-1212)', async () => {
+    const entry = NAV.find((n) => n.to === '/kategorie-webu');
+    expect(entry).toMatchObject({ section: 'PROVOZ', label: 'Kategorie na webu', permission: 'web.manage' });
+    expect(NAV[NAV.findIndex((n) => n.to === '/produkty') + 1]).toBe(entry);
+    expect(crumbs('/kategorie-webu')).toEqual(['Provoz', 'Kategorie na webu']);
+
+    mockApi({ ...me, 'GET /admin/categories': { status: 200, body: { categories: [category()] } } });
+    renderApp('/kategorie-webu');
+    const nav = await screen.findByRole('navigation', { name: 'Administrace' });
+    const link = within(nav).getByRole('link', { name: 'Kategorie na webu' });
+    const group = within(nav).getByText('PROVOZ').parentElement;
+    expect(group?.contains(link)).toBe(true);
+  });
+
   it('lists the categories and saves edited texts with blank rows dropped', async () => {
     const calls = mockApi({
       ...me,

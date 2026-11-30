@@ -52,6 +52,7 @@ describe('role-based navigation', () => {
       'Prodej na prodejně',
       'Výroba',
       'Produkty',
+      'Kategorie na webu',
       'Zákazníci',
       'Statistiky objednávek',
       'Zprávy',
@@ -62,7 +63,6 @@ describe('role-based navigation', () => {
       'Uživatelé a role',
       'Napojení na web',
       'Průvodce nastavením',
-      'Kategorie na webu',
       'Stav systému',
     ]);
   });

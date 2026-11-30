@@ -89,7 +89,7 @@ Administrace: **Produkty** (`{{ADMIN_URL}}` → Produkty) a **Produkty › Kateg
    - **Dostupnost**: **Zobrazit na webu** (zapnuto = zákazníci ho vidí a rezervují) a **Kdy pečeme** (každý den, kdy je otevřeno, nebo jen vybrané dny).
 3. Ulož tlačítkem **Přidat produkt** dole v panelu.
 4. Limit jen pro jeden den: v produktu **Změnit limit jen pro jeden den**.
-5. Texty a fotky kategorií na webu (nadpis, úvod, zajímavosti, tipy): **Nastavení › Kategorie na webu**.
+5. Texty a fotky kategorií na webu (nadpis, úvod, zajímavosti, tipy): **Provoz › Kategorie na webu**.
 
 Veřejné stránky: nabídka {{BASE_URL}}/nabidka, kategorie {{BASE_URL}}/co-peceme/nazev-kategorie.
 
@@ -278,6 +278,7 @@ Základ: {{ADMIN_URL}} (cesty níže se přidají za něj).
 | Výroba | vyroba |
 | Produkty | produkty |
 | Kategorie produktů | produkty/kategorie |
+| Kategorie na webu | kategorie-webu |
 | Zákazníci | zakaznici |
 | Statistiky objednávek | statistiky |
 | Zprávy | zpravy |
@@ -287,7 +288,6 @@ Základ: {{ADMIN_URL}} (cesty níže se přidají za něj).
 | E-maily | emaily, emaily/odesilani |
 | Uživatelé a role | uzivatele |
 | Napojení na web | napojeni-na-web |
-| Kategorie na webu | kategorie-webu |
 | Stav systému | stav-systemu |
 
 ### Veřejné API (čtení, bez přihlášení)

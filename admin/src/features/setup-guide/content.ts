@@ -194,7 +194,7 @@ export const SECTIONS: Section[] = [
           'Ukázkovou nabídku z instalace upravte nebo smažte.',
           'Výrobek na chvíli stáhnete vypnutím **Zobrazit na webu**. Nemusíte ho mazat.',
           'Prázdný **Denní limit** znamená bez limitu.',
-          'Texty a fotky kategorií na webu (nadpis, úvod, zajímavosti) upravíte v **Nastavení › Kategorie na webu**.',
+          'Texty a fotky kategorií na webu (nadpis, úvod, zajímavosti) upravíte v **Provoz › Kategorie na webu**.',
         ],
       },
     ],
