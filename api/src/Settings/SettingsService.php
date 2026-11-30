@@ -224,7 +224,11 @@ final class SettingsService
     private function checkGroup(string $group, array $changes, array &$fields): void
     {
         $merged = fn(string $key): string => $changes[$key] ?? $this->settings->get($key);
-        if ($group === 'email' && $merged('smtp_host') !== '' && $merged('mail_from_email') === '' && !isset($fields['mail_from_email'])) {
+        if ($group === 'email' && $merged('mail_transport') !== 'mail' && $merged('smtp_host') === '' && isset($changes['mail_transport']) && !isset($fields['smtp_host'])) {
+            $fields['smtp_host'] = 'Vyplňte server SMTP, nebo zvolte odesílání funkcí mail() hostingu.';
+        }
+        $sends = $merged('smtp_host') !== '' || $merged('mail_transport') === 'mail';
+        if ($group === 'email' && $sends && $merged('mail_from_email') === '' && !isset($fields['mail_from_email'])) {
             $fields['mail_from_email'] = 'Vyplňte e-mail, ze kterého se zprávy odesílají.';
         }
         if ($group === 'web' && $merged('web_mode') !== 'shipped' && $merged('web_url') === '' && !isset($fields['web_url'])) {

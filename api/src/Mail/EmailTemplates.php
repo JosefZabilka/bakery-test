@@ -9,7 +9,6 @@ use Bakery\Auth\StaffSession;
 use Bakery\Http\ApiError;
 use Bakery\Reservations\ReservationRepository;
 use Bakery\Support\Clock;
-use Bakery\Support\Config;
 use Bakery\Support\Database;
 use Bakery\Support\Settings;
 
@@ -42,8 +41,8 @@ final class EmailTemplates
         private readonly \PDO $pdo,
         private readonly Clock $clock,
         private readonly Settings $settings,
-        private readonly Config $config,
         private readonly AuditLog $audit,
+        private readonly MailServer $mailServer,
     ) {}
 
     public static function setting(string $key): string
@@ -58,23 +57,10 @@ final class EmailTemplates
         return $template !== null && ($template['mandatory'] || $this->settings->bool(self::setting($key), true));
     }
 
-    /**
-     * How e-mails leave: "smtp" (a real server), "simulation" (a local catcher such as
-     * Mailpit: nothing reaches customers) or "off" (no SMTP configured: nothing is sent,
-     * not even the mandatory e-mails; they wait in the outbox).
-     */
+    /** smtp | mail | simulation | off, see MailServer::mode(). */
     public function sendingMode(): string
     {
-        // .env MAIL_HOST wins (dev, tests); otherwise «E-maily › Odesílání» (MailServer).
-        $host = strtolower(trim($this->config->get('MAIL_HOST', '')) ?: trim($this->settings->get('smtp_host')));
-        if ($host === '') {
-            return 'off';
-        }
-        if (in_array($host, ['127.0.0.1', 'localhost', '::1', 'mailpit'], true) || $this->config->bool('MAIL_SIMULATION')) {
-            return 'simulation';
-        }
-
-        return 'smtp';
+        return $this->mailServer->mode();
     }
 
     public static function name(string $outboxTemplate): string

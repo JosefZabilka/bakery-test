@@ -224,10 +224,10 @@ final class SettingsApiTest extends AdminPhase4TestCase
 
     public function testWithoutEnvHostTheSettingsDecideSending(): void
     {
-        $this->services = new Services($this->config()->with(['MAIL_HOST' => '', 'MAIL_FROM' => '', 'MAIL_FROM_NAME' => '']), $this->pdo, $this->clock, $this->mailer);
+        $this->services = new Services($this->config()->with(['MAIL_HOST' => '', 'MAIL_FROM' => '', 'MAIL_FROM_NAME' => '', 'MAIL_LOCAL_METHOD' => 'off']), $this->pdo, $this->clock, $this->mailer);
         $this->app = AppFactory::create($this->services);
         $this->loginOwner();
-        self::assertSame(['mode' => 'off', 'connected' => false], $this->getJson('/api/v1/admin/email-templates')['sending']);
+        self::assertSame(['mode' => 'off', 'connected' => false], $this->getJson('/api/v1/admin/email-templates')['sending'], 'no SMTP and no mail() on this host');
         self::assertSame('sending_not_set_up', $this->send('POST', '/api/v1/admin/settings/email/test', [], 409)['error']['code']);
 
         $this->send('PUT', '/api/v1/admin/settings/email', ['values' => [
@@ -236,12 +236,44 @@ final class SettingsApiTest extends AdminPhase4TestCase
         ]], 200);
         self::assertSame('smtp', $this->getJson('/api/v1/admin/email-templates')['sending']['mode']);
         self::assertSame([
-            'source' => 'settings', 'host' => 'smtp.seznam.cz', 'port' => 465, 'user' => 'u@pekarna.cz', 'pass' => 'heslo-123',
+            'source' => 'settings', 'transport' => 'smtp', 'host' => 'smtp.seznam.cz', 'port' => 465, 'user' => 'u@pekarna.cz', 'pass' => 'heslo-123',
             'encryption' => 'ssl', 'from' => 'objednavky@pekarna.cz', 'fromName' => 'Pekárna U Lípy',
         ], $this->services->mailServer()->resolve(), 'from name falls back to the shop name');
 
         // .env MAIL_HOST (dev Mailpit) still wins; without MAIL_FROM the sender comes from the settings.
         $env = new Services($this->config()->with(['MAIL_FROM' => '']), $this->pdo, $this->clock, $this->mailer);
         self::assertSame(['env', '127.0.0.1', 'objednavky@pekarna.cz'], array_values(array_intersect_key($env->mailServer()->resolve(), ['source' => 1, 'host' => 1, 'from' => 1])));
+    }
+
+    public function testWithoutSmtpTheHostingsMailSends(): void
+    {
+        $this->services = new Services($this->config()->with(['MAIL_HOST' => '', 'MAIL_FROM' => '', 'MAIL_LOCAL_METHOD' => 'mail']), $this->pdo, $this->clock, $this->mailer);
+        $this->app = AppFactory::create($this->services);
+        $this->loginOwner();
+        self::assertSame('smtp', $this->getJson('/api/v1/admin/settings/email')['values']['mail_transport'], 'default: SMTP when it is set');
+        self::assertSame(['mode' => 'mail', 'connected' => true], $this->getJson('/api/v1/admin/email-templates')['sending'], 'empty SMTP server: mail()');
+        self::assertSame('mail', $this->services->mailServer()->resolve()['transport']);
+
+        self::assertSame(['sent' => true, 'to' => self::OWNER_EMAIL, 'mode' => 'mail'], $this->send('POST', '/api/v1/admin/settings/email/test', [], 200));
+        $this->mailer->failuresLeft = 1;
+        $error = $this->send('POST', '/api/v1/admin/settings/email/test', [], 502)['error'];
+        self::assertSame('mail_failed', $error['code'], 'the admin shows the reason instead of dropping it');
+        self::assertSame('SMTP connect() failed', $error['detail']);
+
+        // Choosing mail() needs a sender; choosing SMTP needs a server.
+        self::assertArrayHasKey('mail_from_email', $this->send('PUT', '/api/v1/admin/settings/email', ['values' => ['mail_transport' => 'mail']], 422)['error']['fields']);
+        self::assertArrayHasKey('smtp_host', $this->send('PUT', '/api/v1/admin/settings/email', ['values' => ['mail_transport' => 'smtp']], 422)['error']['fields']);
+        self::assertArrayHasKey('mail_transport', $this->send('PUT', '/api/v1/admin/settings/email', ['values' => ['mail_transport' => 'sendmail']], 422)['error']['fields']);
+
+        // A filled-in SMTP server wins; «Funkce mail() hostingu» keeps it stored but unused.
+        $this->send('PUT', '/api/v1/admin/settings/email', ['values' => ['smtp_host' => 'smtp.seznam.cz', 'smtp_user' => 'u@pekarna.cz', 'mail_from_email' => 'objednavky@pekarna.cz']], 200);
+        self::assertSame('smtp', $this->getJson('/api/v1/admin/email-templates')['sending']['mode']);
+        self::assertSame('smtp', $this->services->mailServer()->resolve()['transport']);
+        $saved = $this->send('PUT', '/api/v1/admin/settings/email', ['values' => ['mail_transport' => 'mail']], 200)['values'];
+        self::assertSame(['mail', 'smtp.seznam.cz'], [$saved['mail_transport'], $saved['smtp_host']]);
+        self::assertSame('mail', $this->getJson('/api/v1/admin/email-templates')['sending']['mode']);
+        $server = $this->services->mailServer()->resolve();
+        self::assertSame(['mail', '', 'objednavky@pekarna.cz'], [$server['transport'], $server['host'], $server['from']]);
+        self::assertSame(['sent' => true, 'to' => self::OWNER_EMAIL, 'mode' => 'mail'], $this->send('POST', '/api/v1/admin/settings/email/test', [], 200));
     }
 }

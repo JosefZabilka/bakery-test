@@ -96,7 +96,11 @@ final class WorkshopAndEmailSettingsTest extends AdminPhase4TestCase
         self::assertSame('2026-11-26T09:00:05+01:00', $t['E07']['lastSentAt'], 'E07b counts for E07');
         self::assertNull($t['E02']['lastSentAt']);
 
-        $this->services = new Services($this->config()->with(['MAIL_HOST' => '']), $this->pdo, $this->clock, $this->mailer);
+        $this->services = new Services($this->config()->with(['MAIL_HOST' => '', 'MAIL_LOCAL_METHOD' => 'mail']), $this->pdo, $this->clock, $this->mailer);
+        $this->app = AppFactory::create($this->services);
+        self::assertSame(['mode' => 'mail', 'connected' => true], $this->getJson('/api/v1/admin/email-templates')['sending'], 'no SMTP: the hosting\'s mail()');
+        self::assertSame('ok', $this->getJson('/api/v1/admin/system-status')['mail']['state']);
+        $this->services = new Services($this->config()->with(['MAIL_HOST' => '', 'MAIL_LOCAL_METHOD' => 'off']), $this->pdo, $this->clock, $this->mailer);
         $this->app = AppFactory::create($this->services);
         self::assertSame(['mode' => 'off', 'connected' => false], $this->getJson('/api/v1/admin/email-templates')['sending']);
         self::assertSame('not_connected', $this->getJson('/api/v1/admin/system-status')['mail']['state']);
