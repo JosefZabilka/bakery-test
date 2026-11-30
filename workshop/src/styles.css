@@ -1,6 +1,78 @@
-/* Workshop text styles (Admin/Tablet title 24/32 semibold, Admin/Tablet body 18/28). Light mode only. */
+/*
+ * Dílna in the Preloaf look (T-1133 §7): light only. The admin kit (Button, Toast, Dialog, PIN pad) is shared,
+ * so its token names are pointed at the Preloaf palette here, for the workshop app only.
+ */
+:root {
+  /* Preloaf color (Light only) */
+  --bg-page: #fbf7f1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4ece1;
+  --bg-brand-subtle: #fbe9df;
+  --bg-inverse: #2a211b;
+  --line-default: #e6dccf;
+  --line-strong: #cdbfae;
+  --line-input: #857563;
+  --text-primary: #2a211b;
+  --text-secondary: #5e5146;
+  --text-muted: #75685c;
+  --text-disabled: #a89c90;
+  --text-inverse: #ffffff;
+  --brand-default: #c2491d;
+  --brand-hover: #a33c17;
+  --brand-pressed: #85310f;
+  --brand-subtle: #fbe9df;
+  --brand-on: #ffffff;
+  --accent-wheat: #e8b547;
+  --accent-wheat-subtle: #fbf0d2;
+  --success-fg: #2f6b3f;
+  --success-bg: #e5f0e6;
+  --warning-fg: #8a5a00;
+  --warning-bg: #fdf1d6;
+  --danger-fg: #b42318;
+  --danger-bg: #fde8e6;
+  --info-fg: #2d5b8c;
+  --info-bg: #e6eef7;
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+
+  /* Admin names → Preloaf (map --accent-* → brand/*, surfaces → bg/*). */
+  --bg-muted: var(--line-default);
+  --border-default: var(--line-default);
+  --border-strong: var(--line-input);
+  --border-input: var(--line-input);
+  --accent-default: var(--brand-default);
+  --accent-hover: var(--brand-hover);
+  --accent-subtle: var(--brand-subtle);
+  --accent-text: var(--brand-hover);
+  --accent-on: var(--brand-on);
+  --success-solid: var(--success-fg);
+  --danger-solid: var(--danger-fg);
+  --focus-ring: #2d5b8c;
+  --overlay-scrim: #2a211b;
+}
+
+/* Preloaf text styles used by the Dílna. */
+.t-h2 { font: 600 32px/38px var(--font-serif); letter-spacing: -0.3px; }
+.t-h3 { font: 600 24px/30px var(--font-serif); letter-spacing: -0.2px; }
+.t-h4 { font: 600 18px/26px var(--font-sans); }
+.t-body-l { font: 400 16px/24px var(--font-sans); }
+.t-body-l-strong { font: 600 16px/24px var(--font-sans); }
+.t-small-l { font: 400 14px/20px var(--font-sans); }
+.t-small-l-strong { font: 600 14px/20px var(--font-sans); }
+.t-caption { font: 400 12px/16px var(--font-sans); }
+/* Old workshop styles, still used by the PIN screen and the baker picker. */
 .t-tablet-title { font: 600 24px/32px var(--font-sans); letter-spacing: -0.3px; }
 .t-tablet-body { font: 400 18px/28px var(--font-sans); }
+
 html, body, #root { min-height: 100%; }
-body { background: var(--bg-page); overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+body { background: var(--bg-page); color: var(--text-primary); overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 button { touch-action: manipulation; }
+
+/* Preloaf Button 165:165 on top of the admin Button (ui/Button.tsx adds these classes): M = 48 high, r 12, 600 16/24. */
+.wk-button.wk-button { height: auto; min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 16px; line-height: 24px; font-weight: 600; }
+.wk-button.wk-secondary { box-shadow: inset 0 0 0 1px var(--line-input); }
+.wk-button.wk-secondary:hover:not(:disabled) { background: var(--bg-subtle); }
+.wk-button.wk-text { color: var(--brand-hover); padding: 0 12px; }
+.wk-button.wk-primary:active:not(:disabled) { background: var(--brand-pressed); }
+.wk-button.wk-button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring); }
+.wk-button.wk-button:disabled { opacity: 1; background: var(--bg-subtle); color: var(--text-disabled); box-shadow: none; }
+.wk-button.wk-text:disabled { background: transparent; }

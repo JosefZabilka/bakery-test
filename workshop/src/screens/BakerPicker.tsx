@@ -1,4 +1,4 @@
-import { Button } from '@admin/ui/Button';
+import { Button } from '../ui/Button';
 import { useEffect, useId, useRef } from 'react';
 import type { Baker } from '../api/types';
 import styles from './BakerPicker.module.css';

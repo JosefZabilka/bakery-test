@@ -1,36 +1,43 @@
 .list { display: flex; flex-direction: column; min-height: 100%; background: var(--bg-surface); }
 .list > * { flex-shrink: 0; }
-.filters { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-default); overflow-x: auto; }
+/* Segmented control: bg/subtle r 12 p 4 gap 4; segments 48 r 8, Label 14/20. */
+.filterBox { padding: 16px; border-bottom: 1px solid var(--line-default); }
+.filters { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-subtle); }
+.filters > * { flex: 1 1 0; }
+.segment { min-width: 0; height: 48px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; }
+.segment:hover { color: var(--text-primary); }
+.segmentOn, .segmentOn:hover { background: var(--bg-surface); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--line-default); }
+.segment:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring); }
+
 .rows { list-style: none; margin: 0; padding: 0; }
-.row { min-height: 99px; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--border-default); color: var(--text-primary); text-decoration: none; position: relative; }
-.row:hover { background: var(--bg-subtle); }
-.row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
-.selected, .selected:hover { background: var(--accent-subtle); }
-.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent-default); }
+/* Row: 16/20, gap 16, min 88; time column 64; selected = brand-subtle + 4 px brand bar. */
+.row { min-height: 88px; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line-default); color: var(--text-primary); text-decoration: none; position: relative; }
+.row:hover { background: var(--bg-page); }
+.row:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--focus-ring); }
+.selected, .selected:hover { background: var(--bg-brand-subtle); }
+.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--brand-default); }
 .time { width: 64px; flex: none; display: flex; flex-direction: column; }
-.content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta { display: flex; align-items: center; gap: 8px; }
+.meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .queued { display: inline-flex; color: var(--warning-fg); }
 .problem { display: inline-flex; color: var(--danger-fg); }
-.track { display: block; height: 6px; border-radius: 3px; background: var(--bg-muted); overflow: hidden; }
-.bar { display: block; height: 100%; background: var(--accent-default); border-radius: 3px; }
-.barDone { background: var(--success-solid); }
 .chevron { flex: none; color: var(--text-muted); }
 .none { padding: 24px 20px; }
-.skeletonRow { height: 103px; display: flex; gap: 16px; padding: 20px; border-bottom: 1px solid var(--border-default); }
+.skeletonRow { min-height: 88px; display: flex; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line-default); }
 .skeletonTime, .skeletonBody { display: flex; flex-direction: column; gap: 8px; }
 .skeletonBody { flex: 1; min-width: 0; }
-.install { display: flex; align-items: flex-start; gap: 12px; margin: 12px 16px 0; padding: 12px 8px 4px 16px; border-radius: 8px; background: var(--info-bg); }
+.install { display: flex; align-items: flex-start; gap: 12px; margin: 12px 16px 0; padding: 12px 8px 4px 16px; border-radius: 12px; background: var(--info-bg); }
 .installIcon { flex: none; margin-top: 2px; color: var(--info-fg); }
 .installText { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.installText button { margin-left: -20px; }
-.installClose { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
-.installClose:focus-visible { outline: none; box-shadow: var(--ring); }
+.installText button { margin-left: -12px; }
+.installClose { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.installClose:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring); }
 
+@media (min-width: 600px) and (max-width: 999px) {
+  .filterBox { padding: 16px 24px; }
+}
 @media (max-width: 599px) {
   .row { gap: 12px; padding: 16px; }
-  .time { width: 68px; }
-  .skeletonRow { height: 93px; gap: 12px; padding: 16px; }
+  .skeletonRow { gap: 12px; padding: 16px; }
 }
-.way { display: inline-flex; align-items: center; gap: 4px; }

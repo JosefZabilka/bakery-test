@@ -1,6 +1,5 @@
 // Pure view logic of the workshop app: optimistic overlay of queued ticks, progress, labels (tested in model.test.ts).
 import { plural } from '@admin/lib/format';
-import type { Tone } from '@admin/ui/Badge';
 import type { ItemStage, OrderDetail, OrderGroup, OrderItem, OrderPart, OrderRow, OrderStatus, Progress } from './api/types';
 import type { Problem, QueuedEvent } from './sync/queue';
 
@@ -8,13 +7,90 @@ export type ViewItem = OrderItem & { queued: QueuedEvent | null; problem: Proble
 export type ViewPart = Omit<OrderPart, 'items'> & { items: ViewItem[]; queued: boolean };
 export type ViewOrder = Omit<OrderDetail, 'parts' | 'unassigned'> & { parts: ViewPart[]; unassigned: ViewItem[]; queuedCount: number; problems: Problem[] };
 
-export const STATUS_BADGE: Record<OrderStatus, { label: string; tone: Tone }> = {
-  new: { label: 'Nová', tone: 'warning' },
-  confirmed: { label: 'Potvrzená', tone: 'neutral' },
-  in_production: { label: 'Ve výrobě', tone: 'info' },
+export type BadgeTone = 'neutral' | 'wheat' | 'success' | 'info';
+/** What the Dílna shows for an order (T-1133 §2): computed from its items, never tapped. */
+export type OrderStage = 'waiting' | 'in_production' | 'ready' | 'picked_up' | 'cancelled';
+
+export const ORDER_BADGE: Record<OrderStage, { label: string; tone: BadgeTone }> = {
+  waiting: { label: 'Čeká', tone: 'neutral' },
+  in_production: { label: 'Ve výrobě', tone: 'wheat' },
   ready: { label: 'Připravená', tone: 'success' },
-  picked_up: { label: 'Vyzvednutá', tone: 'neutral' },
+  picked_up: { label: 'Vyzvednutá', tone: 'info' },
+  cancelled: { label: 'Zrušená', tone: 'neutral' },
 };
+
+/** Čeká → Ve výrobě (≥ 1 item baked or packed) → Připravená (all packed); Vyzvednutá / Zrušená come from the shop. */
+export function orderStage(server: OrderStatus | 'cancelled', progress: Progress): OrderStage {
+  if (server === 'cancelled' || server === 'picked_up') return server;
+  if (progress.done) return 'ready';
+  return progress.items.baked > 0 ? 'in_production' : 'waiting';
+}
+
+export function groupOfStage(stage: OrderStage): OrderGroup {
+  if (stage === 'in_production') return 'in_production';
+  return stage === 'waiting' ? 'waiting' : 'done';
+}
+
+/** Vrátit goes one step back (the server reverts the latest step; this is the device's guess until it answers). */
+export function stepBack(stage: ItemStage): ItemStage {
+  return stage === 'packed' ? 'baked' : 'to_bake';
+}
+
+export type Bulk = { kind: 'baked' | 'packed'; count: number } | { kind: 'done' } | null;
+
+/**
+ * The one optional shortcut of a part (§2 Část): ≥ 2 K upečení → «Vše upečeno (N)»; none K upečení and ≥ 2 Upečeno →
+ * «Vše zabaleno (N)»; all packed → done (Vrátit do výroby / Zobrazit); otherwise nothing. Rows with a conflict wait for «Označit znovu».
+ */
+export function bulkOf(items: ViewItem[]): Bulk {
+  if (items.length === 0) return null;
+  const open = items.filter((i) => !i.problem);
+  const toBake = open.filter((i) => i.status === 'to_bake').length;
+  const baked = open.filter((i) => i.status === 'baked').length;
+  if (toBake >= 2) return { kind: 'baked', count: toBake };
+  if (toBake === 0 && baked >= 2) return { kind: 'packed', count: baked };
+  if (items.every((i) => i.status === 'packed' && !i.problem)) return { kind: 'done' };
+  return null;
+}
+
+const NB = '\u00a0';
+
+/** «60 ks» with a non-breaking space. */
+export const pieces = (n: number) => `${n}${NB}ks`;
+
+/** «3 z 6» with non-breaking spaces. */
+export const ofTotal = (done: number, total: number) => `${done}${NB}z${NB}${total}`;
+
+/** «Upečeno · Petra 9:20», «Zabaleno · čeká na odeslání», «K upečení». */
+export function itemMeta(item: ViewItem): string {
+  if (item.status === 'to_bake') return 'K upečení';
+  const label = item.status === 'packed' ? 'Zabaleno' : 'Upečeno';
+  if (item.queued) return `${label} · čeká na odeslání`;
+  const who = [firstName(item.doneBy?.name), clock(item.doneAt)].filter(Boolean).join(' ');
+  return who ? `${label} · ${who}` : label;
+}
+
+/** «3 z 6 položek zabaleno», «0 z 1 položky zabaleno». */
+export function progressLine(p: Progress): string {
+  return `${ofTotal(p.items.done, p.items.total)} ${p.items.total === 1 ? 'položky' : 'položek'} zabaleno`;
+}
+
+/** Toast after a bulk action: «Část 2: upečeno 3 položky (Petra)». */
+export function bulkToast(label: string, to: 'baked' | 'packed', n: number, baker: string | null): string {
+  const who = firstName(baker);
+  return `${label}: ${to === 'baked' ? 'upečeno' : 'zabaleno'} ${n} ${itemsWord(n)}${who ? ` (${who})` : ''}`;
+}
+
+/** Part sub line: open «do 9:30 · peče Petra Malá · 1 z 3 zabaleno», done «Zabaleno v 7:52 · Jakub Mareš». */
+export function partSub(part: { dueTime: string | null; baker: { name: string } | null; progress: Progress; items: ViewItem[] }): string {
+  const p = part.progress;
+  if (p.done) {
+    const at = part.items.reduce((max, i) => (i.doneAt && i.doneAt > max ? i.doneAt : max), '');
+    const by = part.items.find((i) => i.doneAt === at)?.doneBy?.name ?? null;
+    return [at ? `Zabaleno v${NB}${clock(at)}` : 'Zabaleno', by].filter(Boolean).join(' · ');
+  }
+  return [part.dueTime ? `do ${shortTime(part.dueTime)}` : null, part.baker ? `peče ${part.baker.name}` : null, `${ofTotal(p.items.done, p.items.total)} zabaleno`].filter(Boolean).join(' · ');
+}
 
 export function groupOf(status: OrderStatus): OrderGroup {
   if (status === 'in_production') return 'in_production';
@@ -111,11 +187,6 @@ export const itemsWord = (n: number) => plural(n, 'položka', 'položky', 'polo�
 export function allPacked(n: number): string {
   if (n === 1) return 'Položka je zabalená.';
   return n >= 2 && n <= 4 ? `Všechny ${n} položky jsou zabalené.` : `Všech ${n} položek je zabaleno.`;
-}
-
-/** «zbývá 1 položka», «zbývají 3 položky», «zbývá 5 položek». */
-export function remaining(n: number): string {
-  return `${n >= 2 && n <= 4 ? 'zbývají' : 'zbývá'} ${n} ${itemsWord(n)}`;
 }
 
 /** «1 změna čeká», «2 změny čekají», «5 změn čeká». */

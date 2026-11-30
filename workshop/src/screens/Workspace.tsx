@@ -1,8 +1,6 @@
 import { ApiError } from '@admin/api/client';
 import { addDays, plural } from '@admin/lib/format';
-import { Button } from '@admin/ui/Button';
 import { Icon } from '@admin/ui/Icon';
-import { LogoMark } from '@admin/ui/LogoMark';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -12,6 +10,8 @@ import { useLayout, useToday, type Layout } from '../hooks';
 import { dayTitle, overlayRow, syncView } from '../model';
 import { BAKER_KEY, useSignedOut } from '../session';
 import { useSync, useSyncQueue } from '../sync/SyncContext';
+import { Button } from '../ui/Button';
+import { PreloafMark } from '../ui/PreloafMark';
 import { BakerProvider, useBaker } from './baker';
 import { Notice } from './Notice';
 import { DetailSkeleton, OrderDetail } from './OrderDetail';
@@ -86,27 +86,34 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
     if (selectedId) void qc.invalidateQueries({ queryKey: ['order', selectedId] });
   };
   const status = <SyncStatus view={view} small={phone} onRetry={retry} />;
-  const title = phone ? (tomorrow ? 'Objednávky zítra' : 'Objednávky dnes') : tomorrow ? 'Objednávky na zítra' : 'Objednávky na dnes';
-  const subtitle = phone ? dayTitle(date, true) : `${dayTitle(date)} · tablet v dílně`;
+  const title = phone ? 'Objednávky' : tomorrow ? 'Objednávky zítra' : 'Objednávky dnes';
+  const subtitle = phone ? (
+    `${tomorrow ? 'zítra' : 'dnes'} · ${dayTitle(date, true)}`
+  ) : (
+    <>
+      {dayTitle(date)}
+      <span className={styles.deviceHint}> · tablet v dílně</span>
+    </>
+  );
   const noData = orders.data === undefined;
   const dayState = noData && orders.isError ? 'error' : orders.data && orders.data.orders.length === 0 ? 'empty' : null;
   const dayBlock = dayState ? <DayState kind={dayState} phone={phone} tomorrow={tomorrow} onRetry={retry} onTomorrow={() => navigate({ pathname: '/', search: '?den=zitra' })} onToday={() => navigate('/')} /> : null;
   const backToToday = tomorrow ? (
     <div className={styles.dayBar}>
-      <Button variant="text" size="lg" icon="arrow_back" onClick={() => navigate('/')}>
+      <Button variant="text" icon="arrow_back" onClick={() => navigate('/')}>
         Zpět na dnešek
       </Button>
     </div>
   ) : null;
   const logoutBlock = logout.blocked ? (
     <div className={styles.logoutAlert}>
-      <Notice tone="warning" icon="cloud_off" bordered={phone} title={`Nejdřív se musí odeslat ${logout.blocked} ${plural(logout.blocked, 'změna', 'změny', 'změn')}.`}>
+      <Notice tone="warning" icon="cloud_off" phone={phone} title={`Nejdřív se musí odeslat ${logout.blocked} ${plural(logout.blocked, 'změna', 'změny', 'změn')}.`}>
         Připojte {phone ? 'telefon k Wi-Fi nebo datům' : 'tablet k Wi-Fi'}.
       </Notice>
     </div>
   ) : logout.error ? (
     <div className={styles.logoutAlert}>
-      <Notice tone="danger" bordered={phone} title="Odhlášení se nepovedlo">
+      <Notice tone="danger" phone={phone} title="Odhlášení se nepovedlo">
         {logout.error}
       </Notice>
     </div>
@@ -114,7 +121,7 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
   const footer = (
     <div className={styles.listFooter}>
       {logoutBlock}
-      <Button variant="text" size="lg" icon="logout" loading={logout.busy} onClick={logout.run}>
+      <Button variant="text" icon="logout" loading={logout.busy} onClick={logout.run}>
         {phone ? 'Odhlásit telefon' : 'Odhlásit tablet'}
       </Button>
     </div>
@@ -139,11 +146,11 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
     return (
       <div className={styles.app}>
         <header className={styles.topBar}>
-          <LogoMark size={40} />
+          <PreloafMark size={40} />
           <TitleBlock title={title} subtitle={subtitle} />
           {status}
           <BakerButton />
-          <Button variant="secondary" size="lg" icon="logout" loading={logout.busy} onClick={logout.run}>
+          <Button variant="text" icon="logout" loading={logout.busy} onClick={logout.run}>
             Odhlásit
           </Button>
         </header>
@@ -165,12 +172,13 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
   if (selectedFromUrl) {
     return (
       <div className={styles.app}>
-        <header className={[styles.topBar, styles.detailBar].join(' ')}>
-          <Button variant="text" size="lg" icon="arrow_back" onClick={back}>
+        <header className={[styles.topBar, phone ? styles.phoneBar : ''].join(' ')}>
+          <Button variant="secondary" icon="arrow_back" className={styles.back} onClick={back}>
             Objednávky
           </Button>
           <span className={styles.fill} />
           {status}
+          {phone ? null : <BakerButton />}
         </header>
         <main className={styles.scroll}>{detail}</main>
       </div>
@@ -182,14 +190,12 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
       {phone ? (
         <>
           <header className={[styles.topBar, styles.phoneBar].join(' ')}>
-            <LogoMark size={40} />
+            <PreloafMark size={32} />
             <div className={styles.titleBlock}>
-              <h1 className="t-tablet-title">{title}</h1>
-              <span className={styles.phoneMeta}>
-                {status}
-                <span className="t-body t-muted">{subtitle}</span>
-              </span>
+              <h1 className="t-h3">{title}</h1>
+              <p className="t-caption t-muted">{subtitle}</p>
             </div>
+            {status}
           </header>
           <div className={styles.bakerBand}>
             <BakerButton fullWidth />
@@ -197,7 +203,7 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
         </>
       ) : (
         <header className={styles.topBar}>
-          <LogoMark size={40} />
+          <PreloafMark size={40} />
           <TitleBlock title={title} subtitle={subtitle} />
           {status}
           <BakerButton />
@@ -217,11 +223,11 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
   );
 }
 
-function TitleBlock({ title, subtitle }: { title: string; subtitle: string }) {
+function TitleBlock({ title, subtitle }: { title: string; subtitle: ReactNode }) {
   return (
     <div className={styles.titleBlock}>
-      <h1 className="t-tablet-title">{title}</h1>
-      <p className="t-small t-muted">{subtitle}</p>
+      <h1 className="t-h3">{title}</h1>
+      <p className="t-small-l t-muted">{subtitle}</p>
     </div>
   );
 }
@@ -230,25 +236,25 @@ function BakerButton({ fullWidth = false }: { fullWidth?: boolean }) {
   const { baker, bakers, openPicker } = useBaker();
   if (bakers.length === 0 && !baker) return null;
   return (
-    <Button variant="secondary" size="lg" icon="group" fullWidth={fullWidth} onClick={openPicker} aria-haspopup="dialog">
+    <Button variant="secondary" icon="group" fullWidth={fullWidth} onClick={openPicker} aria-haspopup="dialog">
       {baker ? `Peče: ${baker.name}` : 'Kdo peče?'}
     </Button>
   );
 }
 
-/** T09/TM12 empty day, T10/TM13 load error. */
+/** DL09/DM08 empty day, DL10/DM09 list load error. */
 function DayState({ kind, phone, tomorrow, onRetry, onTomorrow, onToday }: { kind: 'empty' | 'error'; phone: boolean; tomorrow: boolean; onRetry: () => void; onTomorrow: () => void; onToday: () => void }) {
   const device = phone ? 'Telefon' : 'Tablet';
-  const icon = kind === 'empty' ? 'receipt_long' : 'cloud_off';
+  const heading = phone ? 't-h3' : 't-h2';
   let body: ReactNode;
   if (kind === 'error') {
     body = (
       <>
-        <h2 className="t-tablet-title">Objednávky se nepodařilo načíst</h2>
-        <p className="t-tablet-body t-secondary">
+        <h2 className={heading}>Objednávky se nepodařilo načíst</h2>
+        <p className="t-body-l t-secondary">
           {device} se nespojil se serverem. Zkontrolujte {phone ? 'Wi-Fi nebo data' : 'Wi-Fi v dílně'}. Další pokus proběhne sám za 30 s.
         </p>
-        <Button size="lg" icon="refresh" fullWidth={phone} onClick={onRetry}>
+        <Button icon="refresh" fullWidth={phone} onClick={onRetry}>
           Zkusit znovu
         </Button>
       </>
@@ -256,14 +262,14 @@ function DayState({ kind, phone, tomorrow, onRetry, onTomorrow, onToday }: { kin
   } else {
     body = (
       <>
-        <h2 className="t-tablet-title">{tomorrow ? 'Na zítřek nejsou žádné objednávky' : 'Na dnešek nejsou žádné objednávky'}</h2>
-        <p className="t-tablet-body t-secondary">Nové objednávky z webu i z telefonu se tu objeví samy, {phone ? 'nic není potřeba obnovovat' : 'tablet není potřeba obnovovat'}.</p>
+        <h2 className={heading}>{tomorrow ? 'Na zítřek nejsou žádné objednávky' : 'Na dnešek nejsou žádné objednávky'}</h2>
+        <p className="t-body-l t-secondary">Nové objednávky z webu i z telefonu se tu objeví samy, {phone ? 'nic není potřeba obnovovat' : 'tablet není potřeba obnovovat'}.</p>
         {tomorrow ? (
-          <Button variant="secondary" size="lg" icon="arrow_back" fullWidth={phone} onClick={onToday}>
+          <Button variant="secondary" icon="arrow_back" fullWidth={phone} onClick={onToday}>
             Zpět na dnešek
           </Button>
         ) : (
-          <Button variant="secondary" size="lg" icon="calendar_today" fullWidth={phone} onClick={onTomorrow}>
+          <Button variant="secondary" icon="calendar_today" fullWidth={phone} onClick={onTomorrow}>
             Zobrazit zítřek
           </Button>
         )}
@@ -271,14 +277,10 @@ function DayState({ kind, phone, tomorrow, onRetry, onTomorrow, onToday }: { kin
     );
   }
   return (
-    <div className={phone ? styles.statePhone : styles.state} role={kind === 'error' ? 'alert' : 'status'}>
-      {phone ? (
-        <Icon name={icon} size={40} className={styles.stateIconPhone} />
-      ) : (
-        <span className={[styles.stateCircle, kind === 'error' ? styles.stateCircleError : ''].join(' ')}>
-          <Icon name={icon} size={32} />
-        </span>
-      )}
+    <div className={styles.state} role={kind === 'error' ? 'alert' : 'status'}>
+      <span className={[styles.stateCircle, kind === 'error' ? styles.stateCircleError : ''].join(' ')}>
+        <Icon name={kind === 'empty' ? 'receipt_long' : 'cloud_off'} size={32} />
+      </span>
       {body}
     </div>
   );

@@ -6,7 +6,7 @@ import styles from './SyncStatus.module.css';
 export function SyncStatus({ view, small = false, onRetry }: { view: SyncView; small?: boolean; onRetry: () => void }) {
   return (
     <button type="button" className={[styles.status, styles[view.tone], small ? styles.small : ''].join(' ')} onClick={onRetry} aria-live="polite" title="Odeslat a načíst znovu">
-      <Icon name={view.icon} size={small ? 16 : 20} spin={view.icon === 'progress_activity'} />
+      <Icon name={view.icon} size={20} spin={view.icon === 'progress_activity'} />
       <span>{view.text}</span>
     </button>
   );

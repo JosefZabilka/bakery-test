@@ -1,16 +1,31 @@
 import { ApiError } from '@admin/api/client';
-import { Badge } from '@admin/ui/Badge';
-import { Button } from '@admin/ui/Button';
-import { Checkbox } from '@admin/ui/Checkbox';
 import { Icon } from '@admin/ui/Icon';
-import { Skeleton } from '@admin/ui/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { workshopApi } from '../api/workshop';
 import type { Layout } from '../hooks';
-import { allItems, allPacked, clock, firstName, itemsWord, overlayOrder, relativeDay, remaining, shortTime, sortParts, STATUS_BADGE, type ViewItem, type ViewOrder, type ViewPart } from '../model';
+import {
+  allItems,
+  allPacked,
+  bulkOf,
+  itemMeta,
+  itemsWord,
+  ORDER_BADGE,
+  orderStage,
+  overlayOrder,
+  partSub,
+  pieces,
+  progressLine,
+  relativeDay,
+  shortTime,
+  sortParts,
+  type ViewItem,
+  type ViewPart,
+} from '../model';
 import type { Problem } from '../sync/queue';
 import { useSync, useSyncQueue } from '../sync/SyncContext';
+import { Button } from '../ui/Button';
+import { ProgressBar, Skel, StageIndicator, StatusBadge } from '../ui/kit';
 import { Notice } from './Notice';
 import { useTicks } from './ticks';
 import styles from './OrderDetail.module.css';
@@ -29,7 +44,9 @@ export function useOrder(id: number) {
   return useQuery({ queryKey: ['order', id], queryFn: () => workshopApi.order(id), refetchInterval: 30_000 });
 }
 
-/** T04 right / T13 / TM06–TM10: header, alerts, progress, parts with item rows. */
+type Ticks = ReturnType<typeof useTicks>;
+
+/** DL01–DL07 / DP02–DP04 / DM02–DM07: alerts, header, progress, parts with one next-step button per item. */
 export function OrderDetail({ id, layout, today, labelOf, onOpen, onBack }: Props) {
   const query = useOrder(id);
   const sync = useSync();
@@ -43,7 +60,16 @@ export function OrderDetail({ id, layout, today, labelOf, onOpen, onBack }: Prop
     if (query.isError) {
       return (
         <div className={styles.detail}>
-          <Notice tone="danger" large={!phone} bordered={phone} title={gone ? 'Objednávka už v seznamu není' : 'Objednávku se nepodařilo načíst'} actions={<Button size="lg" variant="secondary" icon={gone ? 'arrow_back' : 'refresh'} onClick={() => (gone ? onBack() : void query.refetch())}>{gone ? 'Zpět na objednávky' : 'Zkusit znovu'}</Button>}>
+          <Notice
+            tone="danger"
+            phone={phone}
+            title={gone ? 'Objednávka už v seznamu není' : 'Objednávku se nepodařilo načíst'}
+            actions={
+              <Button variant="secondary" icon={gone ? 'arrow_back' : 'refresh'} fullWidth={phone} onClick={() => (gone ? onBack() : void query.refetch())}>
+                {gone ? 'Objednávky' : 'Zkusit znovu'}
+              </Button>
+            }
+          >
             {gone ? 'Byla zrušena nebo přesunuta na jiný den.' : 'Zkontrolujte Wi-Fi. Další pokus proběhne sám za 30 s.'}
           </Notice>
         </div>
@@ -52,39 +78,42 @@ export function OrderDetail({ id, layout, today, labelOf, onOpen, onBack }: Prop
     return <DetailSkeleton />;
   }
 
-  const closed = gone || order.status === 'picked_up';
+  const stage = orderStage(gone ? 'cancelled' : order.status, order.progress);
+  const closed = stage === 'picked_up' || stage === 'cancelled';
+  const ready = stage === 'ready';
   const items = allItems(order);
   const device = phone ? 'Telefon' : 'Tablet';
   const deviceIn = phone ? 'telefonu' : 'tabletu';
+  const kind = order.fulfilment === 'delivery' ? 'Doručení' : 'Vyzvednutí';
   const nextLabel = order.nextOrderId ? labelOf(order.nextOrderId) : null;
-  const ready = order.status === 'ready' && order.progress.done;
-  const nextButton =
-    ready && order.nextOrderId ? (
-      <Button size="lg" icon="chevron_right" fullWidth={phone} className={styles.next} onClick={() => onOpen(order.nextOrderId as number)}>
-        {nextLabel ? `Další objednávka: ${nextLabel}` : 'Další objednávka'}
-      </Button>
-    ) : null;
   const sortedParts = sortParts(order.parts);
+  const nextPart = order.parts.find((p) => !p.progress.done);
+  const nextLine = !closed && !ready && nextPart ? `Další: Část ${order.parts.indexOf(nextPart) + 1}${nextPart.dueTime ? ` do ${shortTime(nextPart.dueTime)}` : ''}` : null;
+  const meta = [`${kind} ${relativeDay(order.pickupDate, today)} ${shortTime(order.window.start)} – ${shortTime(order.window.end)}`, `${items.length} ${itemsWord(items.length)}, ${pieces(order.progress.pieces.total)}`, order.large ? 'velká objednávka' : null].filter(Boolean).join(' · ');
 
   return (
     <div className={styles.detail}>
       {order.problems.map((p) => (
         <ProblemNotice key={p.id} problem={p} phone={phone} onDismiss={() => queue.dismissProblem(p.id)} />
       ))}
-      {gone ? (
-        <Notice tone="danger" large={!phone} bordered={phone} title={`Objednávka ${order.number} byla zrušena`}>
-          Odškrtávat ji už nejde. Vraťte se na seznam objednávek.
+      {stage === 'cancelled' ? (
+        <Notice tone="danger" phone={phone} title={`Objednávka ${order.number} byla zrušena`}>
+          Odškrtávat ji už nejde. Vyberte jinou objednávku.
+        </Notice>
+      ) : null}
+      {stage === 'picked_up' ? (
+        <Notice tone="info" phone={phone} title="Objednávka je vyzvednutá">
+          Zákazník si ji už odnesl, odškrtávat není potřeba.
         </Notice>
       ) : null}
       {!sync.online ? (
         <Notice
           tone="warning"
           icon="cloud_off"
-          large={!phone}
-          bordered={phone}
+          phone={phone}
           title={`${device} je offline`}
           actions={
-            <Button size="lg" variant="secondary" icon="refresh" onClick={() => void queue.flush().then(() => query.refetch())}>
+            <Button variant="secondary" icon="refresh" fullWidth={phone} onClick={() => void queue.flush().then(() => query.refetch())}>
               Odeslat teď
             </Button>
           }
@@ -94,11 +123,10 @@ export function OrderDetail({ id, layout, today, labelOf, onOpen, onBack }: Prop
       ) : sync.failing ? (
         <Notice
           tone="danger"
-          large={!phone}
-          bordered={phone}
+          phone={phone}
           title="Změny se zatím nepodařilo uložit"
           actions={
-            <Button size="lg" variant="secondary" icon="refresh" onClick={() => void queue.flush()}>
+            <Button variant="secondary" icon="refresh" fullWidth={phone} onClick={() => void queue.flush()}>
               Odeslat teď
             </Button>
           }
@@ -109,327 +137,243 @@ export function OrderDetail({ id, layout, today, labelOf, onOpen, onBack }: Prop
 
       <header className={styles.header}>
         <div className={styles.titleRow}>
-          <h2 className="t-tablet-title">
-            Objednávka {order.number} · {order.customerName}
+          <h2 className={phone ? 't-h3' : 't-h2'}>
+            {order.number} · {order.customerName}
           </h2>
-          <span className={styles.badges}>
-            <Badge tone={STATUS_BADGE[order.status].tone}>{STATUS_BADGE[order.status].label}</Badge>
-            {order.large ? <Badge tone="info">Velká</Badge> : null}
-          </span>
+          <StatusBadge tone={ORDER_BADGE[stage].tone}>{ORDER_BADGE[stage].label}</StatusBadge>
         </div>
-        <p className="t-body t-secondary">
-          {order.fulfilment === 'delivery' ? 'Doručení' : 'Vyzvednutí'} {relativeDay(order.pickupDate, today)} {shortTime(order.window.start)} – {shortTime(order.window.end)} · {items.length} {itemsWord(items.length)}, {order.progress.pieces.total} ks
-        </p>
+        <p className={[phone ? 't-small-l' : 't-body-l', 't-secondary'].join(' ')}>{meta}</p>
         {order.note ? (
           <p className={styles.note}>
-            <Icon name="warning" size={16} />
+            <Icon name="warning" size={20} />
             <span>{order.note}</span>
           </p>
         ) : null}
       </header>
 
-      {ready ? (
-        <>
-          <Notice tone="success" large={!phone} bordered={phone} title={`Objednávka je připravená k ${order.fulfilment === 'delivery' ? 'doručení' : 'vyzvednutí'}`}>
-            {allPacked(items.length)}{' '}
-            {order.queuedCount > 0 ? 'Zákazník dostane e-mail, až se změny odešlou.' : 'Zákazník dostal e-mail, že objednávka je připravená.'}
-          </Notice>
-          {phone ? (
-            <div className={styles.phoneNext}>
-              {nextButton}
-              <Button variant="text" size="lg" icon="arrow_back" fullWidth onClick={onBack}>
-                Zpět na objednávky
-              </Button>
-            </div>
-          ) : null}
-        </>
+      {!closed ? (
+        <section className={styles.progress} aria-label="Průběh">
+          <div className={styles.progressTop}>
+            <span className="t-body-l-strong">{progressLine(order.progress)}</span>
+            {nextLine ? <span className="t-small-l t-secondary">{nextLine}</span> : null}
+          </div>
+          <ProgressBar done={order.progress.items.done} total={order.progress.items.total} thick label="Zabaleno" />
+        </section>
       ) : null}
-      {order.status === 'picked_up' ? (
-        <Notice tone="info" large={!phone} bordered={phone} title="Objednávka je vyzvednutá">
-          Zákazník si ji už odnesl, odškrtávat ji není potřeba.
+
+      {ready ? (
+        <Notice
+          tone="success"
+          phone={phone}
+          title={`Objednávka je připravená k ${order.fulfilment === 'delivery' ? 'doručení' : 'vyzvednutí'}`}
+          actions={
+            order.nextOrderId ? (
+              <Button icon="arrow_forward" iconPosition="end" fullWidth={phone} onClick={() => onOpen(order.nextOrderId as number)}>
+                {nextLabel ? `Další objednávka: ${nextLabel}` : 'Další objednávka'}
+              </Button>
+            ) : null
+          }
+        >
+          {allPacked(items.length)} {order.queuedCount > 0 ? 'Zákazník dostane e-mail, až se změny odešlou.' : 'Zákazník dostal e-mail.'}
         </Notice>
       ) : null}
 
-      <ProgressCard order={order} />
-
       {order.parts.length === 0 ? (
-        <section className={styles.card} aria-label="Položky">
-          <div className={styles.plainHeader}>
-            <h3 className="t-tablet-body">Položky</h3>
-          </div>
-          {order.unassigned.map((i) => (
-            <ItemRow key={i.id} item={i} phone={phone} disabled={closed} ticks={ticks} />
-          ))}
-        </section>
+        <ItemsCard title="Položky" items={order.unassigned} phone={phone} closed={closed} ticks={ticks} />
       ) : (
         <>
           {sortedParts.map((p) => (
-            <PartCard key={p.id} part={p} index={order.parts.indexOf(p)} phone={phone} disabled={closed} ticks={ticks} expandedByDefault={phone && ready && p === lastDone(order.parts)} />
+            <PartCard key={p.id} part={p} index={order.parts.indexOf(p)} phone={phone} closed={closed} ticks={ticks} />
           ))}
-          {order.unassigned.length > 0 ? (
-            <section className={styles.card} aria-label="Ostatní položky">
-              <div className={styles.plainHeader}>
-                <h3 className="t-tablet-body">Ostatní položky</h3>
-              </div>
-              {order.unassigned.map((i) => (
-                <ItemRow key={i.id} item={i} phone={phone} disabled={closed} ticks={ticks} />
-              ))}
-            </section>
-          ) : null}
+          {order.unassigned.length > 0 ? <ItemsCard title="Ostatní položky" items={order.unassigned} phone={phone} closed={closed} ticks={ticks} /> : null}
         </>
       )}
-      {!phone ? nextButton : null}
     </div>
   );
 }
 
-function lastDone(parts: ViewPart[]): ViewPart | null {
-  let best: ViewPart | null = null;
-  let at = '';
-  for (const p of parts) {
-    const t = doneAt(p.items);
-    if (p.progress.done && t >= at) {
-      best = p;
-      at = t;
-    }
-  }
-  return best;
-}
-
-function doneAt(items: ViewItem[]): string {
-  return items.reduce((max, i) => (i.doneAt && i.doneAt > max ? i.doneAt : max), '');
-}
-
-function lastBy(items: ViewItem[]): string | null {
-  const at = doneAt(items);
-  return items.find((i) => i.doneAt === at)?.doneBy?.name ?? null;
-}
-
-function ProgressCard({ order }: { order: ViewOrder }) {
-  const p = order.progress;
-  const items = allItems(order);
-  const left = p.items.total - p.items.done;
-  const slot = `${shortTime(order.window.start)} – ${shortTime(order.window.end)}`;
-  let line: string;
-  if (p.done) {
-    const at = clock(doneAt(items) || null);
-    line = `Vše zabaleno${at ? ` v ${at}` : ''} · ${order.fulfilment === 'delivery' ? 'doručení' : 'vyzvednutí'} ${slot}`;
-  } else {
-    const next = order.parts.find((x) => !x.progress.done);
-    if (next) {
-      const n = order.parts.indexOf(next) + 1;
-      const partLeft = next.progress.items.total - next.progress.items.done;
-      line = `Další termín: Část ${n}${next.dueTime ? ` do ${shortTime(next.dueTime)}` : ''} · ${remaining(partLeft)}`;
-    } else {
-      line = `${order.fulfilment === 'delivery' ? 'Doručení' : 'Vyzvednutí'} ${slot} · ${remaining(left)}`;
-    }
-  }
+/** Ghost bulk shortcut of a card header («Vše upečeno (N)» / «Vše zabaleno (N)»), or null. */
+function bulkButton(items: ViewItem[], label: string, phone: boolean, ticks: Ticks) {
+  const bulk = bulkOf(items);
+  if (!bulk || bulk.kind === 'done') return null;
+  const text = bulk.kind === 'baked' ? `Vše upečeno (${bulk.count})` : `Vše zabaleno (${bulk.count})`;
   return (
-    <section className={styles.progress} aria-label="Průběh">
-      <div className={styles.progressTop}>
-        <span className="t-tablet-body">
-          {p.items.done} z {p.items.total} {p.items.total === 1 ? 'položky' : 'položek'} hotovo
-        </span>
-        <span className="t-tablet-body t-secondary">{p.percent} %</span>
+    <Button variant="text" icon="check" fullWidth={phone} aria-label={`${bulk.kind === 'baked' ? 'Vše upečeno' : 'Vše zabaleno'} – ${label}`} onClick={() => ticks.bulk(items, label, bulk.kind)}>
+      {text}
+    </Button>
+  );
+}
+
+/** Card of items outside parts («Položky» when the order has no parts). */
+function ItemsCard({ title, items, phone, closed, ticks }: { title: string; items: ViewItem[]; phone: boolean; closed: boolean; ticks: Ticks }) {
+  const action = closed ? null : bulkButton(items, title, phone, ticks);
+  return (
+    <section className={styles.card} aria-label={title}>
+      <div className={[styles.partHeader, styles.open].join(' ')}>
+        <div className={styles.partTitle}>
+          <h3 className="t-h4">{title}</h3>
+        </div>
+        {action && !phone ? action : null}
       </div>
-      <div className={styles.track} role="progressbar" aria-label="Hotovo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.percent}>
-        <span className={[styles.bar, p.done ? styles.barDone : ''].join(' ')} style={{ width: `${p.percent}%` }} />
-      </div>
-      <p className="t-body t-muted">{line}</p>
+      {action && phone ? <div className={[styles.bulkRow, styles.open].join(' ')}>{action}</div> : null}
+      {items.map((i) => (
+        <ItemRow key={i.id} item={i} phone={phone} closed={closed} ticks={ticks} />
+      ))}
     </section>
   );
 }
 
-type Ticks = ReturnType<typeof useTicks>;
-
-function PartCard({ part, index, phone, disabled, ticks, expandedByDefault }: { part: ViewPart; index: number; phone: boolean; disabled: boolean; ticks: Ticks; expandedByDefault: boolean }) {
-  const [expanded, setExpanded] = useState(expandedByDefault);
-  const p = part.progress;
-  const done = p.done;
+function PartCard({ part, index, phone, closed, ticks }: { part: ViewPart; index: number; phone: boolean; closed: boolean; ticks: Ticks }) {
+  const [expanded, setExpanded] = useState(false);
+  const done = part.progress.done;
   const open = !done || expanded;
-  const title = `Část ${index + 1}: ${part.name}`;
-  const badge = done ? <Badge tone="success">Hotovo</Badge> : <Badge tone={p.items.done === 0 ? 'neutral' : 'info'}>{`${p.items.done} z ${p.items.total} hotovo`}</Badge>;
-  const by = lastBy(part.items);
-  const sub = done
-    ? [phone ? `v ${clock(doneAt(part.items))}` : `Hotovo v ${clock(doneAt(part.items))}`, by].filter(Boolean).join(' · ')
-    : [part.dueTime ? `${phone ? 'do' : 'Hotovo do'} ${shortTime(part.dueTime)}` : null, part.baker ? `${phone ? '' : 'peče '}${part.baker.name}` : null].filter(Boolean).join(' · ');
-  const box = (
-    <span className={styles.box}>
-      {phone && done ? (
-        <Icon name="check" size={28} className={styles.doneIcon} />
-      ) : (
-        <Checkbox
-          size="lg"
-          label={<span className="visually-hidden">{done ? `Vrátit do výroby: ${title}` : `Část je hotová: ${title}`}</span>}
-          checked={done}
-          indeterminate={!done && p.items.done > 0}
-          disabled={disabled}
-          onChange={() => ticks.part(part, index, done ? 'reopen' : 'done')}
-        />
-      )}
-    </span>
-  );
-  const action = done ? (
-    open ? (
-      <Button variant={phone ? 'secondary' : 'text'} size="lg" icon="undo" disabled={disabled} fullWidth={phone} onClick={() => ticks.part(part, index, 'reopen')}>
-        Vrátit do výroby
-      </Button>
-    ) : phone ? null : (
-      <Button variant="text" size="lg" icon="keyboard_arrow_down" aria-expanded={false} onClick={() => setExpanded(true)}>
+  const label = `Část ${index + 1}`;
+  const title = `${label} · ${part.name}`;
+  const sub = partSub(part);
+  let action = null;
+  if (done && !open) {
+    action = phone ? null : (
+      <Button variant="text" icon="keyboard_arrow_down" iconPosition="end" aria-expanded={false} aria-label={`Zobrazit – ${title}`} onClick={() => setExpanded(true)}>
         Zobrazit
       </Button>
-    )
-  ) : (
-    <Button variant="secondary" size="lg" icon="check" disabled={disabled} fullWidth={phone} onClick={() => ticks.part(part, index, 'done')}>
-      Část je hotová
-    </Button>
-  );
+    );
+  } else if (done && !closed) {
+    action = (
+      <Button variant="text" icon="undo" fullWidth={phone} aria-label={`Vrátit do výroby – ${title}`} onClick={() => ticks.reopen(part, index)}>
+        Vrátit do výroby
+      </Button>
+    );
+  } else if (!closed) {
+    action = bulkButton(part.items, label, phone, ticks);
+  }
   const heading = (
-    <div className={styles.partTitle}>
-      <span className={styles.partNameRow}>
-        <h3 className="t-tablet-body">{title}</h3>
-        {phone ? null : badge}
-        {part.queued ? <Badge tone="warning">Čeká na odeslání</Badge> : null}
-      </span>
-      {phone ? (
-        <span className={styles.partNameRow}>
-          {badge}
-          {sub ? <span className="t-body t-secondary">{sub}</span> : null}
-        </span>
-      ) : sub ? (
-        <span className="t-body t-secondary">{sub}</span>
-      ) : null}
-    </div>
+    <span className={styles.partTitle}>
+      <h3 className="t-h4">{title}</h3>
+      <span className="t-small-l t-secondary">{sub}</span>
+    </span>
   );
+  const headerClass = [styles.partHeader, done ? styles.done : styles.open].join(' ');
 
   return (
     <section className={styles.card} aria-label={title}>
-      {phone ? (
-        <div className={[styles.partHeaderPhone, done && !open ? styles.partCollapsedPhone : ''].join(' ')}>
-          <div className={styles.partHeaderRow}>
-            {box}
-            {done && !open ? (
-              <button type="button" className={styles.expand} aria-expanded={false} onClick={() => setExpanded(true)}>
-                {heading}
-              </button>
-            ) : (
-              heading
-            )}
-          </div>
-          {action ? <div className={styles.indent}>{action}</div> : null}
-        </div>
-      ) : (
-        <div className={[styles.partHeader, done && !open ? styles.partCollapsed : ''].join(' ')}>
-          {box}
+      {phone && done && !open ? (
+        <button type="button" className={[headerClass, styles.expand].join(' ')} aria-expanded={false} onClick={() => setExpanded(true)}>
+          <StageIndicator stage="packed" />
           {heading}
-          {action}
+          <span className={styles.chevron}>
+            <Icon name="keyboard_arrow_down" />
+          </span>
+        </button>
+      ) : (
+        <div className={headerClass}>
+          {done ? <StageIndicator stage="packed" /> : null}
+          {heading}
+          {action && !phone ? action : null}
         </div>
       )}
-      {open ? part.items.map((i) => <ItemRow key={i.id} item={i} phone={phone} disabled={disabled} ticks={ticks} />) : null}
+      {action && phone ? <div className={[styles.bulkRow, done ? styles.done : styles.open].join(' ')}>{action}</div> : null}
+      {open ? part.items.map((i) => <ItemRow key={i.id} item={i} phone={phone} closed={closed} ticks={ticks} />) : null}
     </section>
   );
 }
 
-function ItemRow({ item, phone, disabled, ticks }: { item: ViewItem; phone: boolean; disabled: boolean; ticks: Ticks }) {
+/** One item: indicator · name + meta · quantity · the ONE next step (none when the order is closed). */
+function ItemRow({ item, phone, closed, ticks }: { item: ViewItem; phone: boolean; closed: boolean; ticks: Ticks }) {
   const conflict = item.problem;
   const packed = item.status === 'packed' && !conflict;
-  const who = [firstName(item.doneBy?.name), clock(item.doneAt)].filter(Boolean).join(' · ');
-  let state;
+  let action = null;
+  if (!closed) {
+    if (conflict) {
+      action = (
+        <Button icon="check" fullWidth={phone} aria-label={`Označit znovu: ${item.name}`} onClick={() => ticks.markAgain(item)}>
+          Označit znovu
+        </Button>
+      );
+    } else if (item.status === 'to_bake') {
+      action = (
+        <Button variant="secondary" icon="check" fullWidth={phone} aria-label={`Upečeno: ${item.name}`} onClick={() => ticks.tick(item, 'baked')}>
+          Upečeno
+        </Button>
+      );
+    } else if (item.status === 'baked') {
+      action = (
+        <Button variant="secondary" icon="check" fullWidth={phone} aria-label={`Zabaleno: ${item.name}`} onClick={() => ticks.tick(item, 'packed')}>
+          Zabaleno
+        </Button>
+      );
+    } else {
+      action = (
+        <Button variant="text" icon="undo" aria-label={`Vrátit: ${item.name}`} onClick={() => ticks.tick(item, 'undo')}>
+          Vrátit
+        </Button>
+      );
+    }
+  }
+
+  let meta;
   if (conflict) {
-    state = (
+    meta = (
       <span className={styles.conflictLine}>
         <Icon name="error" size={16} />
-        <span>{phone ? 'Neuloženo, mezitím se změnil počet' : `Neuloženo: počet se změnil na ${item.qty} ks`}</span>
+        <span>{phone ? `Neuloženo, počet je teď ${pieces(item.qty)}` : `Neuloženo: počet se změnil na ${pieces(item.qty)}`}</span>
+      </span>
+    );
+  } else if (item.queued) {
+    meta = (
+      <span className={styles.queuedLine}>
+        <Icon name="cloud_off" size={16} />
+        <span>{itemMeta(item)}</span>
       </span>
     );
   } else {
-    const stage = item.status === 'to_bake' ? <span className="t-body t-muted">K upečení</span> : <Badge tone={item.status === 'packed' ? 'success' : 'info'}>{item.status === 'packed' ? 'Zabaleno' : 'Upečeno'}</Badge>;
-    state = (
-      <>
-        <span className={styles.stateRow}>
-          {stage}
-          {!item.queued && !phone && who ? <span className="t-body t-muted">{who}</span> : null}
-        </span>
-        {item.queued ? (
-          <span className={styles.queuedLine}>
-            <Icon name="cloud_off" size={16} />
-            <span>Čeká na odeslání{who && !phone ? ` · ${who}` : ''}</span>
-          </span>
-        ) : null}
-        {phone && !item.queued && item.status !== 'to_bake' && who ? <span className="t-body t-muted">{packed ? `${item.qty} ks · ${who}` : who}</span> : null}
-      </>
-    );
+    meta = <span className="t-small-l t-muted">{phone && packed ? `${pieces(item.qty)} · ${itemMeta(item)}` : itemMeta(item)}</span>;
   }
-
-  const action = conflict ? (
-    <Button size="lg" icon="check" disabled={disabled} fullWidth={phone} onClick={() => ticks.markAgain(item)}>
-      Označit znovu
-    </Button>
-  ) : item.status === 'to_bake' ? (
-    <Button variant="secondary" size="lg" icon="check" disabled={disabled} fullWidth={phone} onClick={() => ticks.tick(item, 'baked')}>
-      Upečeno
-    </Button>
-  ) : item.status === 'baked' ? (
-    <Button size="lg" icon="check" disabled={disabled} fullWidth={phone} onClick={() => ticks.tick(item, 'packed')}>
-      Zabaleno
-    </Button>
-  ) : (
-    <Button variant="text" size="lg" icon={phone ? undefined : 'undo'} className={phone ? styles.undoPhone : undefined} disabled={disabled} onClick={() => ticks.tick(item, 'undo')}>
-      Vrátit
-    </Button>
+  const qtyInMeta = phone && packed && !item.queued;
+  const text = (
+    <span className={styles.itemText}>
+      <span className={['t-body-l-strong', packed ? 't-secondary' : ''].join(' ')}>{item.name}</span>
+      {meta}
+    </span>
   );
-
-  const checkbox =
-    phone && conflict ? (
-      <span className={styles.box} />
-    ) : (
-      <span className={styles.box}>
-        <Checkbox size="lg" label={<span className="visually-hidden">{`Zabaleno: ${item.name}`}</span>} checked={packed} disabled={disabled} onChange={() => (packed ? ticks.tick(item, 'undo') : conflict ? ticks.markAgain(item) : ticks.tick(item, 'packed'))} />
-      </span>
-    );
-  const name = <span className={['t-tablet-body', packed ? 't-muted' : ''].join(' ')}>{item.name}</span>;
-  const qty = <span className={['t-tablet-title', styles.qty, packed ? 't-muted' : ''].join(' ')}>{item.qty} ks</span>;
+  const qty = <span className={['t-h3', styles.qty, packed ? 't-muted' : ''].join(' ')}>{pieces(item.qty)}</span>;
+  const rowClass = [phone ? styles.itemPhone : styles.item, conflict ? styles.conflict : ''].join(' ');
 
   if (phone) {
+    const inline = packed && action;
     return (
-      <div className={[styles.itemPhone, conflict ? styles.conflict : ''].join(' ')}>
+      <div className={rowClass}>
         <div className={styles.itemPhoneRow}>
-          {checkbox}
-          <span className={styles.itemText}>
-            {name}
-            {state}
-          </span>
-          {packed ? action : qty}
+          <StageIndicator stage={item.status} />
+          {text}
+          {qtyInMeta ? null : qty}
+          {inline ? action : null}
         </div>
-        {packed ? null : <div className={styles.indent}>{action}</div>}
+        {action && !inline ? <div className={styles.phoneAction}>{action}</div> : null}
       </div>
     );
   }
   return (
-    <div className={[styles.item, conflict ? styles.conflict : ''].join(' ')}>
-      {checkbox}
-      <span className={styles.itemText}>
-        {name}
-        {state}
-      </span>
+    <div className={rowClass}>
+      <StageIndicator stage={item.status} />
+      {text}
       {qty}
-      <span className={styles.action}>{action}</span>
+      {closed ? null : <span className={styles.action}>{action}</span>}
     </div>
   );
 }
 
 function ProblemNotice({ problem, phone, onDismiss }: { problem: Problem; phone: boolean; onDismiss: () => void }) {
   const ok = (
-    <Button variant="text" size="lg" onClick={onDismiss}>
+    <Button variant="text" onClick={onDismiss}>
       Rozumím
     </Button>
   );
-  const common = { tone: 'danger' as const, large: !phone, bordered: phone };
+  const common = { tone: 'danger' as const, phone };
   switch (problem.code) {
     case 'qty_changed':
       return (
         <Notice {...common} title={`${problem.productName} – změna se neuložila`}>
-          Počet se mezitím změnil{problem.oldQty !== null && problem.newQty !== null ? ` z ${problem.oldQty} na ${problem.newQty} ks` : ''}. Zkontrolujte, kolik jich je, a označte položku znovu.
+          Počet se mezitím změnil{problem.oldQty !== null && problem.newQty !== null ? ` z ${problem.oldQty} na ${pieces(problem.newQty)}` : ''}. Zkontrolujte, kolik jich je, a označte položku znovu.
         </Notice>
       );
     case 'item_removed':
@@ -453,29 +397,38 @@ function ProblemNotice({ problem, phone, onDismiss }: { problem: Problem; phone:
   }
 }
 
-/** T08 / TM11 detail skeleton. */
+/** DL08 / DM05: header, progress and two part cards as skeletons. */
 export function DetailSkeleton() {
   return (
     <div className={styles.detail} role="status" aria-busy="true">
       <span className="visually-hidden">Načítám objednávku…</span>
       <div className={styles.header} aria-hidden="true">
-        <Skeleton width={420} height={28} />
-        <Skeleton width={300} height={16} />
+        <Skel width={420} height={32} />
+        <Skel width={320} height={20} />
       </div>
       <div className={styles.progress} aria-hidden="true">
-        <Skeleton width={220} height={24} />
-        <Skeleton height={12} />
-        <Skeleton width={260} height={16} />
+        <Skel width={240} height={24} />
+        <Skel height={8} shape="bar" />
       </div>
-      <div className={styles.card} aria-hidden="true">
-        <div className={styles.skeletonPart}>
-          <Skeleton width={28} height={28} />
-          <span className={styles.skeletonCol}>
-            <Skeleton width={240} height={20} />
-            <Skeleton width={180} height={14} />
-          </span>
+      {[3, 2].map((rows) => (
+        <div key={rows} className={styles.card} aria-hidden="true">
+          <div className={[styles.partHeader, styles.open].join(' ')}>
+            <span className={styles.partTitle}>
+              <Skel width={260} height={24} />
+              <Skel width={200} height={16} />
+            </span>
+          </div>
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className={styles.item}>
+              <Skel width={32} height={32} shape="circle" />
+              <span className={styles.itemText}>
+                <Skel width={200} height={20} />
+                <Skel width={120} height={16} />
+              </span>
+            </div>
+          ))}
         </div>
-      </div>
+      ))}
     </div>
   );
 }
