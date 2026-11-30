@@ -7,6 +7,7 @@ namespace Bakery\Reservations;
 use Bakery\Account\CustomerSession;
 use Bakery\Audit\AuditLog;
 use Bakery\Auth\StaffSession;
+use Bakery\Catalog\ProductService;
 use Bakery\Delivery\DeliveryRepository;
 use Bakery\Delivery\DeliveryService;
 use Bakery\Http\ApiError;
@@ -517,7 +518,7 @@ final class ReservationService
 
     private function onWeb(int $productId): bool
     {
-        return Database::run($this->pdo, 'SELECT 1 FROM products WHERE id = ? AND visible_on_web = 1 AND deleted_at IS NULL', [$productId])->fetch() !== false;
+        return Database::run($this->pdo, 'SELECT 1 FROM products p WHERE p.id = ? AND ' . ProductService::ON_WEB, [$productId])->fetch() !== false;
     }
 
     /** @param list<array<string, mixed>> $items */

@@ -146,7 +146,7 @@ final class AppFactory
 
             // Admin: every route needs a staff session (CSRF bound to it) and its permission.
             $admin = static fn(): AdminActions => new AdminActions($services);
-            $can = static fn(string $permission): RequirePermission => new RequirePermission($permission);
+            $can = static fn(string $permission, string ...$or): RequirePermission => new RequirePermission($permission, ...$or);
             $customers = static fn(): CustomerAdminActions => new CustomerAdminActions($services);
             $stats = static fn(): StatsActions => new StatsActions($services);
             $settings = static fn(): SettingsActions => new SettingsActions($services);
@@ -194,7 +194,13 @@ final class AppFactory
                 $g->post("/products/{$id}/photo", static fn($rq, $rs, $a) => $admin()->productPhoto($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
                 $g->put("/products/{$id}/limits/{$date}", static fn($rq, $rs, $a) => $admin()->productDayLimit($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
 
-                $g->get('/categories', static fn($rq, $rs) => $admin()->categories($rq, $rs))->add($can(P::WEB_MANAGE));
+                // Kategorie (T-1193): the list serves both Produkty › Kategorie and Kategorie na webu.
+                $g->get('/categories', static fn($rq, $rs) => $admin()->categories($rq, $rs))->add($can(P::PRODUCTS_MANAGE, P::WEB_MANAGE));
+                $g->post('/categories', static fn($rq, $rs) => $admin()->createCategory($rq, $rs))->add($can(P::PRODUCTS_MANAGE));
+                $g->put('/categories/order', static fn($rq, $rs) => $admin()->reorderCategories($rq, $rs))->add($can(P::PRODUCTS_MANAGE));
+                $g->patch("/categories/{$id}", static fn($rq, $rs, $a) => $admin()->renameCategory($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+                $g->post("/categories/{$id}/{action:archive|restore}", static fn($rq, $rs, $a) => $admin()->archiveCategory($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
+                $g->delete("/categories/{$id}", static fn($rq, $rs, $a) => $admin()->deleteCategory($rq, $rs, $a))->add($can(P::PRODUCTS_MANAGE));
                 $g->get("/categories/{$id}", static fn($rq, $rs, $a) => $admin()->category($rq, $rs, $a))->add($can(P::WEB_MANAGE));
                 $g->put("/categories/{$id}", static fn($rq, $rs, $a) => $admin()->updateCategory($rq, $rs, $a))->add($can(P::WEB_MANAGE));
                 $g->post("/categories/{$id}/photo", static fn($rq, $rs, $a) => $admin()->categoryPhoto($rq, $rs, $a))->add($can(P::WEB_MANAGE));

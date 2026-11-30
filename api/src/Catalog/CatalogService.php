@@ -44,12 +44,18 @@ final class CatalogService
         private readonly AuditLog $audit,
     ) {}
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * Categories the website shows, in the admin's order: not archived or deleted, with at least
+     * one visible product (T-1193: a new category appears with its first product).
+     *
+     * @return list<array<string, mixed>>
+     */
     public function categories(): array
     {
         $rows = Database::all($this->pdo, 'SELECT c.*, COUNT(p.id) AS product_count FROM product_categories c
             LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL AND p.visible_on_web = 1
-            GROUP BY c.id ORDER BY c.sort, c.id');
+            WHERE c.archived_at IS NULL AND c.deleted_at IS NULL
+            GROUP BY c.id HAVING COUNT(p.id) > 0 ORDER BY c.sort, c.id');
 
         return array_map(fn(array $r): array => $this->categoryView($r), $rows);
     }
@@ -96,7 +102,7 @@ final class CatalogService
     public function productPage(string $slug, ?\DateTimeImmutable $requested): array
     {
         $row = Database::run($this->pdo, 'SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p
-            JOIN product_categories c ON c.id = p.category_id WHERE p.slug = ? AND p.deleted_at IS NULL AND p.visible_on_web = 1', [$slug])->fetch();
+            JOIN product_categories c ON c.id = p.category_id WHERE p.slug = ? AND ' . ProductService::ON_WEB, [$slug])->fetch();
         if (!is_array($row)) {
             throw new ApiError(404, 'not_found', 'Tento produkt jsme nenašli. Možná ho už nepečeme.');
         }
@@ -208,21 +214,34 @@ final class CatalogService
         ];
     }
 
-    /** @return list<array<string, mixed>> admin list for the category form */
-    public function adminCategories(): array
+    /**
+     * Admin list (Kategorie, Kategorie na webu): every category that isn't deleted, active ones in
+     * their order, archived ones after. productCount = visible on the website, productTotal = all
+     * products that aren't deleted (they block a plain delete).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function adminCategories(?int $id = null): array
     {
-        return $this->categories();
+        $rows = Database::all($this->pdo, 'SELECT c.*, COUNT(p.id) AS product_total,
+                COALESCE(SUM(CASE WHEN p.visible_on_web = 1 THEN 1 ELSE 0 END), 0) AS product_count
+            FROM product_categories c LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL
+            WHERE c.deleted_at IS NULL' . ($id === null ? '' : ' AND c.id = ?') . '
+            GROUP BY c.id ORDER BY (c.archived_at IS NOT NULL), c.sort, c.id', $id === null ? [] : [$id]);
+
+        return array_map(fn(array $r): array => $this->categoryView($r) + [
+            'sort' => (int) $r['sort'],
+            'productTotal' => (int) $r['product_total'],
+            'archivedAt' => $r['archived_at'] === null ? null : (new \DateTimeImmutable((string) $r['archived_at'], new \DateTimeZone('UTC')))->setTimezone(PickupCalendar::tz())->format(DATE_ATOM),
+            // On the website = not archived and at least one visible product (same rule as categories()).
+            'onWeb' => $r['archived_at'] === null && (int) $r['product_count'] > 0,
+        ], $rows);
     }
 
     /** @return array<string, mixed> */
     public function adminCategory(int $id): array
     {
-        foreach ($this->categories() as $c) {
-            if ($c['id'] === $id) {
-                return $c;
-            }
-        }
-        throw new ApiError(404, 'not_found', 'Kategorie nenalezena.');
+        return $this->adminCategories($id)[0] ?? throw new ApiError(404, 'not_found', 'Kategorie nenalezena.');
     }
 
     /**
@@ -453,7 +472,7 @@ final class CatalogService
     /** @return array<string, mixed> */
     private function categoryRow(int $id, bool $forUpdate = false): array
     {
-        $row = Database::run($this->pdo, 'SELECT * FROM product_categories WHERE id = ?' . ($forUpdate ? ' FOR UPDATE' : ''), [$id])->fetch();
+        $row = Database::run($this->pdo, 'SELECT * FROM product_categories WHERE id = ? AND deleted_at IS NULL' . ($forUpdate ? ' FOR UPDATE' : ''), [$id])->fetch();
         if (!is_array($row)) {
             throw new ApiError(404, 'not_found', 'Kategorie nenalezena.');
         }

@@ -13,6 +13,7 @@ use Bakery\Auth\LoginThrottle;
 use Bakery\Auth\SessionStore;
 use Bakery\Auth\StaffAuthService;
 use Bakery\Catalog\CatalogService;
+use Bakery\Catalog\CategoryService;
 use Bakery\Catalog\Media;
 use Bakery\Catalog\PhotoProcessor;
 use Bakery\Catalog\ProductService;
@@ -340,6 +341,11 @@ final class Services
         $media = $this->media();
 
         return new CatalogService($this->pdo(), $this->clock, $this->settings(), $this->calendar(), $this->stock(), $this->products(), $this->shop(), $media, new PhotoProcessor($media), $this->audit());
+    }
+
+    public function categories(): CategoryService
+    {
+        return new CategoryService($this->pdo(), $this->clock, $this->audit(), $this->catalog());
     }
 
     public function pickupSettings(): PickupSettingsService

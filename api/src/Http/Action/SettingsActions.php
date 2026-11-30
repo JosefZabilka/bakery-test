@@ -126,7 +126,33 @@ final class SettingsActions
 
     public function connection(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        return Json::respond($response, ['status' => $this->services->webTraffic()->status()]);
+        return Json::respond($response, ['status' => $this->services->webTraffic()->status(), 'installation' => $this->installation()]);
+    }
+
+    /**
+     * Addresses of this installation for «Napojení na web» (T-1193): the system (API, admin) from
+     * ADMIN_URL that the installer writes as <system>/admin, the customer website from settings
+     * web_url (else WEB_URL). null = not known, the guide shows no snippets then.
+     *
+     * @return array{systemUrl: string|null, apiUrl: string|null, adminUrl: string|null, webUrl: string|null}
+     */
+    private function installation(): array
+    {
+        $origin = static function (string $url): ?string {
+            $url = rtrim(trim($url), '/');
+
+            return preg_match('~^https?://[^/\s?#]+(/[^\s?#]*)?$~', $url) === 1 ? $url : null;
+        };
+        $admin = $origin($this->services->config->get('ADMIN_URL', ''));
+        $system = $admin === null ? null : (preg_replace('~/admin$~', '', $admin) ?? $admin);
+        $web = $origin($this->services->settings()->get('web_url')) ?? $origin($this->services->config->get('WEB_URL', ''));
+
+        return [
+            'systemUrl' => $system,
+            'apiUrl' => $system === null ? null : $system . '/api/v1',
+            'adminUrl' => $admin,
+            'webUrl' => $web,
+        ];
     }
 
     public function checkConnection(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bakery\Pickup;
 
+use Bakery\Catalog\ProductService;
 use Bakery\Catalog\Stock;
 use Bakery\Delivery\DeliveryRepository;
 use Bakery\Delivery\DeliveryRules;
@@ -163,7 +164,7 @@ final class ShopService
         $ids = array_column($check->lines, 'productId');
         $rows = $ids === [] ? [] : Database::all(
             $this->pdo,
-            'SELECT id FROM products WHERE id IN (' . Database::placeholders($ids) . ') AND visible_on_web = 1 AND deleted_at IS NULL',
+            'SELECT p.id FROM products p WHERE p.id IN (' . Database::placeholders($ids) . ') AND ' . ProductService::ON_WEB,
             $ids,
         );
         $onWeb = array_map('intval', array_column($rows, 'id'));

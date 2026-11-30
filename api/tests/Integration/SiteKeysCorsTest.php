@@ -92,6 +92,13 @@ final class SiteKeysCorsTest extends AdminPhase4TestCase
         self::assertSame('connected', $status['state']);
         self::assertSame(self::PARTNER, $status['lastOrigin']);
         self::assertSame(['accepted' => 2, 'rejected' => 0, 'reservations' => 1], $status['today']);
+        // «Napojení na web» fills its snippets with these (T-1193): system from ADMIN_URL, web from settings.
+        self::assertSame([
+            'systemUrl' => 'http://localhost:5181',
+            'apiUrl' => 'http://localhost:5181/api/v1',
+            'adminUrl' => 'http://localhost:5181/admin',
+            'webUrl' => 'https://pekarnaulipy.cz',
+        ], $this->getJson('/api/v1/admin/web-connection')['installation']);
         self::assertNotNull($this->getJson('/api/v1/admin/site-keys')['keys'][0]['lastUsedAt']);
 
         $check = $this->send('POST', '/api/v1/admin/web-connection/check', ['url' => 'https://www.partner.cz/objednavky'], 200)['check'];

@@ -209,7 +209,8 @@ final class CatalogTest extends ShopTestCase
         $this->cookies = [];
         $this->login('vedouci@test.cz', 'vedouci-heslo-123');
         self::assertSame(403, $this->request('PUT', '/api/v1/admin/categories/1', ['lead' => 'Ne'])->getStatusCode());
-        self::assertSame(403, $this->request('GET', '/api/v1/admin/categories')->getStatusCode());
+        // The list itself is shared with Produkty › Kategorie (products.manage, T-1193).
+        self::assertSame(200, $this->request('GET', '/api/v1/admin/categories')->getStatusCode());
     }
 
     public function testAdminCategoryPhotoUpload(): void

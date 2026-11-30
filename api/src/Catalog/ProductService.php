@@ -22,6 +22,11 @@ final class ProductService
     public const MAX_PRICE = 100_000;
     public const MAX_ALT = 200;
     public const MAX_LIMIT = 10_000;
+    /**
+     * Products the website shows (alias `p`): not deleted, «Na webu» on and in a category that is
+     * neither archived nor deleted (T-1193). Reservations check the same thing.
+     */
+    public const ON_WEB = 'p.deleted_at IS NULL AND p.visible_on_web = 1 AND p.category_id IN (SELECT wc.id FROM product_categories wc WHERE wc.archived_at IS NULL AND wc.deleted_at IS NULL)';
 
     public function __construct(
         private readonly \PDO $pdo,
@@ -49,13 +54,15 @@ final class ProductService
         }
         $rows = Database::all($this->pdo, $sql . ' ORDER BY c.sort, p.sort, p.name', $params);
 
-        $counts = Database::all($this->pdo, 'SELECT c.slug, c.name, COUNT(p.id) AS n FROM product_categories c
-            LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL GROUP BY c.id ORDER BY c.sort');
+        // Deleted categories are gone; archived ones stay at the end (their products still exist).
+        $counts = Database::all($this->pdo, 'SELECT c.slug, c.name, c.archived_at, COUNT(p.id) AS n FROM product_categories c
+            LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL WHERE c.deleted_at IS NULL
+            GROUP BY c.id, c.slug, c.name, c.archived_at, c.sort ORDER BY (c.archived_at IS NOT NULL), c.sort, c.id');
 
         return [
             'date' => ($date ?? $this->calendar->today())->format('Y-m-d'),
             'products' => $this->views($rows, $date),
-            'categories' => array_map(static fn(array $c): array => ['slug' => $c['slug'], 'name' => $c['name'], 'count' => (int) $c['n']], $counts),
+            'categories' => array_map(static fn(array $c): array => ['slug' => $c['slug'], 'name' => $c['name'], 'count' => (int) $c['n'], 'archived' => $c['archived_at'] !== null], $counts),
             'total' => array_sum(array_map(static fn(array $c): int => (int) $c['n'], $counts)),
         ];
     }
@@ -72,9 +79,10 @@ final class ProductService
      */
     public function create(array $body, StaffSession $staff, string $ip): array
     {
-        $data = $this->validate($body, null);
-
-        return Database::transaction($this->pdo, function () use ($data, $staff, $ip): array {
+        return Database::transaction($this->pdo, function () use ($body, $staff, $ip): array {
+            // Inside the transaction: the category lookup takes a shared lock, so a category being
+            // deleted right now can't receive a new product (CatalogService::deleteCategory locks it).
+            $data = $this->validate($body, null);
             $now = $this->clock->nowDb();
             $sort = (int) Database::run($this->pdo, 'SELECT COALESCE(MAX(sort), 0) + 1 FROM products WHERE category_id = ?', [$data['category_id']])->fetchColumn();
             Database::run($this->pdo, 'INSERT INTO products (category_id, name, slug, description, allergens, weight_g, price_czk, default_daily_limit, visible_on_web, featured, photo_alt, sort, created_at)
@@ -240,7 +248,7 @@ final class ProductService
     public function offerWhere(\DateTimeImmutable $date, string $where = '1 = 1', array $params = [], string $order = 'c.sort, p.sort, p.name', ?int $limit = null): array
     {
         $sql = 'SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p JOIN product_categories c ON c.id = p.category_id
-            WHERE p.deleted_at IS NULL AND p.visible_on_web = 1 AND (' . $where . ') ORDER BY ' . $order . ($limit === null ? '' : ' LIMIT ' . max(1, $limit));
+            WHERE ' . self::ON_WEB . ' AND (' . $where . ') ORDER BY ' . $order . ($limit === null ? '' : ' LIMIT ' . max(1, $limit));
 
         return $this->offerCards(Database::all($this->pdo, $sql, $params), $date);
     }
@@ -308,7 +316,7 @@ final class ProductService
         }
         if ($create || array_key_exists('category', $body)) {
             $slug = $body['category'] ?? null;
-            $categoryId = is_string($slug) ? Database::run($this->pdo, 'SELECT id FROM product_categories WHERE slug = ?', [$slug])->fetchColumn() : false;
+            $categoryId = is_string($slug) ? Database::run($this->pdo, 'SELECT id FROM product_categories WHERE slug = ? AND deleted_at IS NULL LOCK IN SHARE MODE', [$slug])->fetchColumn() : false;
             if ($categoryId === false) {
                 $fields['category'] = 'Vyberte kategorii.';
             }
@@ -417,6 +425,9 @@ final class ProductService
             if (($row['deleted_at'] !== null) === $deleted) {
                 return $this->get($id);
             }
+            if (!$deleted && $row['category_deleted_at'] !== null) {
+                throw new ApiError(409, 'category_deleted', 'Kategorie tohoto produktu je smazaná, produkt už nejde obnovit. Přidejte ho znovu do jiné kategorie.');
+            }
             Database::run($this->pdo, 'UPDATE products SET deleted_at = ?, updated_at = ? WHERE id = ?', [$deleted ? $this->clock->nowDb() : null, $this->clock->nowDb(), $id]);
             $this->audit->record(
                 $staff->userId,
@@ -435,7 +446,7 @@ final class ProductService
     /** @return array<string, mixed> */
     private function row(int $id, bool $forUpdate = false): array
     {
-        $row = Database::run($this->pdo, 'SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p
+        $row = Database::run($this->pdo, 'SELECT p.*, c.slug AS category_slug, c.name AS category_name, c.deleted_at AS category_deleted_at FROM products p
             JOIN product_categories c ON c.id = p.category_id WHERE p.id = ?' . ($forUpdate ? ' FOR UPDATE' : ''), [$id])->fetch();
         if (!is_array($row)) {
             throw new ApiError(404, 'not_found', 'Produkt nenalezen.');

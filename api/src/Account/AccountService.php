@@ -187,7 +187,7 @@ final class AccountService
         $limit = self::positiveInt($limit, 2, 8);
         $ids = array_values(array_map('intval', Database::run($this->pdo, 'SELECT i.product_id FROM reservation_items i
             JOIN reservations r ON r.id = i.reservation_id
-            JOIN products p ON p.id = i.product_id AND p.deleted_at IS NULL AND p.visible_on_web = 1
+            JOIN products p ON p.id = i.product_id AND ' . ProductService::ON_WEB . '
             WHERE (r.customer_id = ? OR r.customer_email = ?) AND r.status <> \'cancelled\'
             GROUP BY i.product_id ORDER BY SUM(i.qty) DESC, MAX(r.pickup_date) DESC, i.product_id LIMIT ' . $limit, [
             $customer->customerId, $customer->email,

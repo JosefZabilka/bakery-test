@@ -29,7 +29,8 @@ final class Stock
         }
         $active = PickupCalendar::ACTIVE;
         $params = [$date->format('Y-m-d'), (int) $date->format('N'), $date->format('Y-m-d'), ...$active, $excludeReservationId ?? 0];
-        $sql = 'SELECT p.id, p.name, p.price_czk, p.default_daily_limit, p.visible_on_web,
+        // visible_on_web = what the website may sell: also off in an archived/deleted category (T-1193).
+        $sql = 'SELECT p.id, p.name, p.price_czk, p.default_daily_limit, (' . ProductService::ON_WEB . ') AS visible_on_web,
                 l.product_id IS NOT NULL AS has_override, l.daily_limit AS day_limit,
                 b.product_id IS NOT NULL AS bakes, COALESCE(s.reserved, 0) AS reserved
             FROM products p

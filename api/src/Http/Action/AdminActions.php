@@ -243,6 +243,42 @@ final class AdminActions
         return Json::respond($response, ['category' => $category]);
     }
 
+    public function createCategory(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, ['category' => $this->services->categories()->create(Json::body($request), $this->staff($request), Json::ip($request))], 201);
+    }
+
+    public function reorderCategories(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return Json::respond($response, ['categories' => $this->services->categories()->reorder(Json::body($request), $this->staff($request), Json::ip($request))]);
+    }
+
+    /** @param array<string, string> $args */
+    public function renameCategory(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return Json::respond($response, ['category' => $this->services->categories()->rename((int) $args['id'], Json::body($request), $this->staff($request), Json::ip($request))]);
+    }
+
+    /** @param array<string, string> $args */
+    public function archiveCategory(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $categories = $this->services->categories();
+        $category = $args['action'] === 'archive'
+            ? $categories->archive((int) $args['id'], $this->staff($request), Json::ip($request))
+            : $categories->restore((int) $args['id'], $this->staff($request), Json::ip($request));
+
+        return Json::respond($response, ['category' => $category]);
+    }
+
+    /** @param array<string, string> $args */
+    public function deleteCategory(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        // The body is optional (an empty category needs none).
+        $body = $request->getParsedBody();
+
+        return Json::respond($response, $this->services->categories()->delete((int) $args['id'], is_array($body) ? $body : [], $this->staff($request), Json::ip($request)));
+    }
+
     /** @param array<string, string> $args */
     public function categoryPhoto(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
