@@ -64,9 +64,19 @@ export function idempotencyKeyFor(body: unknown): string {
   const fingerprint = JSON.stringify(body);
   const stored = read<{ fingerprint: string; key: string }>(IDEMPOTENCY);
   if (stored && stored.fingerprint === fingerprint) return stored.key;
-  const key = `web-${crypto.randomUUID()}`;
+  const key = `web-${randomHex()}`;
   write(IDEMPOTENCY, { fingerprint, key });
   return key;
+}
+
+/**
+ * 32 hex chars from crypto.getRandomValues. Not crypto.randomUUID: browsers only offer that on https
+ * (and localhost), so on a website served over plain http every order failed before it was sent.
+ */
+export function randomHex(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function forgetIdempotencyKey(): void {

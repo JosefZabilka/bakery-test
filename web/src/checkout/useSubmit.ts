@@ -23,6 +23,8 @@ export type SubmitProblem =
 
 const DELIVERY_DAY_CODES = ['delivery_unavailable', 'delivery_paused', 'delivery_deadline_passed', 'delivery_day_unavailable'];
 
+export const SUBMIT_FAILED = 'Rezervaci se nepodařilo odeslat. Zkuste to prosím znovu, nebo nám zavolejte.';
+
 /** Sends the reservation (W-M13) and turns the answers into W-M14 / W-M15 states. */
 export function useSubmitReservation() {
   const navigate = useNavigate();
@@ -33,7 +35,12 @@ export function useSubmitReservation() {
   const inFlight = useRef(false);
 
   const handleError = (e: unknown) => {
-    if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) {
+    if (!(e instanceof ApiError)) {
+      // Not an answer of the server (that is always an ApiError, status 0 = no connection): a bug on
+      // this page. Saying «Spojení se přerušilo» would send people retrying in vain.
+      console.error('reservation submit', e);
+      setProblem({ kind: 'other', message: SUBMIT_FAILED });
+    } else if (e.status === 0 || e.status >= 500) {
       setProblem({ kind: 'network' });
     } else if (e.code === 'stock_changed') {
       const check = e.extra.cart as CartCheck | undefined;

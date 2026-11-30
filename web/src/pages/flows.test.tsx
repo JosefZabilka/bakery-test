@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cart } from '../cart/cart';
 import { day, fakeApi, product, reservation, SETTINGS } from '../test/fakeApi';
 import { renderAt } from '../test/renderApp';
@@ -102,6 +102,56 @@ describe('guest checkout (Kontakt step)', () => {
     const keys = api.calls.filter((c) => c.path === '/public/reservations').map((c) => c.headers['Idempotency-Key']);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  describe('website on plain http (no secure context)', () => {
+    // Browsers leave crypto.randomUUID undefined outside https/localhost; getRandomValues stays.
+    const real = globalThis.crypto;
+    beforeEach(() => {
+      vi.stubGlobal('crypto', { getRandomValues: real.getRandomValues.bind(real), subtle: real.subtle });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('T1200: the order is sent with an idempotency key made without crypto.randomUUID', async () => {
+      expect((globalThis.crypto as Partial<Crypto>).randomUUID).toBeUndefined();
+      const api = fakeApi({
+        ...base,
+        'POST /public/cart/validate': () => ({ status: 200, body: CHECK(2) }),
+        'POST /public/reservations': () => ({ status: 201, body: { reservation: reservation() } }),
+      });
+      const user = userEvent.setup();
+      const { router } = renderAt('/kontakt');
+      await fillContact(user);
+      await user.click(screen.getByRole('button', { name: 'Odeslat rezervaci' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/potvrzeni'));
+      const keys = api.calls.filter((c) => c.path === '/public/reservations').map((c) => c.headers['Idempotency-Key']);
+      expect(keys).toHaveLength(1);
+      expect(keys[0]).toMatch(/^web-[0-9a-f]{32}$/);
+      expect(screen.queryByText(/Spojení se přerušilo/)).toBeNull();
+    });
+  });
+
+  it('T1200: a bug on the page is not reported as a broken connection', async () => {
+    const api = fakeApi({ ...base, 'POST /public/cart/validate': () => ({ status: 200, body: CHECK(2) }) });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderAt('/kontakt');
+    await fillContact(user);
+    vi.stubGlobal('crypto', {}); // the key can't be made: a TypeError in our own code
+    try {
+      await user.click(screen.getByRole('button', { name: 'Odeslat rezervaci' }));
+      expect(await screen.findByText('Rezervaci se nepodařilo odeslat. Zkuste to prosím znovu, nebo nám zavolejte.')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(screen.queryByText(/Spojení se přerušilo/)).toBeNull();
+    expect(spy).toHaveBeenCalledWith('reservation submit', expect.any(TypeError));
+    expect(api.calls.some((c) => c.path === '/public/reservations')).toBe(false);
+    spy.mockRestore();
   });
 
   it('W-M12: empty submit lists the fields and sends nothing', async () => {
