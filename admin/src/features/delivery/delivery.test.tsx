@@ -81,9 +81,9 @@ describe('Nastavení › Doručení (D11–D18)', () => {
     expect(screen.getAllByText('Velké objednávky dovezeme')).toHaveLength(2);
     expect(screen.getByText('99 Kč, od 3 000 Kč zdarma')).toBeInTheDocument();
     expect(screen.getByText('den předem do 18:00')).toBeInTheDocument();
-    expect(screen.getByText('e-mailem do 2 hodin')).toBeInTheDocument();
+    expect(screen.queryByText('e-mailem do 2 hodin')).toBeNull(); // T1200: the website no longer promises it
     expect(screen.getByText(/Přidejte ještě zboží za 340 Kč, nebo si objednávku vyzvedněte osobně\./)).toBeInTheDocument();
-    expect(screen.getByText('Můžete požádat o doručení. Potvrdíme ho e-mailem do 2 hodin.')).toBeInTheDocument();
+    expect(screen.getByText('Tuhle objednávku vám můžeme přivézt.')).toBeInTheDocument();
     // Tento týden.
     const week = screen.getByRole('heading', { name: 'Tento týden' }).closest('section') as HTMLElement;
     expect(within(week).getByText('1 (mimo oblast)')).toBeInTheDocument();

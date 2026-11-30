@@ -218,7 +218,7 @@ export function cartText(state: WebState, o: { min: number; missing: number; rep
     case 'below':
       return `Doručení je možné od ${czk(o.min)}. Přidejte ještě zboží za ${czk(o.missing)}, nebo si objednávku vyzvedněte osobně.`;
     case 'reached':
-      return `Můžete požádat o doručení. Potvrdíme ho e-mailem ${replyLabel(o.replyHours)}.`;
+      return 'Tuhle objednávku vám můžeme přivézt.';
     case 'paused':
       // dayLong ends with a dot («úterý 8. 12.»), so the sentence ends with it.
       return `Doručení je dočasně nedostupné${o.resumesOn ? `, znovu vozíme od ${dayLong(o.resumesOn)}` : '.'} Vyzvednete si ${pickupPlace(o.street)}.`;

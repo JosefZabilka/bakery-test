@@ -500,7 +500,6 @@ function SettingsForm({ saved }: { saved: DeliverySettings }) {
                   <PreviewRow label="Kam">{areaLabel(form.zones.filter((z) => !blankZone(z)).length)}</PreviewRow>
                   <PreviewRow label="Objednat">{deadlinePreview(form.orderDeadline)}</PreviewRow>
                   <PreviewRow label="Dovezeme">{`do ${form.windowMinutes || '–'} min od zvoleného času`}</PreviewRow>
-                  <PreviewRow label="Potvrzení">{`e-mailem ${replyLabel(Number(form.replyWithinHours))}`}</PreviewRow>
                 </dl>
               </div>
             ) : (

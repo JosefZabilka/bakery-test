@@ -93,7 +93,7 @@ describe('delivery model', () => {
   it('writes the four website states with the fixed templates (copy fixes 7, 8, 11)', () => {
     const o = { min: 1500, missing: 340, replyHours: 2, resumesOn: '2026-12-08', street: 'Lipová 12' };
     expect(cartText('below', o)).toBe(`Doručení je možné od 1${NB}500${NB}Kč. Přidejte ještě zboží za 340${NB}Kč, nebo si objednávku vyzvedněte osobně.`);
-    expect(cartText('reached', o)).toBe('Můžete požádat o doručení. Potvrdíme ho e-mailem do 2 hodin.');
+    expect(cartText('reached', o)).toBe('Tuhle objednávku vám můžeme přivézt.');
     expect(cartText('paused', o)).toBe('Doručení je dočasně nedostupné, znovu vozíme od úterý 8. 12. Vyzvednete si v prodejně na Lipové 12.');
     expect(cartText('off', o)).toBe('Doručení teď nenabízíme. Vyzvednete si v pekárně na Lipové 12.');
     const f = toForm(settingsFixture());
