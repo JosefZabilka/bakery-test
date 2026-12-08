@@ -1,6 +1,7 @@
 /*
  * Admin color (Figma c9z2hwtSSV5xOypMwK7TLz, "Admin – design system" 0:1). Light only.
- * Stock Tailwind gray + blue values.
+ * Stock Tailwind gray values; brand accent green (#2E7D32, 5.1:1 with white text).
+ * Hover and pressed are darker steps of the same green.
  */
 :root {
   color-scheme: light;
@@ -17,10 +18,11 @@
   --text-muted: #6b7280;
   --text-inverse: #ffffff;
   --text-disabled: #9ca3af;
-  --accent-default: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-subtle: #eff6ff;
-  --accent-text: #1d4ed8;
+  --accent-default: #2e7d32;
+  --accent-hover: #276a2b;
+  --accent-pressed: #1b5e20;
+  --accent-subtle: #e8f5e9;
+  --accent-text: #1b5e20;
   --accent-on: #ffffff;
   --success-bg: #f0fdf4;
   --success-fg: #15803d;
@@ -32,10 +34,10 @@
   --danger-solid: #dc2626;
   --info-bg: #eff6ff;
   --info-fg: #1d4ed8;
-  --focus-ring: #3b82f6;
+  --focus-ring: #388e3c;
   --overlay-scrim: #111827;
-  /* Logo mark (Web color accent/crust + on-primary) */
-  --logo-stamp: #8c4a22;
+  /* Logo mark: stamp follows the brand accent, leaf = on-primary */
+  --logo-stamp: var(--accent-default);
   --logo-leaf: #ffffff;
 }
 

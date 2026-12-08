@@ -14,6 +14,7 @@
 .full { width: 100%; }
 .primary { background: var(--accent-default); color: var(--accent-on); }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
+.primary:active:not(:disabled) { background: var(--accent-pressed); }
 .secondary { background: var(--bg-surface); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .secondary:hover:not(:disabled) { background: var(--bg-subtle); }
 .text { background: transparent; color: var(--accent-text); }

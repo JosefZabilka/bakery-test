@@ -41,6 +41,7 @@
   --border-input: var(--line-input);
   --accent-default: var(--brand-default);
   --accent-hover: var(--brand-hover);
+  --accent-pressed: var(--brand-pressed);
   --accent-subtle: var(--brand-subtle);
   --accent-text: var(--brand-hover);
   --accent-on: var(--brand-on);
