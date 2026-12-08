@@ -42,6 +42,8 @@
   --accent-default: var(--brand-default);
   --accent-hover: var(--brand-hover);
   --accent-pressed: var(--brand-pressed);
+  /* Logo stays Preloaf crust (favicon.svg); the admin stamp follows its own accent. */
+  --logo-stamp: #8c4a22;
   --accent-subtle: var(--brand-subtle);
   --accent-text: var(--brand-hover);
   --accent-on: var(--brand-on);
