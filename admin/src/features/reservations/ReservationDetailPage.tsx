@@ -58,7 +58,7 @@ export function historyText(h: HistoryEntry, channel: Channel, delivery = false)
       return `Krok vrácen${by}: ${h.from ? STATUS_LABEL[h.from] : ''} → ${STATUS_LABEL[h.to]}`;
     case 'edit':
       return `Upravena${by}`;
-    // Phase 5: device steps carry the note «Dílna – <pekař>» (actor system).
+    // Phase 5: device steps carry the note «Dílna» (actor system).
     case 'production_start':
       return `Začala výroba${h.note ? ` (${h.note})` : by}`;
     case 'ready_auto':

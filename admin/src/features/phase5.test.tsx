@@ -495,6 +495,9 @@ describe('Rozdělit na části (V04, V06)', () => {
     renderApp('/rezervace/74');
     expect(await screen.findByText('Objednávka zatím není rozdělená na části')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Postup výroby' })).toHaveTextContent('Hotové částinerozděleno');
+    // No baker per part any more: the V04 hint names only the due time.
+    expect(screen.getByText(/Každá část dostane vlastní termín\./)).toBeInTheDocument();
+    expect(screen.queryByText(/pekař/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: 'Rozdělit na části' })[0] as HTMLElement);
     const panel = await screen.findByRole('dialog', { name: 'Rozdělit objednávku 2474' });
     expect(within(panel).getByLabelText('Název části 1')).toHaveValue('Část 1');

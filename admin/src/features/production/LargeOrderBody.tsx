@@ -182,7 +182,7 @@ export function LargeOrderBody({ r, canTick, history, onSplit, printPart, onPrin
                     <Icon name="call_split" className={styles.infoIcon} />
                     <span className={styles.infoText}>
                       <strong>Rozdělte velkou objednávku na části</strong>
-                      <span>Každá část dostane termín a pekaře. Na výrobním listu se pak dá odškrtávat po částech.</span>
+                      <span>Každá část dostane vlastní termín. Na výrobním listu se pak dá odškrtávat po částech.</span>
                     </span>
                     <Button icon="call_split" onClick={onSplit}>
                       Rozdělit na části

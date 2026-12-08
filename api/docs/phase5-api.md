@@ -24,7 +24,7 @@ Automatic steps (`Production\OrderStatusSync`, in the same transaction as the ti
 - Ve výrobě → the status before production when no item has progress left (`production_reset`).
 
 History actions added: `production_start`, `ready_auto`, `ready_reopen`, `production_reset`, `ready_manual`, `no_show`.
-Device steps are written with actor `system` and the note «Dílna – <pekař>»; admin steps with the staff user.
+Device steps are written with actor `system` and the note «Dílna»; admin steps with the staff user.
 
 **Nevyzvednutá is stored as `cancelled` + `cancel_source no_show`**, so Statistiky (phase 4) count it under
 `cancellations.byReason.no_show` with no change, and stock/window capacity are free again. Admin views add
