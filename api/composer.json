@@ -9,7 +9,7 @@
         "ext-mbstring": "*",
         "ext-pdo": "*",
         "openspout/openspout": "^4.24",
-        "phpmailer/phpmailer": "^6.9",
+        "phpmailer/phpmailer": "^7.4",
         "robmorgan/phinx": "^0.16",
         "slim/psr7": "^1.7",
         "slim/slim": "^4.14",
