@@ -9,16 +9,14 @@ import { Alert } from '../../ui/Alert';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
-import { Menu } from '../../ui/Menu';
 import { Skeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
-import { useBakers, useLargeOrders, useProduction, useRefreshProduction } from './api';
+import { useLargeOrders, useProduction, useRefreshProduction } from './api';
 import { groupStage, partDueTimes, remainingLabel, withItemStages } from './model';
 import { dayLabel } from './ProductionPage';
 import styles from './WorkshopModePage.module.css';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const BAKER_KEY = 'bakery_admin_baker';
 const short = (t: string) => t.replace(/^0/, '');
 
 export type WorkRow = { key: string; product: string; source: string; due: string; qty: number; items: ProductionItem[]; stage: 'to_bake' | 'baked' | 'packed' };
@@ -77,22 +75,11 @@ export function WorkshopModePage() {
   const me = useMe().data;
   const production = useProduction(date);
   const large = useLargeOrders(date);
-  const bakers = useBakers();
   const qc = useQueryClient();
   const toast = useToast();
   const refresh = useRefreshProduction();
   const [due, setDue] = useState<string>('all');
   const [busy, setBusy] = useState<string | null>(null);
-  const [bakerId, setBakerId] = useState<number | null>(() => {
-    const saved = Number(localStorage.getItem(BAKER_KEY));
-    return Number.isInteger(saved) && saved > 0 ? saved : null;
-  });
-  const baker = bakers.data?.find((b) => b.id === bakerId) ?? null;
-  const pickBaker = (id: number | null) => {
-    setBakerId(id);
-    if (id) localStorage.setItem(BAKER_KEY, String(id));
-    else localStorage.removeItem(BAKER_KEY);
-  };
 
   useEffect(() => {
     document.title = 'Režim pro dílnu · Výroba · Pekárna U Lípy';
@@ -112,11 +99,10 @@ export function WorkshopModePage() {
     const before = qc.getQueryData<Production>(['production', date]);
     if (before) qc.setQueryData(['production', date], withItemStages(before, new Map(changes.map((c) => [c.item.id, target] as const))));
     try {
-      await Promise.all(changes.map((c) => api.post(`/admin/items/${c.item.id}/status`, { status: target, ...(bakerId ? { bakerId } : {}) })));
-      const who = baker ? ` (${baker.name.split(' ')[0]})` : '';
+      await Promise.all(changes.map((c) => api.post(`/admin/items/${c.item.id}/status`, { status: target })));
       if (!undo)
         toast.show({
-          message: `${row.product}: ${target === 'packed' ? 'zabaleno' : target === 'baked' ? 'upečeno' : 'vráceno'}${who}`,
+          message: `${row.product}: ${target === 'packed' ? 'zabaleno' : target === 'baked' ? 'upečeno' : 'vráceno'}`,
           actionLabel: 'Vrátit',
           onAction: () => void Promise.all(changes.map((c) => api.post(`/admin/items/${c.item.id}/status`, { status: c.from }))).finally(refresh),
         });
@@ -138,13 +124,6 @@ export function WorkshopModePage() {
           <h1 className={styles.title}>Výroba · {dayLabel(date)}</h1>
           <p className="t-small t-muted">Režim pro dílnu{me?.name ? ` · ${me.name}` : ''}</p>
         </div>
-        <Menu
-          label="Kdo peče"
-          width={260}
-          triggerClassName={styles.bakerButton}
-          trigger={<span>Peče: {baker?.name ?? 'nevybráno'}</span>}
-          items={[...(bakers.data ?? []).map((b) => ({ label: b.name, checked: b.id === bakerId, onSelect: () => pickBaker(b.id) })), { label: 'Nikdo', checked: bakerId === null, onSelect: () => pickBaker(null) }]}
-        />
         <Button variant="secondary" size="lg" icon="logout" onClick={() => navigate(date === pragueToday() ? '/vyroba' : `/vyroba?den=${date}`)}>
           Ukončit režim
         </Button>

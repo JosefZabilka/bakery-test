@@ -45,8 +45,8 @@ export function progressOf(items: Pick<OrderItem, 'qty' | 'status'>[]): Progress
   };
 }
 
-export const item = (over: Partial<OrderItem> = {}): OrderItem => ({ id: 1, productId: 1, name: 'Rohlík tukový', qty: 120, partId: null, status: 'to_bake', version: 1, doneBy: null, doneAt: null, ...over });
-export const part = (over: Partial<OrderPart> & { items: OrderItem[] }): OrderPart => ({ id: 1, name: 'Část 1', dueTime: '08:00', baker: null, progress: progressOf(over.items), ...over });
+export const item = (over: Partial<OrderItem> = {}): OrderItem => ({ id: 1, productId: 1, name: 'Rohlík tukový', qty: 120, partId: null, status: 'to_bake', version: 1, doneAt: null, ...over });
+export const part = (over: Partial<OrderPart> & { items: OrderItem[] }): OrderPart => ({ id: 1, name: 'Část 1', dueTime: '08:00', progress: progressOf(over.items), ...over });
 
 export const list = (rows: ReservationDetail[]): ReservationList => ({
   from: '2026-12-01',

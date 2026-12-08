@@ -44,17 +44,14 @@ final class LargeOrdersTest extends Phase5TestCase
         $rolls = $this->itemId($this->big, $this->roll);
         $vanocky = $this->itemId($this->big, $this->vanocka);
         $bread = $this->itemId($this->big, $this->bread);
-        $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['Honza']], 200);
-        $honza = (int) Database::run($this->pdo, "SELECT id FROM bakers WHERE name = 'Honza'")->fetchColumn();
-
         $production = $this->send('PUT', "/api/v1/admin/reservations/{$this->big}/parts", ['parts' => [
-            ['name' => 'Ranní várka', 'dueTime' => '06:30', 'bakerId' => $honza, 'items' => [['itemId' => $rolls, 'qty' => 40], ['itemId' => $bread]]],
+            ['name' => 'Ranní várka', 'dueTime' => '06:30', 'items' => [['itemId' => $rolls, 'qty' => 40], ['itemId' => $bread]]],
             ['name' => 'Dopolední várka', 'dueTime' => '', 'items' => [['itemId' => $rolls, 'qty' => 40], ['itemId' => $vanocky]]],
         ]], 200)['production'];
         self::assertTrue($production['split']);
         self::assertSame(['Ranní várka', 'Dopolední várka'], array_column($production['parts'], 'name'), 'by due time, no time last');
         self::assertSame(['06:30', null], array_column($production['parts'], 'dueTime'));
-        self::assertSame(['id' => $honza, 'name' => 'Honza'], $production['parts'][0]['baker']);
+        self::assertArrayNotHasKey('baker', $production['parts'][0]);
         // The list rows say «části 0/2»; unsplit orders have parts null.
         $rows = array_column($this->getJson('/api/v1/admin/reservations?date=' . self::TODAY)['reservations'], null, 'id');
         self::assertSame(['total' => 2, 'done' => 0], $rows[$this->big]['parts']);
@@ -99,13 +96,12 @@ final class LargeOrdersTest extends Phase5TestCase
         $fields = $this->send('PUT', $path, ['parts' => [
             ['name' => ' ', 'items' => [['itemId' => $rolls]]],
             ['name' => 'Várka', 'dueTime' => '25:00', 'items' => [['itemId' => $vanocky]]],
-            ['name' => 'várka', 'bakerId' => 999, 'items' => [['itemId' => $foreign]]],
+            ['name' => 'várka', 'items' => [['itemId' => $foreign]]],
             ['name' => str_repeat('x', 61), 'items' => []],
         ]], 422)['error']['fields'];
         self::assertSame('Napište název části.', $fields['parts.0.name']);
         self::assertSame('Čas zadejte jako HH:MM.', $fields['parts.1.dueTime']);
         self::assertSame('Části musí mít různé názvy.', $fields['parts.2.name']);
-        self::assertSame('Pekař není v seznamu.', $fields['parts.2.bakerId']);
         self::assertSame('Položka k objednávce nepatří.', $fields['parts.2.items.0']);
         self::assertArrayHasKey('parts.3.name', $fields);
         self::assertArrayHasKey('parts.3.items', $fields);
@@ -121,6 +117,38 @@ final class LargeOrdersTest extends Phase5TestCase
         // Handed-over orders can't be split.
         $this->send('POST', "/api/v1/admin/reservations/{$this->big}/hand-over", null, 200);
         self::assertSame('not_editable', $this->send('PUT', $path, ['parts' => []], 409)['error']['code']);
+    }
+
+    public function testSplitStillWorksWithOldBakerData(): void
+    {
+        $rolls = $this->itemId($this->big, $this->roll);
+        $vanocky = $this->itemId($this->big, $this->vanocka);
+        $bread = $this->itemId($this->big, $this->bread);
+        $path = "/api/v1/admin/reservations/{$this->big}/parts";
+        $parts = $this->send('PUT', $path, ['parts' => [
+            ['name' => 'Ranní várka', 'items' => [['itemId' => $rolls], ['itemId' => $bread]]],
+            ['name' => 'Dopolední várka', 'items' => [['itemId' => $vanocky]]],
+        ]], 200)['production']['parts'];
+        // Upgraded install: the first part was assigned to a baker before the picker was removed.
+        Database::run($this->pdo, "INSERT INTO bakers (name, staff_user_id, sort, created_at) VALUES ('Honza', NULL, 0, '2026-11-01 08:00:00')");
+        $honza = (int) $this->pdo->lastInsertId();
+        Database::run($this->pdo, 'UPDATE order_parts SET baker_id = ? WHERE id = ?', [$honza, $parts[0]['id']]);
+
+        $production = $this->getJson("/api/v1/admin/reservations/{$this->big}")['production'];
+        self::assertSame(['Ranní várka', 'Dopolední várka'], array_column($production['parts'], 'name'));
+        self::assertArrayNotHasKey('baker', $production['parts'][0]);
+
+        // An old admin tab still sends bakerId (even an unknown one): ignored, the split saves.
+        $production = $this->send('PUT', $path, ['parts' => [
+            ['id' => $parts[0]['id'], 'name' => 'Ranní várka', 'bakerId' => 999, 'items' => [['itemId' => $rolls], ['itemId' => $bread]]],
+            ['id' => $parts[1]['id'], 'name' => 'Dopolední várka', 'bakerId' => $honza, 'items' => [['itemId' => $vanocky]]],
+        ]], 200)['production'];
+        self::assertSame([$parts[0]['id'], $parts[1]['id']], array_column($production['parts'], 'id'));
+        self::assertSame(0, $this->countRows('SELECT COUNT(*) FROM order_parts WHERE baker_id IS NOT NULL'));
+        self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM bakers'), 'old baker rows stay');
+
+        // Unsplit still works too.
+        self::assertFalse($this->send('PUT', $path, ['parts' => []], 200)['production']['split']);
     }
 
     public function testPartDoneAndBackToProductionFromTheAdminAndTheTablet(): void
@@ -188,7 +216,6 @@ final class LargeOrdersTest extends Phase5TestCase
         // Prodavač: sees production and large orders, may not split or tick.
         $this->loginAs('prodavac');
         $this->getJson('/api/v1/admin/large-orders');
-        self::assertArrayHasKey('bakers', $this->getJson('/api/v1/admin/production/bakers'));
         $this->send('PUT', '/api/v1/admin/production/' . self::TODAY . "/estimates/{$this->roll}/baked", ['baked' => true], 403);
         $this->getJson('/api/v1/admin/production?date=' . self::TODAY);
         self::assertSame('forbidden', $this->send('PUT', "/api/v1/admin/reservations/{$this->big}/parts", $parts, 403)['error']['code']);
@@ -206,6 +233,5 @@ final class LargeOrdersTest extends Phase5TestCase
         // Signed out: nothing.
         $this->newBrowser();
         $this->getJson('/api/v1/admin/large-orders', 401);
-        $this->getJson('/api/v1/admin/production/bakers', 401);
     }
 }

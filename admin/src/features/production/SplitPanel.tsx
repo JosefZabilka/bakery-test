@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError } from '../../api/client';
-import type { Baker, OrderProduction } from '../../api/types';
+import type { OrderProduction } from '../../api/types';
 import { plural } from '../../lib/format';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
@@ -9,7 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { allItems } from './model';
 import styles from './SplitPanel.module.css';
 
-export type DraftPart = { key: string; id?: number; name: string; dueTime: string; bakerId: number | null };
+export type DraftPart = { key: string; id?: number; name: string; dueTime: string };
 export type DraftShare = { partKey: string; qty: string };
 export type DraftItem = { itemId: number; name: string; qty: number; ticked: boolean; shares: DraftShare[] };
 export type SplitDraft = { parts: DraftPart[]; items: DraftItem[] };
@@ -21,10 +21,10 @@ const newKey = () => `n${++seq}`;
 export function draftFrom(prod: OrderProduction): SplitDraft {
   const items = allItems(prod);
   const parts: DraftPart[] = prod.split
-    ? prod.parts.map((p) => ({ key: `p${p.id}`, id: p.id, name: p.name, dueTime: p.dueTime ?? '', bakerId: p.baker?.id ?? null }))
+    ? prod.parts.map((p) => ({ key: `p${p.id}`, id: p.id, name: p.name, dueTime: p.dueTime ?? '' }))
     : [
-        { key: newKey(), name: 'Část 1', dueTime: '', bakerId: null },
-        { key: newKey(), name: 'Část 2', dueTime: '', bakerId: null },
+        { key: newKey(), name: 'Část 1', dueTime: '' },
+        { key: newKey(), name: 'Část 2', dueTime: '' },
       ];
   const first = parts[0]?.key ?? '';
   return {
@@ -83,7 +83,6 @@ export function splitPayload(d: SplitDraft) {
     ...(p.id ? { id: p.id } : {}),
     name: p.name.trim(),
     dueTime: p.dueTime,
-    bakerId: p.bakerId,
     items: d.items.flatMap((it) => it.shares.filter((s) => s.partKey === p.key).map((s) => (it.shares.length > 1 ? { itemId: it.itemId, qty: Number(s.qty) } : { itemId: it.itemId }))),
   }));
 }
@@ -102,7 +101,6 @@ type Props = {
   number: number;
   windowEnd: string;
   production: OrderProduction;
-  bakers: Baker[];
   initial: SplitDraft | null;
   onClose: (draft: SplitDraft | null) => void;
   onSave: (parts: ReturnType<typeof splitPayload>) => Promise<void>;
@@ -113,7 +111,7 @@ export function SplitPanel(props: Props) {
   return props.open ? <SplitPanelBody {...props} /> : null;
 }
 
-function SplitPanelBody({ number, windowEnd, production, bakers, initial, onClose, onSave }: Props) {
+function SplitPanelBody({ number, windowEnd, production, initial, onClose, onSave }: Props) {
   const [start] = useState(() => initial ?? draftFrom(production));
   const [draft, setDraft] = useState<SplitDraft>(start);
   const [errors, setErrors] = useState<SplitErrors | null>(null);
@@ -128,7 +126,7 @@ function SplitPanelBody({ number, windowEnd, production, bakers, initial, onClos
     if (errors) setErrors(validateSplit(next));
   };
   const setPart = (key: string, patch: Partial<DraftPart>) => update({ ...draft, parts: draft.parts.map((p) => (p.key === key ? { ...p, ...patch } : p)) });
-  const addPart = () => update({ ...draft, parts: [...draft.parts, { key: newKey(), name: `Část ${draft.parts.length + 1}`, dueTime: '', bakerId: null }] });
+  const addPart = () => update({ ...draft, parts: [...draft.parts, { key: newKey(), name: `Část ${draft.parts.length + 1}`, dueTime: '' }] });
   const removePart = (key: string) => {
     const rest = draft.parts.filter((p) => p.key !== key);
     const target = rest[0];
@@ -260,20 +258,6 @@ function SplitPanelBody({ number, windowEnd, production, bakers, initial, onClos
                     {times.map((t) => (
                       <option key={t} value={t}>
                         {t.replace(/^0/, '')}
-                      </option>
-                    ))}
-                  </select>
-                  <Icon name="keyboard_arrow_down" className={styles.chevron} />
-                </span>
-                <label className="visually-hidden" htmlFor={`part-${p.key}-baker`}>
-                  Pekař (část {i + 1})
-                </label>
-                <span className={styles.selectWrap} style={{ width: 156 }}>
-                  <select id={`part-${p.key}-baker`} className={styles.select} value={p.bakerId ?? ''} onChange={(e) => setPart(p.key, { bakerId: e.target.value ? Number(e.target.value) : null })}>
-                    <option value="">Nikdo</option>
-                    {bakers.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
                       </option>
                     ))}
                   </select>

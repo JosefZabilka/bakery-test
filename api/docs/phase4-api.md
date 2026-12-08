@@ -42,10 +42,8 @@ Only the token hash is stored (`staff_invitations`).
 
 | Endpoint | Notes |
 |---|---|
-| `GET /admin/workshop` | `{device{…}, bakers[]}` |
+| `GET /admin/workshop` | `{device{…}}` |
 | `PUT /admin/workshop/pin` `{pin: "4826"}` | 4 digits as a string; trivial PINs (1234, 0000…) refused. Stored with Argon2id; a new PIN resets failed attempts and the lock. Audit without the PIN. |
-| `GET /admin/workshop/bakers` | Picker list: active users with role Pekař (`source: user`) + free names (`source: name`). |
-| `PUT /admin/workshop/bakers` `{names: [..]}` | Replaces the free names (max 30, 1–80 chars, no duplicates). |
 
 PIN sign-in on the tablet itself (T01–T03, lockout) comes with phase 5.
 
@@ -160,7 +158,7 @@ length and ends the day before `from`. `deltaPct` is null when the previous valu
 
 ## Tables (migration 20261128000005)
 
-`staff_invitations`, `staff_users.blocked_at/blocked_by`, `workshop_devices`, `bakers`, `customers.staff_note/anonymised_at/anonymised_by`
+`staff_invitations`, `staff_users.blocked_at/blocked_by`, `workshop_devices`, `bakers` (legacy: the «Kdo peče» list was removed in T-1479; rows of upgraded installs stay unused), `customers.staff_note/anonymised_at/anonymised_by`
 (+ index name), `reservations.fulfilment` (+ indexes `(customer_id, status, created_at)`, `(fulfilment, pickup_date)`),
 `reservation_items (product_id, reservation_id)`, `export_jobs`. Deviation from the plan: e-mail toggles live in
 `settings` (`email_<key>_enabled`) with the catalogue in code instead of an `email_templates` table, and phone search

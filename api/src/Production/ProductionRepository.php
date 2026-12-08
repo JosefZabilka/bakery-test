@@ -29,8 +29,8 @@ final class ProductionRepository
             return [];
         }
         $out = array_fill_keys($reservationIds, []);
-        foreach (Database::all($this->pdo, 'SELECT id, reservation_id, product_id, product_name_snapshot, qty, part_id, progress_status, done_by,
-                done_by_name, done_at, version FROM reservation_items WHERE reservation_id IN (' . Database::placeholders($reservationIds) . ')
+        foreach (Database::all($this->pdo, 'SELECT id, reservation_id, product_id, product_name_snapshot, qty, part_id, progress_status,
+                done_at, version FROM reservation_items WHERE reservation_id IN (' . Database::placeholders($reservationIds) . ')
                 ORDER BY reservation_id, id', $reservationIds) as $r) {
             $out[(int) $r['reservation_id']][] = self::itemView($r);
         }
@@ -52,7 +52,6 @@ final class ProductionRepository
             'partId' => $r['part_id'] === null ? null : (int) $r['part_id'],
             'status' => (string) $r['progress_status'],
             'version' => (int) $r['version'],
-            'doneBy' => $r['done_by_name'] === null ? null : ['id' => $r['done_by'] === null ? null : (int) $r['done_by'], 'name' => (string) $r['done_by_name']],
             'doneAt' => ReservationRepository::iso($r['done_at'] === null ? null : (string) $r['done_at']),
         ];
     }
@@ -67,15 +66,15 @@ final class ProductionRepository
             return [];
         }
         $out = array_fill_keys($reservationIds, []);
-        foreach (Database::all($this->pdo, 'SELECT p.id, p.reservation_id, p.name, p.due_time, p.baker_id, p.sort, b.name AS baker_name
-                FROM order_parts p LEFT JOIN bakers b ON b.id = p.baker_id
+        // order_parts.baker_id (and the bakers table) only hold data from before the baker picker was removed.
+        foreach (Database::all($this->pdo, 'SELECT p.id, p.reservation_id, p.name, p.due_time, p.sort
+                FROM order_parts p
                 WHERE p.reservation_id IN (' . Database::placeholders($reservationIds) . ')
                 ORDER BY p.reservation_id, p.due_time IS NULL, p.due_time, p.sort, p.id', $reservationIds) as $p) {
             $out[(int) $p['reservation_id']][] = [
                 'id' => (int) $p['id'],
                 'name' => (string) $p['name'],
                 'dueTime' => $p['due_time'] === null ? null : substr((string) $p['due_time'], 0, 5),
-                'baker' => $p['baker_id'] === null ? null : ['id' => (int) $p['baker_id'], 'name' => (string) $p['baker_name']],
             ];
         }
 

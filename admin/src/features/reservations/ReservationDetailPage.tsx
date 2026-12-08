@@ -16,7 +16,7 @@ import { Menu, type MenuItem } from '../../ui/Menu';
 import { PageHeader } from '../../ui/PageHeader';
 import { SkeletonRows } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
-import { savePartsRequest, useBakers, useRefreshProduction } from '../production/api';
+import { savePartsRequest, useRefreshProduction } from '../production/api';
 import { LargeOrderBody, type HistoryLine } from '../production/LargeOrderBody';
 import { allItems } from '../production/model';
 import { SplitPanel, type SplitDraft } from '../production/SplitPanel';
@@ -192,7 +192,6 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
   // V06 split panel; a closed panel with changes keeps its draft for «Vrátit» in the toast.
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitDraft, setSplitDraft] = useState<SplitDraft | null>(null);
-  const bakers = useBakers();
   const [printPart, setPrintPart] = useState<number | null>(null);
   const print = (part: number | null) => {
     flushSync(() => setPrintPart(part));
@@ -233,7 +232,7 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
     ...r.history.map((h) => ({ at: h.at, text: historyText(h, r.channel, delivery !== null) })),
     ...allItems(r.production)
       .filter((i) => i.status !== 'to_bake' && i.doneAt)
-      .map((i) => ({ at: i.doneAt as string, text: `${i.doneBy ? `${i.doneBy.name.split(' ')[0]}: ` : ''}${i.name} ${i.status === 'packed' ? 'zabaleno' : 'upečeno'}` })),
+      .map((i) => ({ at: i.doneAt as string, text: `${i.name} ${i.status === 'packed' ? 'zabaleno' : 'upečeno'}` })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const more: MenuItem[] = [];
   if (canManage) {
@@ -470,7 +469,6 @@ function Detail({ r, back }: { r: ReservationDetail; back: ReactNode }) {
           number={r.number}
           windowEnd={r.window.end}
           production={r.production}
-          bakers={bakers.data ?? []}
           initial={splitDraft}
           onClose={closeSplit}
           onSave={saveParts}

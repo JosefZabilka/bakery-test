@@ -8,11 +8,10 @@ import type { OrderDetail as Detail } from '../api/types';
 import { workshopApi } from '../api/workshop';
 import { useLayout, useToday, type Layout } from '../hooks';
 import { dayTitle, overlayRow, syncView } from '../model';
-import { BAKER_KEY, useSignedOut } from '../session';
+import { useSignedOut } from '../session';
 import { useSync, useSyncQueue } from '../sync/SyncContext';
 import { Button } from '../ui/Button';
 import { PreloafMark } from '../ui/PreloafMark';
-import { BakerProvider, useBaker } from './baker';
 import { Notice } from './Notice';
 import { DetailSkeleton, OrderDetail } from './OrderDetail';
 import { OrderList, type Filter, type ListRow } from './OrderList';
@@ -21,11 +20,7 @@ import styles from './Workspace.module.css';
 
 export function Workspace() {
   const layout = useLayout();
-  return (
-    <BakerProvider variant={layout === 'phone' ? 'sheet' : 'popover'}>
-      <WorkspaceBody layout={layout} />
-    </BakerProvider>
-  );
+  return <WorkspaceBody layout={layout} />;
 }
 
 function useOrders(date: string) {
@@ -149,7 +144,6 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
           <PreloafMark size={40} />
           <TitleBlock title={title} subtitle={subtitle} />
           {status}
-          <BakerButton />
           <Button variant="text" icon="logout" loading={logout.busy} onClick={logout.run}>
             Odhlásit
           </Button>
@@ -178,7 +172,6 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
           </Button>
           <span className={styles.fill} />
           {status}
-          {phone ? null : <BakerButton />}
         </header>
         <main className={styles.scroll}>{detail}</main>
       </div>
@@ -197,16 +190,12 @@ function WorkspaceBody({ layout }: { layout: Layout }) {
             </div>
             {status}
           </header>
-          <div className={styles.bakerBand}>
-            <BakerButton fullWidth />
-          </div>
         </>
       ) : (
         <header className={styles.topBar}>
           <PreloafMark size={40} />
           <TitleBlock title={title} subtitle={subtitle} />
           {status}
-          <BakerButton />
         </header>
       )}
       <main className={[styles.scroll, dayBlock ? styles.pageBg : ''].join(' ')}>
@@ -229,16 +218,6 @@ function TitleBlock({ title, subtitle }: { title: string; subtitle: ReactNode })
       <h1 className="t-h3">{title}</h1>
       <p className="t-small-l t-muted">{subtitle}</p>
     </div>
-  );
-}
-
-function BakerButton({ fullWidth = false }: { fullWidth?: boolean }) {
-  const { baker, bakers, openPicker } = useBaker();
-  if (bakers.length === 0 && !baker) return null;
-  return (
-    <Button variant="secondary" icon="group" fullWidth={fullWidth} onClick={openPicker} aria-haspopup="dialog">
-      {baker ? `Peče: ${baker.name}` : 'Kdo peče?'}
-    </Button>
   );
 }
 
@@ -290,7 +269,6 @@ function DayState({ kind, phone, tomorrow, onRetry, onTomorrow, onToday }: { kin
 function useLogout() {
   const queue = useSyncQueue();
   const signedOut = useSignedOut();
-  const qc = useQueryClient();
   const [blocked, setBlocked] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -313,13 +291,7 @@ function useLogout() {
         return;
       }
     }
-    try {
-      localStorage.removeItem(BAKER_KEY);
-    } catch {
-      // no storage
-    }
     queue.clearProblems();
-    qc.removeQueries({ queryKey: ['bakers'] });
     setBusy(false);
     signedOut('signed_out');
   };

@@ -56,7 +56,8 @@ final class WorkshopAuthTest extends Phase5TestCase
             self::assertSame('Dílna', $session['device']['name']);
             self::assertArrayHasKey('csrfToken', $session);
             $this->getJson('/api/v1/workshop/orders');
-            $this->getJson('/api/v1/workshop/bakers');
+            // The «Kdo peče» picker is gone: no baker list for the device.
+            $this->getJson('/api/v1/workshop/bakers', 404);
             // The device is not a staff member: no admin route opens.
             self::assertSame('unauthenticated', $this->getJson('/api/v1/admin/reservations', 401)['error']['code']);
             self::assertSame('unauthenticated', $this->getJson('/api/v1/admin/production', 401)['error']['code']);
@@ -104,19 +105,18 @@ final class WorkshopAuthTest extends Phase5TestCase
         });
     }
 
-    public function testBakersHaveIdsThatSurviveSavingTheList(): void
+    public function testSignInNoLongerSendsABakerList(): void
     {
-        $pekar = $this->createStaff('pekar@test.cz', 'heslo-pekar-1', 'pekar');
-        Database::run($this->pdo, "UPDATE staff_users SET name = 'Tomáš Pekař' WHERE id = ?", [$pekar]);
+        // An upgraded install still has old baker names in its table.
+        Database::run($this->pdo, "INSERT INTO bakers (name, staff_user_id, sort, created_at) VALUES ('Honza', NULL, 0, '2026-11-01 08:00:00')");
+        $this->signInDevice();
+        $this->asDevice(function (): void {
+            $this->getJson('/api/v1/workshop/bakers', 404);
+        });
         $this->loginOwner();
-        $bakers = $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['Honza', 'Marie']], 200)['bakers'];
-        self::assertSame(['Tomáš Pekař', 'Honza', 'Marie'], array_column($bakers, 'name'));
-        self::assertNotContains(null, array_column($bakers, 'id'), 'users with role Pekař have a bakers row too');
-        $honza = $bakers[1]['id'];
-
-        $again = $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['Marie', 'honza', 'Eva']], 200)['bakers'];
-        self::assertSame($honza, array_column($again, 'id', 'name')['honza'], 'same name keeps its id');
-        self::assertSame(['Tomáš Pekař', 'Marie', 'honza', 'Eva'], array_column($again, 'name'));
-        self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM bakers WHERE staff_user_id IS NOT NULL'));
+        self::assertArrayNotHasKey('bakers', $this->getJson('/api/v1/admin/workshop'));
+        $this->getJson('/api/v1/admin/workshop/bakers', 404);
+        $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['Honza']], 404);
+        self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM bakers'), 'old data is left alone');
     }
 }

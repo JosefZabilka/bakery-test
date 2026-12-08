@@ -39,7 +39,6 @@ final class WorkshopActions
 
         return Json::respond($response->withHeader('X-CSRF-Rotated', '1'), [
             'device' => $result['session']->toArray(),
-            'bakers' => $this->services->workshop()->bakers(),
             'csrfToken' => $csrf,
             'expiresAt' => $result['expiresAt']->format(DATE_ATOM),
         ]);
@@ -75,11 +74,6 @@ final class WorkshopActions
         $this->services->workshopAuth()->signOut($this->device($request), Json::ip($request));
 
         return $this->services->cookies()->clear($response, Cookies::WORKSHOP, true)->withStatus(204);
-    }
-
-    public function bakers(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
-    {
-        return Json::respond($response, ['bakers' => $this->services->workshop()->bakers()]);
     }
 
     /** GET /workshop/orders?date=&filter=all|in_production|waiting|done */

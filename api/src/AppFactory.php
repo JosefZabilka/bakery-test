@@ -138,7 +138,6 @@ final class AppFactory
                 $g->post('/auth/pin', static fn($rq, $rs) => $workshop()->signIn($rq, $rs));
                 $g->get('/auth/session', static fn($rq, $rs) => $workshop()->session($rq, $rs));
                 $g->post('/auth/logout', static fn($rq, $rs) => $workshop()->signOut($rq, $rs))->add($deviceOnly);
-                $g->get('/bakers', static fn($rq, $rs) => $workshop()->bakers($rq, $rs))->add($deviceOnly);
                 $g->get('/orders', static fn($rq, $rs) => $workshop()->orders($rq, $rs))->add($deviceOnly);
                 $g->get("/orders/{$id}", static fn($rq, $rs, $a) => $workshop()->order($rq, $rs, $a))->add($deviceOnly);
                 $g->post('/ticks', static fn($rq, $rs) => $workshop()->ticks($rq, $rs))->add($deviceOnly);
@@ -179,7 +178,6 @@ final class AppFactory
                 $g->put("/production/{$date}/estimates", static fn($rq, $rs, $a) => $admin()->saveEstimates($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
                 $g->put("/production/{$date}/estimates/{productId:[0-9]+}/baked", static fn($rq, $rs, $a) => $admin()->estimateBaked($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
                 // «Peče: …» on Výroba (P02): the same list the workshop device reads.
-                $g->get('/production/bakers', static fn($rq, $rs) => $team()->bakers($rq, $rs))->add($can(P::PRODUCTION_VIEW));
                 // Phase 5: Velké objednávky, split into parts, ticks from the admin.
                 $g->get('/large-orders', static fn($rq, $rs) => $production()->largeOrders($rq, $rs))->add($can(P::PRODUCTION_VIEW));
                 $g->put("/reservations/{$id}/parts", static fn($rq, $rs, $a) => $production()->saveParts($rq, $rs, $a))->add($can(P::PRODUCTION_MANAGE));
@@ -220,8 +218,6 @@ final class AppFactory
                 $g->get('/roles', static fn($rq, $rs) => $team()->roles($rq, $rs))->add($can(P::USERS_MANAGE));
                 $g->get('/workshop', static fn($rq, $rs) => $team()->workshop($rq, $rs))->add($can(P::USERS_MANAGE));
                 $g->put('/workshop/pin', static fn($rq, $rs) => $team()->workshopPin($rq, $rs))->add($can(P::USERS_MANAGE));
-                $g->get('/workshop/bakers', static fn($rq, $rs) => $team()->bakers($rq, $rs))->add($can(P::USERS_MANAGE));
-                $g->put('/workshop/bakers', static fn($rq, $rs) => $team()->saveBakers($rq, $rs))->add($can(P::USERS_MANAGE));
 
                 // E-maily, Zprávy, Stav systému, large-order threshold.
                 $g->get('/email-templates', static fn($rq, $rs) => $team()->emailTemplates($rq, $rs))->add($can(P::SETTINGS_MANAGE));

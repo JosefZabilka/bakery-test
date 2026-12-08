@@ -23,9 +23,9 @@ describe('progress and status', () => {
 describe('overlay of queued ticks', () => {
   it('applies the queued events in order and marks the rows', () => {
     const d = detail();
-    const v = overlayOrder(d, [tick({ itemId: 11, to: 'packed' }), tick({ itemId: 12, to: 'packed', prev: 'baked', bakerName: 'Jakub Mareš', bakerId: 2 })], []);
+    const v = overlayOrder(d, [tick({ itemId: 11, to: 'packed' }), tick({ itemId: 12, to: 'packed', prev: 'baked' })], []);
     expect(v.unassigned.map((i) => i.status)).toEqual(['packed', 'packed']);
-    expect(v.unassigned[1]?.doneBy?.name).toBe('Jakub Mareš');
+    expect(v.unassigned[1]?.doneAt).toBe('2026-11-27T08:24:00.000Z');
     expect(v.unassigned.every((i) => i.queued)).toBe(true);
     expect(v.status).toBe('ready');
     expect(v.group).toBe('done');
@@ -35,7 +35,7 @@ describe('overlay of queued ticks', () => {
   it('an undo after a tick shows the stage before it', () => {
     const v = overlayOrder(detail(), [tick({ itemId: 11, to: 'packed' }), tick({ itemId: 11, action: 'undo', to: 'to_bake', prev: 'packed' })], []);
     expect(v.unassigned[0]?.status).toBe('to_bake');
-    expect(v.unassigned[0]?.doneBy).toBeNull();
+    expect(v.unassigned[0]?.doneAt).toBeNull();
   });
 
   it('part events touch every item of the part; other orders are ignored', () => {
@@ -86,8 +86,8 @@ describe('labels', () => {
     expect(dayTitle('2026-11-29', true)).toBe('ne 29. 11.');
     expect(relativeDay('2026-11-28', '2026-11-27')).toBe('zítra');
     expect(relativeDay('2026-11-27', '2026-11-27')).toBe('dnes');
-    expect(tickToast('Croissant máslový', 'packed', 'Petra Malá')).toBe('Croissant máslový: zabaleno (Petra)');
-    expect(tickToast('Kaiserka', 'baked', null)).toBe('Kaiserka: upečeno');
+    expect(tickToast('Croissant máslový', 'packed')).toBe('Croissant máslový: zabaleno');
+    expect(tickToast('Kaiserka', 'baked')).toBe('Kaiserka: upečeno');
   });
 
   it('sync status covers saved, loading, offline, failed and no connection (T04 §7)', () => {
@@ -138,20 +138,20 @@ describe('Dílna flow (T-1133)', () => {
   });
 
   it('meta line, progress line, toasts and part lines in Czech', () => {
-    const petra = { doneBy: { id: 1, name: 'Petra Malá' }, doneAt: '2026-11-27T09:20:00+01:00' };
+    const petra = { doneAt: '2026-11-27T09:20:00+01:00' };
     expect(itemMeta(view(item(1, 'A', 1)))).toBe('K upečení');
-    expect(itemMeta(view(item(1, 'A', 1, 'baked', petra)))).toBe('Upečeno · Petra 9:20');
-    expect(itemMeta(view(item(1, 'A', 1, 'packed', petra)))).toBe('Zabaleno · Petra 9:20');
+    expect(itemMeta(view(item(1, 'A', 1, 'baked', petra)))).toBe('Upečeno · 9:20');
+    expect(itemMeta(view(item(1, 'A', 1, 'packed', petra)))).toBe('Zabaleno · 9:20');
     expect(itemMeta(view(item(1, 'A', 1, 'packed', petra), { queued: tick() }))).toBe('Zabaleno · čeká na odeslání');
     expect(nb(progressLine(progressOf([item(1, 'A', 1, 'packed'), item(2, 'B', 1), item(3, 'C', 1)])))).toBe('1 z 3 položek zabaleno');
     expect(nb(progressLine(progressOf([item(1, 'A', 1)])))).toBe('0 z 1 položky zabaleno');
     expect(progressLine(progressOf([item(1, 'A', 1)]))).toContain('0\u00a0z\u00a01');
-    expect(bulkToast('Část 2', 'baked', 3, 'Petra Malá')).toBe('Část 2: upečeno 3 položky (Petra)');
-    expect(bulkToast('Položky', 'packed', 5, null)).toBe('Položky: zabaleno 5 položek');
+    expect(bulkToast('Část 2', 'baked', 3)).toBe('Část 2: upečeno 3 položky');
+    expect(bulkToast('Položky', 'packed', 5)).toBe('Položky: zabaleno 5 položek');
     const open = part(2, 'Sladké pečivo', '09:30', [item(1, 'A', 1, 'packed'), item(2, 'B', 1), item(3, 'C', 1)]);
-    expect(nb(partSub({ ...open, baker: { name: 'Petra Malá' }, items: open.items.map((i) => view(i)) }))).toBe('do 9:30 · peče Petra Malá · 1 z 3 zabaleno');
-    const done = part(1, 'Chléb', '08:00', [item(1, 'A', 1, 'packed', { doneBy: { id: 2, name: 'Jakub Mareš' }, doneAt: '2026-11-27T07:52:00+01:00' })]);
-    expect(nb(partSub({ ...done, items: done.items.map((i) => view(i)) }))).toBe('Zabaleno v 7:52 · Jakub Mareš');
+    expect(nb(partSub({ ...open, items: open.items.map((i) => view(i)) }))).toBe('do 9:30 · 1 z 3 zabaleno');
+    const done = part(1, 'Chléb', '08:00', [item(1, 'A', 1, 'packed', { doneAt: '2026-11-27T07:52:00+01:00' })]);
+    expect(nb(partSub({ ...done, items: done.items.map((i) => view(i)) }))).toBe('Zabaleno v 7:52');
     expect(stepBack('packed')).toBe('baked');
     expect(stepBack('baked')).toBe('to_bake');
   });

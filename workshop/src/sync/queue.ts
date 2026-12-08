@@ -13,7 +13,7 @@ import { defaultStorage, type QueueStorage } from './storage';
 /** One item touched by an event: what the device shows meanwhile (`to`) and what it showed before (`prev`). */
 export type ItemRef = { itemId: number; productName: string; qty: number; version: number; to: ItemStage; prev: ItemStage };
 
-type Base = { clientEventId: string; orderId: number; orderNumber: number; clientTime: string; bakerId: number | null; bakerName: string | null };
+type Base = { clientEventId: string; orderId: number; orderNumber: number; clientTime: string };
 export type QueuedTick = Base & ItemRef & { kind: 'tick'; action: TickAction };
 export type QueuedPart = Base & { kind: 'part'; action: 'done' | 'reopen'; partId: number; partName: string; items: ItemRef[] };
 export type QueuedEvent = QueuedTick | QueuedPart;
@@ -51,7 +51,7 @@ export type SyncSnapshot = {
 
 export type Transport = {
   ticks: (events: TickEvent[]) => Promise<{ results: TickResult[] }>;
-  part: (partId: number, action: 'done' | 'reopen', body: { clientEventId: string; expectedVersions: Record<string, number>; bakerId?: number }) => Promise<PartResponse>;
+  part: (partId: number, action: 'done' | 'reopen', body: { clientEventId: string; expectedVersions: Record<string, number> }) => Promise<PartResponse>;
 };
 
 type Applied = (results: TickResult[]) => void;
@@ -210,9 +210,7 @@ export class SyncQueue {
   private async sendPart(e: QueuedPart): Promise<TickResult[]> {
     const expectedVersions: Record<string, number> = {};
     for (const i of e.items) expectedVersions[String(i.itemId)] = i.version;
-    const body: { clientEventId: string; expectedVersions: Record<string, number>; bakerId?: number } = { clientEventId: e.clientEventId, expectedVersions };
-    if (e.bakerId) body.bakerId = e.bakerId;
-    return (await this.transport.part(e.partId, e.action, body)).results;
+    return (await this.transport.part(e.partId, e.action, { clientEventId: e.clientEventId, expectedVersions })).results;
   }
 
   /** Removes the sent events and turns refusals into problems. */
@@ -283,7 +281,6 @@ function takeTicks(queue: QueuedEvent[]): QueuedTick[] {
 }
 
 function wire(e: QueuedTick): TickEvent {
-  const event: TickEvent = { clientEventId: e.clientEventId, itemId: e.itemId, action: e.action, expectedVersion: e.version, clientTime: e.clientTime };
-  if (e.bakerId) event.bakerId = e.bakerId;
-  return event;
+  // Events queued by an older build may still carry bakerId/bakerName: never sent.
+  return { clientEventId: e.clientEventId, itemId: e.itemId, action: e.action, expectedVersion: e.version, clientTime: e.clientTime };
 }

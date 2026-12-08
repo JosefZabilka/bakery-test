@@ -39,7 +39,6 @@ beforeEach(() => {
   const order = detail();
   routes = {
     'GET /workshop/auth/session': () => ({ body: { device: { id: 1, name: 'Dílna' }, pin: { set: true, lockedUntil: null, retryAfterSeconds: null }, csrfToken: 't' } }),
-    'GET /workshop/bakers': () => ({ body: { bakers: [{ id: 1, name: 'Petra Malá', source: 'name', staffUserId: null }, { id: 2, name: 'Jakub Mareš', source: 'user', staffUserId: 4 }] } }),
     'GET /workshop/orders': () => ({ body: day([row(order), { ...row(detail({ id: 8, number: 2476, customerName: 'MŠ Kamínky', window: { start: '11:00', end: '12:00' } })) }]) }),
     'GET /workshop/orders/7': () => ({ body: { order } }),
     'GET /workshop/orders/8': () => ({ body: { order: detail({ id: 8, number: 2476, customerName: 'MŠ Kamínky' }) } }),
@@ -92,7 +91,7 @@ describe('PIN sign-in (T01–T03, T16)', () => {
     routes['POST /workshop/auth/pin'] = (body) => {
       tries++;
       if ((body as { pin: string }).pin !== '2580') return err(401, 'pin_invalid', 'Nesprávný PIN.', { attemptsLeft: 4, warning: false });
-      return { body: { device: { id: 1, name: 'Dílna' }, bakers: [], csrfToken: 't', expiresAt: '' } };
+      return { body: { device: { id: 1, name: 'Dílna' }, csrfToken: 't', expiresAt: '' } };
     };
     const { user } = renderApp();
     expect(await screen.findByText('Přihlášení do dílny')).toBeInTheDocument();
@@ -168,26 +167,26 @@ describe('orders and ticks (T04–T07)', () => {
     expect(link(2476).querySelector('svg')).not.toBeNull();
   });
 
-  it('first tick asks who bakes, then sends the tick with baker and event id, toast with «Vrátit»', async () => {
+  it('a tick goes out straight away (no «Kdo peče» picker) with its event id, toast with «Vrátit»', async () => {
     const { user } = renderApp('/objednavka/7');
     await screen.findByRole('heading', { name: /2474 · Ateliér/ });
+    expect(screen.queryByRole('button', { name: /^Peče:|Kdo peče/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Upečeno: Croissant máslový' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Kdo teď peče?' });
-    await user.click(within(dialog).getByLabelText(/Jakub Mareš/));
-    expect(await screen.findByText('Croissant máslový: upečeno (Jakub)')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText('Croissant máslový: upečeno')).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path === '/workshop/ticks')).toBe(true));
     const sent = calls.find((c) => c.path === '/workshop/ticks')?.body as { events: TickEvent[] };
-    expect(sent.events[0]).toMatchObject({ itemId: 11, action: 'baked', expectedVersion: 1, bakerId: 2 });
+    expect(sent.events[0]).toMatchObject({ itemId: 11, action: 'baked', expectedVersion: 1 });
+    expect(sent.events[0]).not.toHaveProperty('bakerId');
     expect(sent.events[0]?.clientEventId).toMatch(/^[a-f0-9]{32}$/);
-    expect(screen.getByRole('button', { name: /Peče: Jakub Mareš/ })).toBeInTheDocument();
+    expect(calls.some((c) => c.path === '/workshop/bakers')).toBe(false);
     // «Vrátit» in the toast sends an undo of the same item
-    const toast = screen.getByText('Croissant máslový: upečeno (Jakub)').closest('[role=status]') as HTMLElement;
+    const toast = screen.getByText('Croissant máslový: upečeno').closest('[role=status]') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Vrátit' }));
     await waitFor(() => expect(calls.filter((c) => c.path === '/workshop/ticks').map((c) => (c.body as { events: TickEvent[] }).events[0]?.action)).toContain('undo'));
   });
 
   it('offline: the tick stays on the device, status and rows say it waits, then it is sent', async () => {
-    localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
     const { user, queue } = renderApp('/objednavka/7');
     await screen.findByRole('heading', { name: /2474 · Ateliér/ });
     networkDown = true;
@@ -209,7 +208,6 @@ describe('orders and ticks (T04–T07)', () => {
   });
 
   it('conflict: danger alert and row with the new quantity, «Označit znovu» sends the new version', async () => {
-    localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
     let version = 1;
     routes['GET /workshop/orders/7'] = () => ({ body: { order: detail({ unassigned: [item(11, 'Koláč tvarohový', version === 1 ? 80 : 70, 'to_bake', { version })] }) } });
     routes['POST /workshop/ticks'] = (body) => {
@@ -237,7 +235,6 @@ describe('orders and ticks (T04–T07)', () => {
   });
 
   it('last item packed: Připravená, success alert, toast and «Další objednávka»', async () => {
-    localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
     let current = detail({ status: 'in_production', unassigned: [item(11, 'Croissant máslový', 80, 'packed'), item(12, 'Kaiserka', 60, 'baked')] });
     routes['GET /workshop/orders/7'] = () => ({ body: { order: current } });
     routes['POST /workshop/ticks'] = (body) => {
@@ -256,7 +253,6 @@ describe('orders and ticks (T04–T07)', () => {
   });
 
   it('split order: «Vše upečeno (N)» sends N baked ticks in one batch, toast reverts the whole batch', async () => {
-    localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
     const split: OrderDetail = detail({ parts: [part(1, 'Chléb a rohlíky', '08:00', [item(21, 'Kváskový chléb', 20), item(23, 'Rohlík', 60)]), part(2, 'Sladké pečivo', '09:30', [item(22, 'Croissant', 80)])] });
     // the server applies the ticks, so the refetched order has the new states
     let current = split;
@@ -277,7 +273,7 @@ describe('orders and ticks (T04–T07)', () => {
     // one item alone gets no bulk shortcut
     expect(within(screen.getByRole('region', { name: 'Část 2 · Sladké pečivo' })).queryByRole('button', { name: /^Vše/ })).not.toBeInTheDocument();
     await user.click(within(card).getByRole('button', { name: 'Vše upečeno – Část 1' }));
-    expect(await screen.findByText('Část 1: upečeno 2 položky (Petra)')).toBeInTheDocument();
+    expect(await screen.findByText('Část 1: upečeno 2 položky')).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path === '/workshop/ticks')).toBe(true));
     const batches = calls.filter((c) => c.path === '/workshop/ticks').map((c) => (c.body as { events: TickEvent[] }).events);
     expect(batches).toHaveLength(1);
@@ -287,14 +283,13 @@ describe('orders and ticks (T04–T07)', () => {
     ]);
     // next shortcut of the part: «Vše zabaleno (2)»
     expect(within(card).getByRole('button', { name: 'Vše zabaleno – Část 1' })).toHaveTextContent('Vše zabaleno (2)');
-    const toast = screen.getByText('Část 1: upečeno 2 položky (Petra)').closest('[role=status]') as HTMLElement;
+    const toast = screen.getByText('Část 1: upečeno 2 položky').closest('[role=status]') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Vrátit' }));
     await waitFor(() => expect(calls.filter((c) => c.path === '/workshop/ticks').flatMap((c) => (c.body as { events: TickEvent[] }).events.filter((e) => e.action === 'undo').map((e) => e.itemId))).toEqual([21, 23]));
   });
 
   it('a packed part is collapsed at the bottom; «Zobrazit» opens it, «Vrátit do výroby» uses the part action', async () => {
-    localStorage.setItem('bakery_workshop_baker', JSON.stringify({ id: 1, name: 'Petra Malá' }));
-    const packed = { doneBy: { id: 2, name: 'Jakub Mareš' }, doneAt: '2026-11-27T07:52:00+01:00' };
+    const packed = { doneAt: '2026-11-27T07:52:00+01:00' };
     const split: OrderDetail = detail({ parts: [part(1, 'Chléb a rohlíky', '08:00', [item(21, 'Kváskový chléb', 20, 'packed', packed)]), part(2, 'Sladké pečivo', '09:30', [item(22, 'Croissant', 80)])] });
     routes['GET /workshop/orders/7'] = () => ({ body: { order: split } });
     routes['POST /workshop/parts/1/reopen'] = () => ({ body: { part: { id: 1, items: [], progress: split.progress }, results: [] } });
@@ -302,7 +297,7 @@ describe('orders and ticks (T04–T07)', () => {
     const card = await screen.findByRole('region', { name: 'Část 1 · Chléb a rohlíky' });
     const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
     expect(regions.indexOf('Část 2 · Sladké pečivo')).toBeLessThan(regions.indexOf('Část 1 · Chléb a rohlíky'));
-    expect(within(card).getByText('Zabaleno v 7:52 · Jakub Mareš')).toBeInTheDocument();
+    expect(within(card).getByText('Zabaleno v 7:52')).toBeInTheDocument();
     expect(within(card).queryByText('Kváskový chléb')).not.toBeInTheDocument();
     await user.click(within(card).getByRole('button', { name: 'Zobrazit – Část 1 · Chléb a rohlíky' }));
     expect(within(card).getByText('Kváskový chléb')).toBeInTheDocument();
@@ -311,15 +306,15 @@ describe('orders and ticks (T04–T07)', () => {
   });
 
   it('one control per item: Upečeno, then Zabaleno, then Vrátit; no checkboxes, no order-level button', async () => {
-    const petra = { doneBy: { id: 1, name: 'Petra Malá' }, doneAt: '2026-11-27T09:05:00+01:00' };
+    const petra = { doneAt: '2026-11-27T09:05:00+01:00' };
     routes['GET /workshop/orders/7'] = () => ({ body: { order: detail({ unassigned: [item(11, 'Croissant máslový', 80), item(12, 'Kaiserka', 60, 'baked', petra), item(13, 'Chléb', 4, 'packed', petra)] }) } });
     renderApp('/objednavka/7');
     const card = await screen.findByRole('region', { name: 'Položky' });
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(within(card).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Upečeno: Croissant máslový', 'Zabaleno: Kaiserka', 'Vrátit: Chléb']);
     expect(within(card).getByText('K upečení')).toBeInTheDocument();
-    expect(within(card).getByText('Upečeno · Petra 9:05')).toBeInTheDocument();
-    expect(within(card).getByText('Zabaleno · Petra 9:05')).toBeInTheDocument();
+    expect(within(card).getByText('Upečeno · 9:05')).toBeInTheDocument();
+    expect(within(card).getByText('Zabaleno · 9:05')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryByRole('button', { name: /hotov/i })).not.toBeInTheDocument();
     // the badge is computed from the items (server still says «confirmed»)
     expect(within(screen.getByRole('main')).getAllByText('Ve výrobě').length).toBeGreaterThan(0);
@@ -370,13 +365,13 @@ describe('system states (T08–T10, TM05)', () => {
     expect((await screen.findAllByText('2474 · Ateliér Brno s.r.o.')).length).toBeGreaterThan(0);
   });
 
-  it('phone: no filter chips, «Peče» band and «Odhlásit telefon»', async () => {
+  it('phone: no filter chips, no «Kdo peče» band, «Odhlásit telefon»', async () => {
     mockMedia(390);
     renderApp();
     expect(await screen.findByText('Objednávky')).toBeInTheDocument();
     expect(screen.getByText('dnes · pá 27. 11.')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Filtr objednávek' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Kdo peče?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Peče:|Kdo peče/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Odhlásit telefon' })).toBeInTheDocument();
   });
 

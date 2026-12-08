@@ -266,7 +266,7 @@ function WorkshopRow({ device, onPin }: { device: WorkshopDevice; onPin: () => v
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </td>
       <td className={styles.menuCol}>
-        <Menu label="Akce pro tablet v dílně" items={[{ label: device.pinSet ? 'Změnit PIN a pekaře' : 'Nastavit PIN a pekaře', onSelect: onPin }]} />
+        <Menu label="Akce pro tablet v dílně" items={[{ label: device.pinSet ? 'Změnit PIN' : 'Nastavit PIN', onSelect: onPin }]} />
       </td>
     </tr>
   );

@@ -65,10 +65,6 @@ export const roles: RolesResponse = {
 
 export const workshop: WorkshopResponse = {
   device: { name: 'Dílna', pinSet: true, pinChangedAt: '2026-11-20T07:00:00+01:00', pinChangedBy: 'Jana Lipová', locked: false },
-  bakers: [
-    { id: null, name: 'Tomáš Pekař', source: 'user', staffUserId: 4 },
-    { id: 1, name: 'Honza', source: 'name', staffUserId: null },
-  ],
 };
 
 export const templates = (over: Partial<EmailTemplatesResponse> = {}): EmailTemplatesResponse => ({

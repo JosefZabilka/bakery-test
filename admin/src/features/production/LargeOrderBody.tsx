@@ -18,14 +18,13 @@ import styles from './LargeOrderBody.module.css';
 
 const clock = new Intl.DateTimeFormat('cs-CZ', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Prague' });
 const short = (t: string) => t.replace(/^0/, '');
-const firstName = (n: string) => n.split(' ')[0] ?? n;
 
 export type HistoryLine = { at: string; text: string };
 type Conflict = { message: string; item: OrderItem | null; target: ItemStage };
 
-/** «Hotovo do 8:00 · peče Jakub Mareš». */
+/** «Hotovo do 8:00». */
 function partMeta(p: OrderPart): string {
-  return [p.dueTime ? `Hotovo do ${short(p.dueTime)}` : 'Bez termínu', p.baker ? `peče ${p.baker.name}` : null].filter(Boolean).join(' · ');
+  return p.dueTime ? `Hotovo do ${short(p.dueTime)}` : 'Bez termínu';
 }
 
 /** Next due time of a part that is not done; unsplit = the pickup window start. */
@@ -371,7 +370,7 @@ function ItemTable({ items, enabled, busy, conflicts, pending, onTick }: TablePr
                     {pending.has(i.id) ? <Badge tone="warning">Čeká na odeslání</Badge> : null}
                   </span>
                 </td>
-                <td className="t-secondary">{i.status !== 'to_bake' && i.doneAt ? `${i.doneBy ? `${firstName(i.doneBy.name)} · ` : ''}${clock.format(new Date(i.doneAt))}` : ''}</td>
+                <td className="t-secondary">{i.status !== 'to_bake' && i.doneAt ? clock.format(new Date(i.doneAt)) : ''}</td>
                 <td className={styles.actionCell}>
                   {!enabled ? null : conflict ? (
                     <Button variant="secondary" onClick={() => void onTick(conflict.item ? { ...i, ...conflict.item } : i, conflict.target, { version: conflict.item?.version })}>
@@ -395,7 +394,7 @@ function ItemTable({ items, enabled, busy, conflicts, pending, onTick }: TablePr
 /** Tisk výrobního listu (t1062 02 §8): A4, one block per part with pen boxes. */
 function PrintSheet({ r, prod, only }: { r: ReservationDetail; prod: OrderProduction; only: number | null }) {
   const blocks = prod.split
-    ? [...prod.parts.map((p) => ({ id: p.id, title: `${p.name}${p.dueTime ? ` · do ${short(p.dueTime)}` : ''}${p.baker ? ` · ${p.baker.name}` : ''}`, items: p.items })), ...(prod.unassigned.length ? [{ id: 0, title: 'Bez části', items: prod.unassigned }] : [])]
+    ? [...prod.parts.map((p) => ({ id: p.id, title: `${p.name}${p.dueTime ? ` · do ${short(p.dueTime)}` : ''}`, items: p.items })), ...(prod.unassigned.length ? [{ id: 0, title: 'Bez části', items: prod.unassigned }] : [])]
     : [{ id: 0, title: 'Položky', items: prod.unassigned }];
   const shown = only === null ? blocks : blocks.filter((b) => b.id === only);
   const lines = allItems(prod);

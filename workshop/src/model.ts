@@ -61,13 +61,13 @@ export const pieces = (n: number) => `${n}${NB}ks`;
 /** «3 z 6» with non-breaking spaces. */
 export const ofTotal = (done: number, total: number) => `${done}${NB}z${NB}${total}`;
 
-/** «Upečeno · Petra 9:20», «Zabaleno · čeká na odeslání», «K upečení». */
+/** «Upečeno · 9:20», «Zabaleno · čeká na odeslání», «K upečení». */
 export function itemMeta(item: ViewItem): string {
   if (item.status === 'to_bake') return 'K upečení';
   const label = item.status === 'packed' ? 'Zabaleno' : 'Upečeno';
   if (item.queued) return `${label} · čeká na odeslání`;
-  const who = [firstName(item.doneBy?.name), clock(item.doneAt)].filter(Boolean).join(' ');
-  return who ? `${label} · ${who}` : label;
+  const at = clock(item.doneAt);
+  return at ? `${label} · ${at}` : label;
 }
 
 /** «3 z 6 položek zabaleno», «0 z 1 položky zabaleno». */
@@ -75,21 +75,19 @@ export function progressLine(p: Progress): string {
   return `${ofTotal(p.items.done, p.items.total)} ${p.items.total === 1 ? 'položky' : 'položek'} zabaleno`;
 }
 
-/** Toast after a bulk action: «Část 2: upečeno 3 položky (Petra)». */
-export function bulkToast(label: string, to: 'baked' | 'packed', n: number, baker: string | null): string {
-  const who = firstName(baker);
-  return `${label}: ${to === 'baked' ? 'upečeno' : 'zabaleno'} ${n} ${itemsWord(n)}${who ? ` (${who})` : ''}`;
+/** Toast after a bulk action: «Část 2: upečeno 3 položky». */
+export function bulkToast(label: string, to: 'baked' | 'packed', n: number): string {
+  return `${label}: ${to === 'baked' ? 'upečeno' : 'zabaleno'} ${n} ${itemsWord(n)}`;
 }
 
-/** Part sub line: open «do 9:30 · peče Petra Malá · 1 z 3 zabaleno», done «Zabaleno v 7:52 · Jakub Mareš». */
-export function partSub(part: { dueTime: string | null; baker: { name: string } | null; progress: Progress; items: ViewItem[] }): string {
+/** Part sub line: open «do 9:30 · 1 z 3 zabaleno», done «Zabaleno v 7:52». */
+export function partSub(part: { dueTime: string | null; progress: Progress; items: ViewItem[] }): string {
   const p = part.progress;
   if (p.done) {
     const at = part.items.reduce((max, i) => (i.doneAt && i.doneAt > max ? i.doneAt : max), '');
-    const by = part.items.find((i) => i.doneAt === at)?.doneBy?.name ?? null;
-    return [at ? `Zabaleno v${NB}${clock(at)}` : 'Zabaleno', by].filter(Boolean).join(' · ');
+    return at ? `Zabaleno v${NB}${clock(at)}` : 'Zabaleno';
   }
-  return [part.dueTime ? `do ${shortTime(part.dueTime)}` : null, part.baker ? `peče ${part.baker.name}` : null, `${ofTotal(p.items.done, p.items.total)} zabaleno`].filter(Boolean).join(' · ');
+  return [part.dueTime ? `do ${shortTime(part.dueTime)}` : null, `${ofTotal(p.items.done, p.items.total)} zabaleno`].filter(Boolean).join(' · ');
 }
 
 export function groupOf(status: OrderStatus): OrderGroup {
@@ -135,7 +133,7 @@ export function overlayOrder(order: OrderDetail, queue: QueuedEvent[], problems:
       const ref = e.kind === 'tick' ? (e.itemId === item.id ? e : null) : (e.items.find((i) => i.itemId === item.id) ?? null);
       if (!ref) continue;
       queued = e;
-      shown = { ...shown, status: ref.to, doneBy: ref.to === 'to_bake' ? null : e.bakerName ? { id: e.bakerId, name: e.bakerName } : shown.doneBy, doneAt: ref.to === 'to_bake' ? null : e.clientTime };
+      shown = { ...shown, status: ref.to, doneAt: ref.to === 'to_bake' ? null : e.clientTime };
     }
     const problem = myProblems.find((p) => p.itemId === item.id && p.code === 'qty_changed') ?? null;
     return { ...shown, queued, problem };
@@ -179,8 +177,6 @@ export function clock(iso: string | null): string {
 /** «10:00» → «10:00», «09:00» → «9:00». */
 export const shortTime = (t: string) => t.replace(/^0(\d)/, '$1');
 
-export const firstName = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';
-
 export const itemsWord = (n: number) => plural(n, 'položka', 'položky', 'položek');
 
 /** «Všech 6 položek je zabaleno.», «Všechny 4 položky jsou zabalené.», «Položka je zabalená.» */
@@ -223,11 +219,10 @@ export function syncView(s: { loading: boolean; hasData: boolean; loadFailed: bo
   return { tone: 'success', icon: 'check', text: s.savedAt ? `Uloženo ${clock(s.savedAt)}` : 'Uloženo' };
 }
 
-/** Toast after a tick: neutral form «Croissant máslový: zabaleno (Petra)» (t1062 04 §6). */
-export function tickToast(product: string, to: ItemStage, baker: string | null): string {
+/** Toast after a tick: neutral form «Croissant máslový: zabaleno» (t1062 04 §6). */
+export function tickToast(product: string, to: ItemStage): string {
   const verb = to === 'packed' ? 'zabaleno' : to === 'baked' ? 'upečeno' : 'vráceno';
-  const who = firstName(baker);
-  return `${product}: ${verb}${who ? ` (${who})` : ''}`;
+  return `${product}: ${verb}`;
 }
 
 /** «pátek 27. 11.» / phone «pá 27. 11.». */

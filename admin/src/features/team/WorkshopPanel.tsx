@@ -6,42 +6,20 @@ import { SidePanel } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
 import { Input } from '../../ui/Input';
 import { SkeletonRows } from '../../ui/Skeleton';
-import { pinProblem, useSaveBakers, useSetPin, useWorkshop } from './api';
+import { pinProblem, useSetPin, useWorkshop } from './api';
 import styles from './panels.module.css';
 
-/**
- * «Tablet pro dílnu» (no frame; Bragi T-1053 §7): 4-digit PIN of the shared device and the free
- * baker names of the workshop picker (users with role Pekař are listed automatically).
- */
+/** «Tablet pro dílnu» (no frame; Bragi T-1053 §7): 4-digit PIN of the shared device. */
 export function WorkshopPanel({ onClose, onDone }: { onClose: () => void; onDone: (toast: string) => void }) {
   const workshop = useWorkshop();
   const setPin = useSetPin();
-  const saveBakers = useSaveBakers();
   const [pin, setPinValue] = useState('');
   const [pin2, setPin2] = useState('');
-  const [errors, setErrors] = useState<{ pin?: string; pin2?: string; name?: string }>({});
-  const [edited, setNames] = useState<string[] | null>(null);
-  const [newName, setNewName] = useState('');
+  const [errors, setErrors] = useState<{ pin?: string; pin2?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
 
-  const loadedNames = workshop.data?.bakers.filter((b) => b.source === 'name').map((b) => b.name);
-  // Free names as loaded until the owner edits them.
-  const names = edited ?? loadedNames ?? null;
-
   const pinTouched = pin !== '' || pin2 !== '';
-  const namesChanged = names !== null && loadedNames !== undefined && names.join('\n') !== loadedNames.join('\n');
-  const pending = setPin.isPending || saveBakers.isPending;
-
-  const addName = () => {
-    const value = newName.trim();
-    if (!value) return;
-    if (value.length > 80) return setErrors((e) => ({ ...e, name: 'Jméno může mít nejvýš 80 znaků.' }));
-    if ((names ?? []).some((n) => n.toLocaleLowerCase('cs') === value.toLocaleLowerCase('cs'))) return setErrors((e) => ({ ...e, name: 'Tohle jméno už v seznamu je.' }));
-    if ((names ?? []).length >= 30) return setErrors((e) => ({ ...e, name: 'Seznam může mít nejvýš 30 jmen.' }));
-    setErrors((e) => ({ ...e, name: undefined }));
-    setNames([...(names ?? []), value]);
-    setNewName('');
-  };
+  const pending = setPin.isPending;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -53,11 +31,10 @@ export function WorkshopPanel({ onClose, onDone }: { onClose: () => void; onDone
     }
     setErrors(next);
     if (next.pin || next.pin2) return;
-    if (!pinTouched && !namesChanged) return onClose();
+    if (!pinTouched) return onClose();
     try {
-      if (pinTouched) await setPin.mutateAsync(pin);
-      if (namesChanged && names) await saveBakers.mutateAsync(names);
-      onDone(pinTouched ? 'PIN pro dílnu je uložený. Tablet se přihlásí novým PINem.' : 'Seznam pekařů je uložený.');
+      await setPin.mutateAsync(pin);
+      onDone('PIN pro dílnu je uložený. Tablet se přihlásí novým PINem.');
     } catch (err) {
       if (err instanceof ApiError && err.fields.pin) return setErrors({ pin: err.fields.pin });
       setFailure(err instanceof ApiError ? err.message : 'Změny se nepodařilo uložit.');
@@ -65,7 +42,6 @@ export function WorkshopPanel({ onClose, onDone }: { onClose: () => void; onDone
   };
 
   const device = workshop.data?.device;
-  const userBakers = workshop.data?.bakers.filter((b) => b.source === 'user') ?? [];
 
   return (
     <SidePanel
@@ -116,47 +92,6 @@ export function WorkshopPanel({ onClose, onDone }: { onClose: () => void; onDone
             <Icon name="info" />
             <span>PIN zadává celá dílna, sdělte ho jen pekařům. Po změně se tablet přihlásí novým PINem.</span>
           </p>
-          <section className={styles.section} aria-labelledby="bakers-title">
-            <h3 id="bakers-title" className="t-label">
-              Kdo peče (výběr na tabletu)
-            </h3>
-            <p className="t-small t-muted">Uživatelé s rolí Pekař jsou v seznamu sami. Přidejte jména těch, kdo do administrace nechodí.</p>
-            <ul className={styles.bakers}>
-              {userBakers.map((b) => (
-                <li key={`u-${b.staffUserId}`} className={styles.baker}>
-                  <span>{b.name}</span>
-                  <span className="t-small t-muted">Pekař (uživatel)</span>
-                </li>
-              ))}
-              {(names ?? []).map((n) => (
-                <li key={`n-${n}`} className={styles.baker}>
-                  <span>{n}</span>
-                  <Button variant="text" icon="close" aria-label={`Odebrat ${n}`} onClick={() => setNames((names ?? []).filter((x) => x !== n))}>
-                    <span className="visually-hidden">Odebrat</span>
-                  </Button>
-                </li>
-              ))}
-              {userBakers.length === 0 && (names ?? []).length === 0 ? <li className="t-small t-muted">Zatím tu nikdo není.</li> : null}
-            </ul>
-            <div className={styles.addRow}>
-              <Input
-                label="Přidat jméno"
-                value={newName}
-                maxLength={80}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addName();
-                  }
-                }}
-                error={errors.name}
-              />
-              <Button variant="secondary" icon="add" onClick={addName}>
-                Přidat
-              </Button>
-            </div>
-          </section>
         </form>
       )}
     </SidePanel>

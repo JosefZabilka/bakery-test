@@ -9,7 +9,7 @@ use Bakery\Services;
 use Bakery\Support\Database;
 use Bakery\Support\DatabaseServer;
 
-/** Dílna PIN + bakers (U04), E-maily (N01–N10), Zprávy (G01/G02), Stav systému (U06/U07). */
+/** Dílna PIN (U04), E-maily (N01–N10), Zprávy (G01/G02), Stav systému (U06/U07). */
 final class WorkshopAndEmailSettingsTest extends AdminPhase4TestCase
 {
     public function testOwnerSetsTheWorkshopPinOnlyAsAHash(): void
@@ -33,19 +33,6 @@ final class WorkshopAndEmailSettingsTest extends AdminPhase4TestCase
         $this->send('PUT', '/api/v1/admin/workshop/pin', ['pin' => '7391'], 200);
         self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM workshop_devices WHERE failed_attempts = 0 AND locked_until IS NULL'));
         self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM workshop_devices'), 'one shared device');
-    }
-
-    public function testBakersAreUsersWithRolePekarPlusFreeNames(): void
-    {
-        $this->createStaff('pekar@test.cz', 'heslo-pekar-1', 'pekar');
-        $this->createStaff('blok@test.cz', 'heslo-blok-1', 'pekar', 'blocked');
-        $this->loginOwner();
-        $bakers = $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['  Honza ', 'Marie']], 200)['bakers'];
-        self::assertSame([['Test pekar', 'user'], ['Honza', 'name'], ['Marie', 'name']], array_map(static fn(array $b): array => [$b['name'], $b['source']], $bakers));
-        $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['Honza', 'honza']], 422);
-        $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['']], 422);
-        $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => 'Honza'], 422);
-        self::assertSame(['Test pekar', 'Honza', 'Marie'], array_column($this->getJson('/api/v1/admin/workshop/bakers')['bakers'], 'name'));
     }
 
     public function testTemplatesListMandatoryAndToggles(): void

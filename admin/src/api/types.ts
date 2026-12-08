@@ -9,9 +9,8 @@ export type Channel = 'web' | 'phone' | 'store';
 export type StaffLabel = { name: string; female: boolean };
 export type ItemStage = 'to_bake' | 'baked' | 'packed';
 export type Progress = { items: { done: number; baked: number; total: number }; pieces: { packed: number; baked: number; total: number }; percent: number; done: boolean };
-export type OrderItem = { id: number; productId: number; name: string; qty: number; partId: number | null; status: ItemStage; version: number; doneBy: { id: number | null; name: string } | null; doneAt: string | null };
-export type Baker = { id: number; name: string };
-export type OrderPart = { id: number; name: string; dueTime: string | null; baker: Baker | null; items: OrderItem[]; progress: Progress };
+export type OrderItem = { id: number; productId: number; name: string; qty: number; partId: number | null; status: ItemStage; version: number; doneAt: string | null };
+export type OrderPart = { id: number; name: string; dueTime: string | null; items: OrderItem[]; progress: Progress };
 export type OrderProduction = { large: boolean; split: boolean; parts: OrderPart[]; unassigned: OrderItem[]; progress: Progress };
 export type CancelState = 'allowed' | 'deadline_passed' | 'disabled' | 'cancelled' | 'picked_up';
 

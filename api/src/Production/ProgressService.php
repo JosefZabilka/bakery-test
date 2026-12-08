@@ -49,7 +49,8 @@ final class ProgressService
     ) {}
 
     /**
-     * POST /workshop/ticks {events: [{clientEventId, itemId, action, expectedVersion, bakerId?, clientTime?}]}.
+     * POST /workshop/ticks {events: [{clientEventId, itemId, action, expectedVersion, clientTime?}]}.
+     * A `bakerId` from older Dílna clients (queued offline before the baker picker was removed) is ignored.
      *
      * @param array<string, mixed> $body
      * @return list<array<string, mixed>> one result per event, in the order sent
@@ -78,7 +79,7 @@ final class ProgressService
     }
 
     /**
-     * POST /admin/items/{id}/status {status, expectedVersion?, bakerId?} (V01 item rows).
+     * POST /admin/items/{id}/status {status, expectedVersion?} (V01 item rows).
      *
      * @param array<string, mixed> $body
      * @return array<string, mixed> the result (409 on a conflict)
@@ -94,17 +95,13 @@ final class ProgressService
         if ($expected !== null && (!is_int($expected) || $expected < 1)) {
             $fields['expectedVersion'] = 'Verze je kladné celé číslo.';
         }
-        $baker = $body['bakerId'] ?? null;
-        if ($baker !== null && (!is_int($baker) || $baker < 1)) {
-            $fields['bakerId'] = 'Neplatný pekař.';
-        }
         if ($fields !== []) {
             throw ApiError::validation($fields);
         }
         \assert(is_string($status));
         $result = $this->apply([
             'clientEventId' => null, 'itemId' => $itemId, 'action' => 'set', 'to' => $status,
-            'expectedVersion' => $expected, 'bakerId' => $baker, 'clientTime' => null,
+            'expectedVersion' => $expected, 'clientTime' => null,
         ], $actor);
         if ($result['result'] === 'conflict') {
             $status = $result['code'] === 'item_removed' ? 404 : 409;
@@ -133,10 +130,6 @@ final class ProgressService
         if (!is_array($versions)) {
             throw ApiError::validation(['expectedVersions' => 'Pošlete {id položky: verze}.']);
         }
-        $baker = $body['bakerId'] ?? null;
-        if ($baker !== null && (!is_int($baker) || $baker < 1)) {
-            throw ApiError::validation(['bakerId' => 'Neplatný pekař.']);
-        }
         $part = Database::run($this->pdo, 'SELECT id, reservation_id FROM order_parts WHERE id = ?', [$partId])->fetch();
         if (!is_array($part)) {
             throw new ApiError(404, 'not_found', 'Část objednávky nenalezena.');
@@ -151,7 +144,6 @@ final class ProgressService
                 'action' => 'set',
                 'to' => $action === 'done' ? 'packed' : 'to_bake',
                 'expectedVersion' => is_int($expected) ? $expected : null,
-                'bakerId' => $baker,
                 'clientTime' => null,
             ], $actor);
         }
@@ -184,10 +176,6 @@ final class ProgressService
         if (!is_int($expected) || $expected < 1) {
             return $base + ['error' => 'Chybí verze položky (expectedVersion).'];
         }
-        $baker = $raw['bakerId'] ?? null;
-        if ($baker !== null && (!is_int($baker) || $baker < 1)) {
-            return $base + ['error' => 'Neplatný pekař.'];
-        }
         $clientTime = null;
         if (is_string($raw['clientTime'] ?? null)) {
             try {
@@ -197,7 +185,7 @@ final class ProgressService
             }
         }
 
-        return $base + ['action' => $action, 'to' => null, 'expectedVersion' => $expected, 'bakerId' => $baker, 'clientTime' => $clientTime];
+        return $base + ['action' => $action, 'to' => null, 'expectedVersion' => $expected, 'clientTime' => $clientTime];
     }
 
     /**
@@ -238,11 +226,10 @@ final class ProgressService
             }
         }
 
-        $baker = $this->baker($e['bakerId']);
         $now = $this->clock->nowDb();
         $item = $row === null ? false : Database::run($this->pdo, 'SELECT * FROM reservation_items WHERE id = ? FOR UPDATE', [$itemId])->fetch();
         if ($row === null || !is_array($item)) {
-            $this->storeEvent($e, $actor, $row, null, null, false, 'conflict', 'item_removed', null, $baker, $now);
+            $this->storeEvent($e, $actor, $row, null, null, false, 'conflict', 'item_removed', null, $now);
 
             return $this->result($e, 'conflict', 'item_removed', null, false, $row);
         }
@@ -252,7 +239,7 @@ final class ProgressService
             default => null,
         };
         if ($conflict !== null) {
-            $this->storeEvent($e, $actor, $row, null, null, false, 'conflict', $conflict, (int) $item['version'], $baker, $now);
+            $this->storeEvent($e, $actor, $row, null, null, false, 'conflict', $conflict, (int) $item['version'], $now);
 
             return $this->result($e, 'conflict', $conflict, null, false, $row);
         }
@@ -274,20 +261,19 @@ final class ProgressService
         $applied = $to !== $from;
         if ($applied) {
             $done = $to !== 'to_bake';
-            Database::run($this->pdo, 'UPDATE reservation_items SET progress_status = ?, done_by = ?, done_by_name = ?, done_at = ? WHERE id = ?', [
+            // done_by / done_by_name stay in the table for old data only: nobody picks a baker any more.
+            Database::run($this->pdo, 'UPDATE reservation_items SET progress_status = ?, done_by = NULL, done_by_name = NULL, done_at = ? WHERE id = ?', [
                 $to,
-                $done ? ($baker['id'] ?? null) : null,
-                $done ? ($baker['name'] ?? null) : null,
                 $done ? $now : null,
                 $itemId,
             ]);
         }
-        $this->storeEvent($e, $actor, $row, $from, $to, $applied, 'ok', null, (int) $item['version'], $baker, $now);
+        $this->storeEvent($e, $actor, $row, $from, $to, $applied, 'ok', null, (int) $item['version'], $now);
         if (is_array($revert)) {
             Database::run($this->pdo, 'UPDATE item_progress_events SET reverted_at = ? WHERE id = ?', [$now, $revert['id']]);
         }
         if ($applied) {
-            $row = $this->sync->sync($row, $actor->staffUserId, $actor->deviceId === null ? null : 'Dílna' . ($baker === null ? '' : ' – ' . $baker['name']));
+            $row = $this->sync->sync($row, $actor->staffUserId, $actor->deviceId === null ? null : 'Dílna');
         }
 
         return $this->result($e, 'ok', null, null, false, $row);
@@ -296,33 +282,16 @@ final class ProgressService
     /**
      * @param array<string, mixed> $e
      * @param array<string, mixed>|null $row
-     * @param array{id: int, name: string}|null $baker
      */
-    private function storeEvent(array $e, ProgressActor $actor, ?array $row, ?string $from, ?string $to, bool $applied, string $result, ?string $conflict, ?int $version, ?array $baker, string $now): void
+    private function storeEvent(array $e, ProgressActor $actor, ?array $row, ?string $from, ?string $to, bool $applied, string $result, ?string $conflict, ?int $version, string $now): void
     {
         Database::run($this->pdo, 'INSERT INTO item_progress_events (item_id, reservation_id, action, from_status, to_status, applied, result, conflict,
-                item_version, expected_version, baker_id, baker_name, device_id, staff_user_id, client_event_id, client_time, server_time)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+                item_version, expected_version, device_id, staff_user_id, client_event_id, client_time, server_time)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
             (int) $e['itemId'], $row === null ? null : (int) $row['id'], $e['action'], $from, $to, (int) $applied, $result, $conflict,
-            $version, $e['expectedVersion'], $baker['id'] ?? null, $baker['name'] ?? null, $actor->deviceId, $actor->staffUserId,
+            $version, $e['expectedVersion'], $actor->deviceId, $actor->staffUserId,
             $e['clientEventId'], $e['clientTime'], $now,
         ]);
-    }
-
-    /**
-     * A baker from the picker (users with role Pekař have a bakers row too). An unknown id
-     * (the list changed while the device was offline) is dropped, the tick still counts.
-     *
-     * @return array{id: int, name: string}|null
-     */
-    private function baker(mixed $id): ?array
-    {
-        if (!is_int($id)) {
-            return null;
-        }
-        $b = Database::run($this->pdo, 'SELECT b.id, COALESCE(u.name, b.name) AS name FROM bakers b LEFT JOIN staff_users u ON u.id = b.staff_user_id WHERE b.id = ?', [$id])->fetch();
-
-        return is_array($b) ? ['id' => (int) $b['id'], 'name' => (string) $b['name']] : null;
     }
 
     /**

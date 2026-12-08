@@ -6,8 +6,6 @@ export type { ItemStage, OrderItem, OrderPart, Progress };
 export type OrderStatus = 'new' | 'confirmed' | 'in_production' | 'ready' | 'picked_up';
 export type OrderGroup = 'in_production' | 'waiting' | 'done';
 
-export type Baker = { id: number; name: string; source: 'user' | 'name'; staffUserId: number | null };
-
 export type OrderRow = {
   id: number;
   number: number;
@@ -43,10 +41,10 @@ export type OrderDetail = OrderRow & {
 
 export type PinState = { set: boolean; lockedUntil: string | null; retryAfterSeconds: number | null };
 export type SessionState = { device: { id: number; name: string } | null; pin: PinState; csrfToken?: string };
-export type SignIn = { device: { id: number; name: string }; bakers: Baker[]; csrfToken: string; expiresAt: string };
+export type SignIn = { device: { id: number; name: string }; csrfToken: string; expiresAt: string };
 
 export type TickAction = 'baked' | 'packed' | 'undo';
-export type TickEvent = { clientEventId: string; itemId: number; action: TickAction; expectedVersion: number; bakerId?: number; clientTime?: string };
+export type TickEvent = { clientEventId: string; itemId: number; action: TickAction; expectedVersion: number; clientTime?: string };
 export type ConflictCode = 'qty_changed' | 'item_removed' | 'order_closed';
 export type TickResult = {
   clientEventId: string;

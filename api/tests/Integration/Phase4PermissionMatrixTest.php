@@ -27,8 +27,6 @@ final class Phase4PermissionMatrixTest extends AdminPhase4TestCase
             ['GET', '/api/v1/admin/roles', P::USERS_MANAGE],
             ['GET', '/api/v1/admin/workshop', P::USERS_MANAGE],
             ['PUT', '/api/v1/admin/workshop/pin', P::USERS_MANAGE],
-            ['GET', '/api/v1/admin/workshop/bakers', P::USERS_MANAGE],
-            ['PUT', '/api/v1/admin/workshop/bakers', P::USERS_MANAGE],
             ['GET', '/api/v1/admin/email-templates', P::SETTINGS_MANAGE],
             ['PATCH', '/api/v1/admin/email-templates/E08', P::SETTINGS_MANAGE],
             ['GET', '/api/v1/admin/email-log', P::MESSAGES_VIEW],

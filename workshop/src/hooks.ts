@@ -64,7 +64,7 @@ export function useWakeLock() {
   }, []);
 }
 
-/** A value kept in localStorage (baker choice, dismissed hints); memory only where storage is blocked. */
+/** A value kept in localStorage (dismissed hints); memory only where storage is blocked. */
 export function useStored<T>(key: string, initial: T): [T, (value: T | null) => void] {
   const [value, setValue] = useState<T>(() => {
     try {

@@ -18,8 +18,7 @@ export type WorkshopDevice = { name: string; pinSet: boolean; pinChangedAt: stri
 export type UsersResponse = { users: TeamUser[]; counts: Record<UserStatus, number>; workshop: WorkshopDevice };
 export type Role = { slug: string; name: string; locked: boolean; invitable: boolean; members: number; permissions: string[] };
 export type RolesResponse = { roles: Role[]; permissions: { key: string; label: string }[] };
-export type Baker = { id: number | null; name: string; source: 'user' | 'name'; staffUserId: number | null };
-export type WorkshopResponse = { device: WorkshopDevice; bakers: Baker[] };
+export type WorkshopResponse = { device: WorkshopDevice };
 
 export const usersKey = ['team', 'users'] as const;
 
@@ -45,7 +44,6 @@ export const useInvite = () => useTeamWrite((input: { email: string; role: strin
 export const useUpdateUser = () => useTeamWrite(({ id, ...input }: { id: number; role?: string; blocked?: boolean }) => api.patch<{ user: TeamUser }>(`/admin/users/${id}`, input));
 export const useResendInvite = () => useTeamWrite((id: number) => api.post<{ user: TeamUser }>(`/admin/users/${id}/resend-invite`));
 export const useSetPin = () => useTeamWrite((pin: string) => api.put<WorkshopResponse>('/admin/workshop/pin', { pin }));
-export const useSaveBakers = () => useTeamWrite((names: string[]) => api.put<{ bakers: Baker[] }>('/admin/workshop/bakers', { names }));
 
 // Mirrors WorkshopService::WEAK_PINS; the server is the check, this only answers early.
 const WEAK_PINS = ['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321', '0123', '9876'];

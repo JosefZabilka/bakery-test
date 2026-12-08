@@ -2,7 +2,7 @@ import { ApiError } from '@admin/api/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { TickEvent, TickResult } from '../api/types';
 import { item, tick } from '../test/fixtures';
-import { newEventId, SyncQueue, type QueuedPart, type Transport } from './queue';
+import { newEventId, SyncQueue, type QueuedPart, type QueuedTick, type Transport } from './queue';
 import { memoryStorage } from './storage';
 
 const ok = (e: TickEvent, extra: Partial<TickResult> = {}): TickResult => ({
@@ -45,10 +45,10 @@ describe('SyncQueue', () => {
     const q = new SyncQueue(s.transport, memoryStorage(), () => new Date('2026-11-27T08:21:00Z'));
     const seen = vi.fn();
     q.onApplied(seen);
-    const e = tick({ version: 3, bakerId: 2 });
+    const e = tick({ version: 3 });
     q.add(e);
     await q.flush();
-    expect(s.calls[0]).toEqual([{ clientEventId: e.clientEventId, itemId: 11, action: 'packed', expectedVersion: 3, clientTime: e.clientTime, bakerId: 2 }]);
+    expect(s.calls[0]).toEqual([{ clientEventId: e.clientEventId, itemId: 11, action: 'packed', expectedVersion: 3, clientTime: e.clientTime }]);
     expect(q.getSnapshot().queue).toEqual([]);
     expect(q.getSnapshot().lastSavedAt).toBe('2026-11-27T08:21:00.000Z');
     expect(seen).toHaveBeenCalledTimes(1);
@@ -184,7 +184,20 @@ describe('SyncQueue', () => {
     const q = new SyncQueue(s.transport, storage);
     await q.flush();
     expect(order).toEqual(['ticks:2', 'part', 'ticks:1']);
-    expect(s.part).toHaveBeenCalledWith(5, 'done', { clientEventId: p.clientEventId, expectedVersions: { '21': 2 }, bakerId: 1 });
+    expect(s.part).toHaveBeenCalledWith(5, 'done', { clientEventId: p.clientEventId, expectedVersions: { '21': 2 } });
+  });
+
+  it('events queued by an older build with a baker still go out, without bakerId', async () => {
+    const s = server();
+    const storage = memoryStorage();
+    const old = { ...tick({ version: 2 }), bakerId: 1, bakerName: 'Petra Malá' } as QueuedTick;
+    const oldPart = { ...tick(), kind: 'part', action: 'done', partId: 5, partName: 'Část 1', bakerId: 1, bakerName: 'Petra Malá', items: [{ itemId: 21, productName: 'A', qty: 1, version: 2, to: 'packed', prev: 'to_bake' }] } as QueuedPart;
+    storage.data = { queue: [old, oldPart], problems: [] };
+    const q = new SyncQueue(s.transport, storage);
+    await q.flush();
+    expect(s.calls[0]).toEqual([{ clientEventId: old.clientEventId, itemId: 11, action: 'packed', expectedVersion: 2, clientTime: old.clientTime }]);
+    expect(s.part).toHaveBeenCalledWith(5, 'done', { clientEventId: oldPart.clientEventId, expectedVersions: { '21': 2 } });
+    expect(q.getSnapshot().queue).toEqual([]);
   });
 
   it('splits more than 100 ticks into batches', async () => {

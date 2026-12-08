@@ -5,16 +5,16 @@ import type { QueuedTick } from '../sync/queue';
 export const TODAY = '2026-11-27';
 
 export function item(id: number, name: string, qty: number, status: OrderItem['status'] = 'to_bake', extra: Partial<OrderItem> = {}): OrderItem {
-  return { id, productId: id, name, qty, partId: null, status, version: 1, doneBy: null, doneAt: null, ...extra };
+  return { id, productId: id, name, qty, partId: null, status, version: 1, doneAt: null, ...extra };
 }
 
 export function part(id: number, name: string, dueTime: string | null, items: OrderItem[]): OrderPart {
-  return { id, name, dueTime, baker: null, items: items.map((i) => ({ ...i, partId: id })), progress: progressOf(items) };
+  return { id, name, dueTime, items: items.map((i) => ({ ...i, partId: id })), progress: progressOf(items) };
 }
 
 export function detail(over: Partial<OrderDetail> = {}): OrderDetail {
   const parts = over.parts ?? [];
-  const unassigned = over.unassigned ?? (parts.length ? [] : [item(11, 'Croissant máslový', 80), item(12, 'Kaiserka', 60, 'baked', { doneBy: { id: 1, name: 'Petra Malá' }, doneAt: '2026-11-27T09:20:00+01:00' })]);
+  const unassigned = over.unassigned ?? (parts.length ? [] : [item(11, 'Croissant máslový', 80), item(12, 'Kaiserka', 60, 'baked', { doneAt: '2026-11-27T09:20:00+01:00' })]);
   const all = [...parts.flatMap((p) => p.items), ...unassigned];
   return {
     id: 7,
@@ -58,8 +58,6 @@ export function tick(over: Partial<QueuedTick> = {}): QueuedTick {
     orderId: 7,
     orderNumber: 2474,
     clientTime: '2026-11-27T08:24:00.000Z',
-    bakerId: 1,
-    bakerName: 'Petra Malá',
     itemId: 11,
     productName: 'Croissant máslový',
     qty: 80,

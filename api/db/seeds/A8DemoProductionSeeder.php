@@ -12,7 +12,7 @@ use Phinx\Seed\AbstractSeed;
 
 /**
  * Phase 5 demo (dev only, each step only when missing): the workshop PIN (WORKSHOP_DEMO_PIN,
- * default 2580), two free baker names, and a large phone order on the next open day split
+ * default 2580) and a large phone order on the next open day split
  * into two parts, so Výroba, Velké objednávky and the workshop app have something to show.
  * Goes through the real services (stock, history, E02 to Mailpit).
  */
@@ -40,9 +40,6 @@ final class A8DemoProductionSeeder extends AbstractSeed
 
         if (Database::run($pdo, 'SELECT 1 FROM workshop_devices WHERE pin_hash IS NOT NULL')->fetch() === false) {
             $services->workshop()->setPin(['pin' => $config->get('WORKSHOP_DEMO_PIN', '2580')], $staff, '127.0.0.1');
-        }
-        if (Database::run($pdo, 'SELECT 1 FROM bakers WHERE staff_user_id IS NULL')->fetch() === false) {
-            $services->workshop()->saveBakers(['names' => ['Honza', 'Marie']], $staff, '127.0.0.1');
         }
         if (Database::run($pdo, 'SELECT 1 FROM order_parts')->fetch() !== false) {
             return;
@@ -86,9 +83,8 @@ final class A8DemoProductionSeeder extends AbstractSeed
             $rows = Database::all($pdo, 'SELECT id, qty FROM reservation_items WHERE reservation_id = ? ORDER BY id', [$id]);
             $first = $rows[0];
             $half = intdiv((int) $first['qty'], 2);
-            $honza = Database::run($pdo, "SELECT id FROM bakers WHERE name = 'Honza'")->fetchColumn();
             $services->orderParts()->replace($id, ['parts' => [
-                ['name' => 'Ranní várka', 'dueTime' => '06:30', 'bakerId' => $honza === false ? null : (int) $honza,
+                ['name' => 'Ranní várka', 'dueTime' => '06:30',
                     'items' => [['itemId' => (int) $first['id'], 'qty' => $half]]],
                 ['name' => 'Dopolední várka', 'dueTime' => '09:00',
                     'items' => [['itemId' => (int) $first['id'], 'qty' => (int) $first['qty'] - $half],

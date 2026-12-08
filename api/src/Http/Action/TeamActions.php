@@ -75,16 +75,6 @@ final class TeamActions
         return Json::respond($response, $this->services->workshop()->overview());
     }
 
-    public function bakers(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
-    {
-        return Json::respond($response, ['bakers' => $this->services->workshop()->bakers()]);
-    }
-
-    public function saveBakers(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
-    {
-        return Json::respond($response, ['bakers' => $this->services->workshop()->saveBakers(Json::body($request), $this->staff($request), Json::ip($request))]);
-    }
-
     public function emailTemplates(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         return Json::respond($response, $this->services->emailTemplates()->list());

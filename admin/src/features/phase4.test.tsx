@@ -140,19 +140,20 @@ describe('Uživatelé a role (U01–U05)', () => {
     await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ blocked: true }, { blocked: false }]));
   });
 
-  it('sets the workshop PIN (weak PIN refused before the request) and baker names', async () => {
+  it('sets the workshop PIN (weak PIN refused before the request), no baker list', async () => {
     const calls = mockApi({
       ...me,
       ...reservations,
       'GET /admin/users': { status: 200, body: users([teamUser()]) },
       'GET /admin/workshop': { status: 200, body: workshop },
       'PUT /admin/workshop/pin': { status: 200, body: workshop },
-      'PUT /admin/workshop/bakers': { status: 200, body: { bakers: workshop.bakers } },
     });
     renderApp('/uzivatele');
     await userEvent.click(await screen.findByRole('button', { name: 'Akce pro tablet v dílně' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Změnit PIN a pekaře' }));
-    expect(await screen.findByText('Tomáš Pekař')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Změnit PIN' }));
+    expect(await screen.findByLabelText('Nový PIN (4 číslice)')).toBeInTheDocument();
+    expect(screen.queryByText(/Kdo peče/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Přidat jméno')).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Nový PIN (4 číslice)'), '1234');
     await userEvent.type(screen.getByLabelText('PIN znovu'), '1234');
     await userEvent.click(screen.getByRole('button', { name: 'Uložit' }));
@@ -163,11 +164,10 @@ describe('Uživatelé a role (U01–U05)', () => {
     await userEvent.type(screen.getByLabelText('Nový PIN (4 číslice)'), '4826');
     await userEvent.clear(screen.getByLabelText('PIN znovu'));
     await userEvent.type(screen.getByLabelText('PIN znovu'), '4826');
-    await userEvent.type(screen.getByLabelText('Přidat jméno'), 'Jirka{Enter}');
     await userEvent.click(screen.getByRole('button', { name: 'Uložit' }));
     expect(await screen.findByText('PIN pro dílnu je uložený. Tablet se přihlásí novým PINem.')).toBeInTheDocument();
     expect(calls.find((c) => c.url.endsWith('/workshop/pin'))?.body).toEqual({ pin: '4826' });
-    expect(calls.find((c) => c.url.endsWith('/workshop/bakers') && c.method === 'PUT')?.body).toEqual({ names: ['Honza', 'Jirka'] });
+    expect(calls.some((c) => c.url.includes('/bakers'))).toBe(false);
   });
 
   it('shows the U04 empty state when the owner is alone, and the roles matrix', async () => {

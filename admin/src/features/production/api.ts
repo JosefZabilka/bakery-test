@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { api, ApiError } from '../../api/client';
-import type { Baker, ItemResult, ItemStage, LargeOrders, OrderItem, OrderProduction, Production } from '../../api/types';
+import type { ItemResult, ItemStage, LargeOrders, OrderItem, OrderProduction, Production } from '../../api/types';
 import type { Tone } from '../../ui/Badge';
 
 /** Item stages (V01, P01 sub-rows, T-frames). */
@@ -29,10 +29,6 @@ export function useLargeOrders(date: string, enabled = true) {
   });
 }
 
-export function useBakers() {
-  return useQuery({ queryKey: ['production', 'bakers'], queryFn: async () => (await api.get<{ bakers: Baker[] }>('/admin/production/bakers')).bakers, staleTime: 5 * 60_000 });
-}
-
 /** After any tick: Výroba, the large-order lists, list rows and the detail all show progress. */
 export function useRefreshProduction() {
   const qc = useQueryClient();
@@ -47,8 +43,8 @@ export function savePartsRequest(reservationId: number, parts: unknown[]) {
   return api.put<{ production: OrderProduction }>(`/admin/reservations/${reservationId}/parts`, { parts });
 }
 
-export function partAction(partId: number, action: 'done' | 'reopen', bakerId?: number | null) {
-  return api.post<{ part: { id: number; items: OrderItem[] } }>(`/admin/parts/${partId}/${action}`, bakerId ? { bakerId } : {});
+export function partAction(partId: number, action: 'done' | 'reopen') {
+  return api.post<{ part: { id: number; items: OrderItem[] } }>(`/admin/parts/${partId}/${action}`, {});
 }
 
 // ---------------------------------------------------------------------------
@@ -56,7 +52,7 @@ export function partAction(partId: number, action: 'done' | 'reopen', bakerId?: 
 // Setting a status is absolute (to_bake | baked | packed), so replaying a queued tick later is safe;
 // the expected version makes a tick against a changed quantity a conflict instead of a wrong tick.
 
-export type Tick = { itemId: number; status: ItemStage; expectedVersion?: number; bakerId?: number | null; reservationId: number; label: string };
+export type Tick = { itemId: number; status: ItemStage; expectedVersion?: number; reservationId: number; label: string };
 export type TickOutcome = { kind: 'ok'; result: ItemResult } | { kind: 'queued' } | { kind: 'conflict'; code: string; message: string; item: OrderItem | null };
 
 const KEY = 'bakery_admin_tick_queue';
@@ -113,7 +109,6 @@ export function resetTickQueue() {
 async function post(t: Tick): Promise<ItemResult> {
   const body: Record<string, unknown> = { status: t.status };
   if (t.expectedVersion !== undefined) body.expectedVersion = t.expectedVersion;
-  if (t.bakerId) body.bakerId = t.bakerId;
   return api.post<ItemResult>(`/admin/items/${t.itemId}/status`, body);
 }
 

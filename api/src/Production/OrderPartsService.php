@@ -34,7 +34,7 @@ final class OrderPartsService
     ) {}
 
     /**
-     * @param array<string, mixed> $body {parts: [{id?, name, dueTime?, bakerId?, items: [{itemId, qty?}]}]}
+     * @param array<string, mixed> $body {parts: [{id?, name, dueTime?, items: [{itemId, qty?}]}]} (an old `bakerId` is ignored)
      * @return array<string, mixed> the order's production block
      */
     public function replace(int $reservationId, array $body, StaffSession $staff, string $ip, PickupRules $rules): array
@@ -70,13 +70,13 @@ final class OrderPartsService
             $partIds = [];
             foreach ($clean as $sort => $p) {
                 if (is_int($p['id'])) {
-                    Database::run($this->pdo, 'UPDATE order_parts SET name = ?, due_time = ?, baker_id = ?, sort = ?, updated_at = ? WHERE id = ?', [
-                        $p['name'], $p['dueTime'], $p['bakerId'], $sort, $now, $p['id'],
+                    Database::run($this->pdo, 'UPDATE order_parts SET name = ?, due_time = ?, baker_id = NULL, sort = ?, updated_at = ? WHERE id = ?', [
+                        $p['name'], $p['dueTime'], $sort, $now, $p['id'],
                     ]);
                     $partIds[$sort] = $p['id'];
                 } else {
-                    Database::run($this->pdo, 'INSERT INTO order_parts (reservation_id, name, due_time, baker_id, sort, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
-                        $reservationId, $p['name'], $p['dueTime'], $p['bakerId'], $sort, $now,
+                    Database::run($this->pdo, 'INSERT INTO order_parts (reservation_id, name, due_time, sort, created_at) VALUES (?, ?, ?, ?, ?)', [
+                        $reservationId, $p['name'], $p['dueTime'], $sort, $now,
                     ]);
                     $partIds[$sort] = (int) $this->pdo->lastInsertId();
                 }
@@ -116,7 +116,7 @@ final class OrderPartsService
      * @param list<mixed> $parts
      * @param array<int, array<string, mixed>> $items rows by id
      * @param list<int> $existing part ids of this order
-     * @return array{0: list<array{id: int|null, name: string, dueTime: string|null, bakerId: int|null}>, 1: array<int, list<array{0: int, 1: int}>>}
+     * @return array{0: list<array{id: int|null, name: string, dueTime: string|null}>, 1: array<int, list<array{0: int, 1: int}>>}
      */
     private function validate(array $parts, array $items, array $existing): array
     {
@@ -151,11 +151,6 @@ final class OrderPartsService
                 $fields["parts.{$i}.dueTime"] = 'Čas zadejte jako HH:MM.';
                 $due = null;
             }
-            $baker = $p['bakerId'] ?? null;
-            if ($baker !== null && (!is_int($baker) || Database::run($this->pdo, 'SELECT 1 FROM bakers WHERE id = ?', [$baker])->fetch() === false)) {
-                $fields["parts.{$i}.bakerId"] = 'Pekař není v seznamu.';
-                $baker = null;
-            }
             $lines = $p['items'] ?? null;
             if (!is_array($lines) || !array_is_list($lines) || $lines === []) {
                 $fields["parts.{$i}.items"] = 'Přiřaďte části aspoň jednu položku.';
@@ -175,7 +170,7 @@ final class OrderPartsService
                 $allocations[$itemId][] = [count($clean), $qty];
                 $allocated[$itemId] = ($allocated[$itemId] ?? 0) + $qty;
             }
-            $clean[] = ['id' => is_int($id) ? $id : null, 'name' => $name, 'dueTime' => is_string($due) ? $due . ':00' : null, 'bakerId' => is_int($baker) ? $baker : null];
+            $clean[] = ['id' => is_int($id) ? $id : null, 'name' => $name, 'dueTime' => is_string($due) ? $due . ':00' : null];
         }
         if ($clean !== [] && $fields === []) {
             $wrong = [];
@@ -233,7 +228,7 @@ final class OrderPartsService
     {
         $parts = [];
         foreach ($block['parts'] as $p) {
-            $parts[] = ['name' => $p['name'], 'dueTime' => $p['dueTime'], 'baker' => $p['baker']['name'] ?? null,
+            $parts[] = ['name' => $p['name'], 'dueTime' => $p['dueTime'],
                 'items' => array_map(static fn(array $i): string => $i['qty'] . '× ' . $i['name'], $p['items'])];
         }
 

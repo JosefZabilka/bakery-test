@@ -7,7 +7,6 @@ import type { SessionState, SignIn } from './api/types';
 
 /** Set on sign-in, so an offline reload still opens the list (the session check can't reach the server). */
 const SIGNED_IN_KEY = 'bakery_workshop_signed_in';
-export const BAKER_KEY = 'bakery_workshop_baker';
 
 export type Notice = 'expired' | 'signed_out' | null;
 let notice: Notice = null;
@@ -87,7 +86,6 @@ export function useSignedIn() {
       rememberSignedIn(true);
       setNotice(null);
       qc.setQueryData<SessionState>(['session'], { device: result.device, pin: { set: true, lockedUntil: null, retryAfterSeconds: null }, csrfToken: result.csrfToken });
-      qc.setQueryData(['bakers'], result.bakers);
     },
     [qc],
   );

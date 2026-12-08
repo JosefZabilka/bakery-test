@@ -98,7 +98,7 @@ final class WorkshopTicksTest extends Phase5TestCase
         self::assertSame('baked', $this->ticks([$this->ev($this->rolls, 'undo')])[0]['item']['status']);
         $last = $this->ticks([$this->ev($this->rolls, 'undo')])[0];
         self::assertSame(['to_bake', 'confirmed'], [$last['item']['status'], $last['order']['status']]);
-        self::assertNull($last['item']['doneBy']);
+        self::assertNull($last['item']['doneAt']);
         // Nothing more to undo: accepted, no change.
         self::assertSame(['ok', 'to_bake'], [$this->ticks([$this->ev($this->rolls, 'undo')])[0]['result'], $this->itemRows($this->order)[0]['progress_status']]);
         self::assertSame(['production_start', 'ready_auto', 'ready_reopen', 'production_reset'], array_column(
@@ -197,20 +197,25 @@ final class WorkshopTicksTest extends Phase5TestCase
         });
     }
 
-    public function testBakerIsStoredWithTheTick(): void
+    public function testOldBakerDataAndQueuedBakerIdsAreIgnored(): void
     {
-        $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => ['Honza']], 200);
-        $honza = (int) Database::run($this->pdo, "SELECT id FROM bakers WHERE name = 'Honza'")->fetchColumn();
+        // Upgraded install: a baker row and an item ticked by him before the picker was removed.
+        Database::run($this->pdo, "INSERT INTO bakers (name, staff_user_id, sort, created_at) VALUES ('Honza', NULL, 0, '2026-11-01 08:00:00')");
+        $honza = (int) $this->pdo->lastInsertId();
+        Database::run($this->pdo, "UPDATE reservation_items SET progress_status = 'baked', done_by = ?, done_by_name = 'Honza', done_at = '2026-11-27 09:00:00' WHERE id = ?", [$honza, $this->vanocky]);
+
+        // A tick queued offline by an older Dílna build still carries bakerId (even an unknown one): it counts, no name.
         $r = $this->ticks([$this->ev($this->rolls, 'packed') + ['bakerId' => $honza]])[0];
-        self::assertSame(['id' => $honza, 'name' => 'Honza'], $r['item']['doneBy']);
+        self::assertSame(['ok', 'packed'], [$r['result'], $r['item']['status']]);
+        self::assertArrayNotHasKey('doneBy', $r['item']);
         self::assertSame('2026-11-27T11:00:00+01:00', $r['item']['doneAt']);
         $note = Database::run($this->pdo, 'SELECT note, actor FROM reservation_status_history WHERE reservation_id = ? ORDER BY id DESC LIMIT 1', [$this->order])->fetch();
-        self::assertSame(['note' => 'Dílna – Honza', 'actor' => 'system'], $note);
-
-        // A baker deleted while the tablet was offline: the tick still counts, without a name.
-        $this->send('PUT', '/api/v1/admin/workshop/bakers', ['names' => []], 200);
-        $r = $this->ticks([$this->ev($this->vanocky, 'packed') + ['bakerId' => $honza]])[0];
-        self::assertSame(['ok', null], [$r['result'], $r['item']['doneBy']]);
+        self::assertSame(['note' => 'Dílna', 'actor' => 'system'], $note);
+        $r = $this->ticks([$this->ev($this->vanocky, 'packed') + ['bakerId' => 999999]])[0];
+        self::assertSame(['ok', 'packed'], [$r['result'], $r['item']['status']]);
+        $rows = Database::all($this->pdo, 'SELECT done_by, done_by_name FROM reservation_items WHERE id IN (?, ?)', [$this->rolls, $this->vanocky]);
+        self::assertSame([[null, null], [null, null]], array_map(static fn(array $x): array => [$x['done_by'], $x['done_by_name']], $rows));
+        self::assertSame(0, $this->countRows('SELECT COUNT(*) FROM item_progress_events WHERE baker_id IS NOT NULL OR baker_name IS NOT NULL'));
     }
 
     public function testWorkshopDetailHasPartsNoteAndNextOrder(): void

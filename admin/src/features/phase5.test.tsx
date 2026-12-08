@@ -91,7 +91,6 @@ const productionApi = (extra: Record<string, unknown> = {}) => ({
   'GET /admin/large-orders': { status: 200, body: largeOrders() },
   'GET /admin/products': { status: 200, body: productList([product({ id: 2, name: 'Rohlík tukový', category: { slug: 'pecivo', name: 'Pečivo' } })]) },
   'GET /public/days': { status: 200, body: { days: [] } },
-  'GET /admin/production/bakers': { status: 200, body: { bakers: [{ id: 3, name: 'Petra Malá' }] } },
   ...extra,
 });
 const tickReply = (call: FetchCall) => ({ status: 200, body: { item: null, order: { id: 5, status: 'in_production', progress: progressOf([]) }, request: call.body } });
@@ -202,7 +201,7 @@ describe('Výroba (P01, P03–P05)', () => {
 });
 
 describe('Výroba – režim pro dílnu (P02)', () => {
-  it('lists items by due time, ticks Upečeno with the chosen baker and filters by due time', async () => {
+  it('lists items by due time, ticks Upečeno (no «Kdo peče» picker) and filters by due time', async () => {
     const calls = mockApi(productionApi({ 'POST /admin/items/21/status': tickReply }));
     renderApp(`/vyroba/dilna?den=${DAY}`);
     expect(await screen.findByRole('heading', { name: 'Výroba · úterý 1. 12.' })).toBeInTheDocument();
@@ -211,11 +210,10 @@ describe('Výroba – režim pro dílnu (P02)', () => {
     // Open rows first: the reservation row (7:00), then the packed part row.
     expect(screen.getAllByText(/^(1 rezervace na|2474 ·)/).map((e) => e.textContent)).toEqual(['1 rezervace na 7:00 – 9:00', '2474 · Část 1 · Ateliér Brno s.r.o.']);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Peče: nevybráno' }));
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Petra Malá' }));
+    expect(screen.queryByRole('button', { name: /Peče/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Upečeno: Rohlík tukový, 1 rezervace na 7:00 – 9:00' }));
-    expect(await screen.findByText('Rohlík tukový: upečeno (Petra)')).toBeInTheDocument();
-    expect(posted(calls, '/admin/items/21/status')[0]?.body).toEqual({ status: 'baked', bakerId: 3 });
+    expect(await screen.findByText('Rohlík tukový: upečeno')).toBeInTheDocument();
+    expect(posted(calls, '/admin/items/21/status')[0]?.body).toEqual({ status: 'baked' });
 
     await userEvent.click(screen.getByRole('button', { name: 'Do 8:00' }));
     expect(screen.getByText('V tomhle termínu je vše hotovo')).toBeInTheDocument();
@@ -244,7 +242,7 @@ describe('Výroba – režim pro dílnu (P02)', () => {
 const atelier = { id: 9, name: 'Ateliér Brno s.r.o.', email: 'petr@atelier.cz', phone: '+420739220581' };
 const largeDetail = (over: Partial<ReservationDetail> = {}, items?: OrderItem[][]): ReservationDetail => {
   const [p1, p2] = items ?? [
-    [item({ id: 11, name: 'Rohlík tukový', qty: 120, partId: 1, status: 'packed', doneBy: { id: 3, name: 'Jakub Mareš' }, doneAt: '2026-12-01T07:52:00+01:00' })],
+    [item({ id: 11, name: 'Rohlík tukový', qty: 120, partId: 1, status: 'packed', doneAt: '2026-12-01T07:52:00+01:00' })],
     [item({ id: 12, name: 'Koláč tvarohový', qty: 80, partId: 2, status: 'baked', productId: 4 }), item({ id: 13, name: 'Buchta povidlová', qty: 40, partId: 2, productId: 5 })],
   ];
   const all = [...(p1 ?? []), ...(p2 ?? [])];
@@ -268,7 +266,7 @@ const largeDetail = (over: Partial<ReservationDetail> = {}, items?: OrderItem[][
     production: {
       large: true,
       split: true,
-      parts: [part({ id: 1, name: 'Chléb a rohlíky', dueTime: '08:00', baker: { id: 3, name: 'Jakub Mareš' }, items: p1 ?? [] }), part({ id: 2, name: 'Sladké pečivo', dueTime: '09:30', items: p2 ?? [] })],
+      parts: [part({ id: 1, name: 'Chléb a rohlíky', dueTime: '08:00', items: p1 ?? [] }), part({ id: 2, name: 'Sladké pečivo', dueTime: '09:30', items: p2 ?? [] })],
       unassigned: [],
       progress: progressOf(all),
     },
@@ -278,6 +276,14 @@ const largeDetail = (over: Partial<ReservationDetail> = {}, items?: OrderItem[][
 const itemReply = (status: string, orderStatus = 'in_production') => ({ status: 200, body: { item: { status }, order: { id: 74, status: orderStatus, progress: progressOf([]) } } });
 
 describe('Rezervace – stavy fáze 5 a Velké objednávky', () => {
+  // Pin the clock to the pickup day: once it is over, open orders also offer «Nevyzvednuto».
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${DAY}T09:00:00+01:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const rows = () => [
     largeDetail({ parts: { total: 2, done: 1 }, progress: progressOf([{ qty: 1, status: 'packed' }, { qty: 1, status: 'baked' }, { qty: 1, status: 'to_bake' }]) }),
     reservation({ id: 6, number: 2406, status: 'ready', customer: { id: 2, name: 'Petr Dvořák', email: null, phone: '+420777111222' } }),
@@ -377,7 +383,6 @@ describe('Velká objednávka (V01–V05)', () => {
     const calls = mockApi({
       ...me,
       'GET /admin/reservations/74': { status: 200, body: { reservation: largeDetail() } },
-      'GET /admin/production/bakers': { status: 200, body: { bakers: [] } },
       'POST /admin/items/13/status': itemReply('baked'),
     });
     renderApp('/rezervace/74');
@@ -388,14 +393,15 @@ describe('Velká objednávka (V01–V05)', () => {
     expect(stats).toHaveTextContent('Další termín9:30');
     expect(stats).toHaveTextContent('Hotovo 33 %');
     const first = screen.getByRole('region', { name: 'Chléb a rohlíky' });
-    expect(first).toHaveTextContent('Hotovo do 8:00 · peče Jakub Mareš');
-    expect(first).toHaveTextContent('Jakub · 7:52');
+    expect(first).toHaveTextContent('Hotovo do 8:00');
+    expect(first).not.toHaveTextContent('peče');
+    expect(first).toHaveTextContent('7:52');
     expect(within(first).getByRole('button', { name: 'Vrátit do výroby' })).toBeInTheDocument();
     const second = screen.getByRole('region', { name: 'Sladké pečivo' });
     expect(second).toHaveTextContent('0 z 2 hotovo');
     expect(within(second).getByRole('checkbox', { name: 'Část je hotová: Sladké pečivo' })).toHaveProperty('indeterminate', false);
     expect(screen.getByText('Firemní snídaně, 80 lidí')).toBeInTheDocument();
-    expect(screen.getByText('Jakub: Rohlík tukový zabaleno')).toBeInTheDocument();
+    expect(screen.getByText('Rohlík tukový zabaleno')).toBeInTheDocument();
 
     await userEvent.click(within(second).getByRole('button', { name: 'Označit: Upečeno – Buchta povidlová' }));
     expect(await screen.findByText('Buchta povidlová: upečeno')).toBeInTheDocument();
@@ -407,7 +413,6 @@ describe('Velká objednávka (V01–V05)', () => {
     const calls = mockApi({
       ...me,
       'GET /admin/reservations/74': { status: 200, body: { reservation: largeDetail() } },
-      'GET /admin/production/bakers': { status: 200, body: { bakers: [] } },
       'POST /admin/items/12/status': () =>
         ++attempt === 1
           ? { status: 409, body: { error: { code: 'qty_changed', message: 'Mezitím se změnil počet.', item: item({ id: 12, name: 'Koláč tvarohový', qty: 70, partId: 2, status: 'baked', version: 2 }), order: { id: 74 } } } }
@@ -426,7 +431,6 @@ describe('Velká objednávka (V01–V05)', () => {
     const calls = mockApi({
       ...me,
       'GET /admin/reservations/74': { status: 200, body: { reservation: largeDetail() } },
-      'GET /admin/production/bakers': { status: 200, body: { bakers: [] } },
       'POST /admin/items/13/status': () => {
         if (offline) throw new TypeError('Failed to fetch');
         return itemReply('packed');
@@ -454,7 +458,6 @@ describe('Velká objednávka (V01–V05)', () => {
     const calls = mockApi({
       ...me,
       'GET /admin/reservations/74': { status: 200, body: { reservation: largeDetail() } },
-      'GET /admin/production/bakers': { status: 200, body: { bakers: [] } },
       'POST /admin/parts/2/done': { status: 200, body: { part: { id: 2, items: [], progress: progressOf([]) }, results: [] } },
     });
     renderApp('/rezervace/74');
@@ -466,7 +469,7 @@ describe('Velká objednávka (V01–V05)', () => {
   it('shows V02 when everything is packed: success alert, Vydat instead of Upravit, no split', async () => {
     const packed = (o: Partial<OrderItem>) => item({ status: 'packed', ...o });
     const r = largeDetail({ status: 'ready' }, [[packed({ id: 11, partId: 1 })], [packed({ id: 12, partId: 2 }), packed({ id: 13, partId: 2 })]]);
-    mockApi({ ...me, 'GET /admin/reservations/74': { status: 200, body: { reservation: r } }, 'GET /admin/production/bakers': { status: 200, body: { bakers: [] } } });
+    mockApi({ ...me, 'GET /admin/reservations/74': { status: 200, body: { reservation: r } } });
     renderApp('/rezervace/74');
     expect(await screen.findByText('Všechny části jsou hotové')).toBeInTheDocument();
     expect(screen.getByText(/Zákazník dostal e-mail, že objednávka je připravená/)).toBeInTheDocument();
@@ -487,7 +490,6 @@ describe('Rozdělit na části (V04, V06)', () => {
     const calls = mockApi({
       ...me,
       'GET /admin/reservations/74': { status: 200, body: { reservation: unsplit() } },
-      'GET /admin/production/bakers': { status: 200, body: { bakers: [{ id: 3, name: 'Jakub Mareš' }] } },
       'PUT /admin/reservations/74/parts': { status: 200, body: { production: largeDetail().production } },
     });
     renderApp('/rezervace/74');
@@ -508,7 +510,7 @@ describe('Rozdělit na části (V04, V06)', () => {
     await userEvent.type(within(panel).getByLabelText('Název části 1'), 'Chléb a rohlíky');
     await userEvent.selectOptions(within(panel).getByLabelText('Část pro Buchta povidlová'), 'Část 2');
     await userEvent.selectOptions(within(panel).getByLabelText('Hotovo do (část 1)'), '08:00');
-    await userEvent.selectOptions(within(panel).getByLabelText('Pekař (část 1)'), 'Jakub Mareš');
+    expect(within(panel).queryByLabelText('Pekař (část 1)')).not.toBeInTheDocument();
     // Q16: 120 rolls into two batches; the sum must match.
     await userEvent.click(within(panel).getByRole('button', { name: 'Rozdělit množství: Rohlík tukový' }));
     const second = within(panel).getByLabelText('Kusů Rohlík tukový, dávka 2');
@@ -523,8 +525,8 @@ describe('Rozdělit na části (V04, V06)', () => {
     await waitFor(() => expect(posted(calls, '/admin/reservations/74/parts')).toHaveLength(1));
     expect(posted(calls, '/admin/reservations/74/parts')[0]?.body).toEqual({
       parts: [
-        { name: 'Chléb a rohlíky', dueTime: '08:00', bakerId: 3, items: [{ itemId: 11, qty: 60 }, { itemId: 12 }] },
-        { name: 'Část 2', dueTime: '', bakerId: null, items: [{ itemId: 11, qty: 60 }, { itemId: 13 }] },
+        { name: 'Chléb a rohlíky', dueTime: '08:00', items: [{ itemId: 11, qty: 60 }, { itemId: 12 }] },
+        { name: 'Část 2', dueTime: '', items: [{ itemId: 11, qty: 60 }, { itemId: 13 }] },
       ],
     });
     expect(await screen.findByText('Objednávka 2474 je rozdělená na 2 části.')).toBeInTheDocument();
@@ -535,7 +537,6 @@ describe('Rozdělit na části (V04, V06)', () => {
     mockApi({
       ...me,
       'GET /admin/reservations/74': { status: 200, body: { reservation: unsplit() } },
-      'GET /admin/production/bakers': { status: 200, body: { bakers: [] } },
       'PUT /admin/reservations/74/parts': { status: 500 },
     });
     renderApp('/rezervace/74');
