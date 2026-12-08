@@ -134,7 +134,7 @@ final class LargeOrdersTest extends Phase5TestCase
         $honza = (int) $this->pdo->lastInsertId();
         Database::run($this->pdo, 'UPDATE order_parts SET baker_id = ? WHERE id = ?', [$honza, $parts[0]['id']]);
 
-        $production = $this->getJson("/api/v1/admin/reservations/{$this->big}")['production'];
+        $production = $this->getJson("/api/v1/admin/reservations/{$this->big}")['reservation']['production'];
         self::assertSame(['Ranní várka', 'Dopolední várka'], array_column($production['parts'], 'name'));
         self::assertArrayNotHasKey('baker', $production['parts'][0]);
 
