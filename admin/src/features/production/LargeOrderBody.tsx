@@ -339,7 +339,7 @@ function ItemTable({ items, enabled, busy, conflicts, pending, onTick }: TablePr
               Množství
             </th>
             <th scope="col">Stav</th>
-            <th scope="col">Hotovo kdo, kdy</th>
+            <th scope="col">Hotovo kdy</th>
             <th scope="col">
               <span className="visually-hidden">Další krok</span>
             </th>
